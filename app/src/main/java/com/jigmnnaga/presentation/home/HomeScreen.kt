@@ -99,7 +99,8 @@ fun HomeScreen(
         MainHeader(
             onNotificationClick = onNotificationClick,
             onProfileClick = onProfileClick,
-            profileLabel = "나",
+            profileLabel = state.profileNickname?.firstOrNull()?.toString() ?: "나",
+            profileImageUrl = state.profileImageUrl,
             modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
         )
 

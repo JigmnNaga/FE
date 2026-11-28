@@ -37,7 +37,7 @@ class MypageViewModel(
                         it.copy(
                             isProfileLoading = false,
                             nickname = profile.nickname,
-                            email = profile.email,
+                            email = profile.email ?: "",
                             profileImageUrl = profile.profileImageUrl,
                             profileInitial = profile.nickname.firstOrNull()?.toString(),
                             profileLoadFailed = false,

@@ -4,7 +4,12 @@ import com.jigmnnaga.domain.model.HomeAppointment
 import com.jigmnnaga.domain.model.HomeAppointmentListResult
 import com.jigmnnaga.domain.model.NextAppointmentResult
 import com.jigmnnaga.domain.model.PendingInviteCountResult
+import com.jigmnnaga.domain.model.ProfileImageUploadUrlResult
+import com.jigmnnaga.domain.model.ProfileResult
+import com.jigmnnaga.domain.model.ProfileUpdateResult
+import com.jigmnnaga.domain.model.StatsResult
 import com.jigmnnaga.domain.repository.HomeRepository
+import com.jigmnnaga.domain.repository.MypageRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -73,10 +78,37 @@ class HomeViewModelTest {
         }
     }
 
+    // ── Fakes ────────────────────────────────────────────────────────────────
+
+    private class FakeMypageRepository : MypageRepository {
+        override suspend fun getMyProfile(): ProfileResult = ProfileResult.Success(
+            com.jigmnnaga.domain.model.MyProfile(
+                memberId = 1L,
+                nickname = "테스트",
+                email = null,
+                profileImageUrl = null
+            )
+        )
+        override suspend fun getMyStats(): StatsResult = StatsResult.Success(
+            com.jigmnnaga.domain.model.MyStats(totalCount = 0, onTimeCount = 0, lateCount = 0, onTimeRate = null)
+        )
+        override suspend fun updateNickname(nickname: String): ProfileUpdateResult =
+            ProfileUpdateResult.Failure(false)
+        override suspend fun getProfileImageUploadUrl(contentType: String, contentLength: Long): ProfileImageUploadUrlResult =
+            ProfileImageUploadUrlResult.Failure(false)
+        override suspend fun uploadToS3(uploadUrl: String, contentType: String, contentLength: Long, imageBytes: ByteArray): Boolean = false
+        override suspend fun updateProfileImage(imageKey: String): ProfileUpdateResult =
+            ProfileUpdateResult.Failure(false)
+        override suspend fun deleteProfileImage(): ProfileUpdateResult =
+            ProfileUpdateResult.Failure(false)
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private fun viewModel(repo: FakeHomeRepository = FakeHomeRepository()) =
-        HomeViewModel(repo, testDispatcher)
+    private fun viewModel(
+        repo: FakeHomeRepository = FakeHomeRepository(),
+        mypageRepo: MypageRepository = FakeMypageRepository()
+    ) = HomeViewModel(repo, mypageRepo, testDispatcher)
 
     private fun appointment(
         id: Long = 1L,

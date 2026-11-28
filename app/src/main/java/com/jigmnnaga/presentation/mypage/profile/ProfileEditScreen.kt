@@ -91,7 +91,7 @@ fun ProfileEditScreen(
             ) {
                 ProfileImageSection(
                     profileInitial = state.profileInitial,
-                    profileImageUrl = state.profileImageUrl,
+                    profileImageUrl = state.displayImageUrl,
                     onPhotoChangeClick = { showPhotoSheet = true },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
@@ -169,7 +169,7 @@ private fun ProfileImageSection(
                     .size(88.dp)
                     .clip(CircleShape)
                     .background(AppColors.MainGreen.Green700)
-                    .border(width = 2.dp, color = AppColors.MainGreen.Green400, shape = CircleShape)
+                    .border(width = 2.dp, color = AppColors.Monotone.White, shape = CircleShape)
                     .clickable(onClick = onPhotoChangeClick),
                 contentAlignment = Alignment.Center
             ) {
@@ -214,7 +214,6 @@ private fun ProfileImageSection(
                 .size(30.dp)
                 .clip(CircleShape)
                 .background(AppColors.MainGreen.Green900)
-                .border(width = 2.dp, color = AppColors.MainGreen.Green200, shape = CircleShape)
                 .clickable(onClick = onPhotoChangeClick),
             contentAlignment = Alignment.Center
         ) {

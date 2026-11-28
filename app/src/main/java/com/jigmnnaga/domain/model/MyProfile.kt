@@ -3,7 +3,7 @@ package com.jigmnnaga.domain.model
 data class MyProfile(
     val memberId: Long,
     val nickname: String,
-    val email: String,
+    val email: String?,
     val profileImageUrl: String?
 )
 

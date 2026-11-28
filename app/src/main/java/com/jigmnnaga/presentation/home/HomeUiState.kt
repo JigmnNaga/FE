@@ -43,6 +43,8 @@ fun HomeListError.toErrorType(): ErrorType =
  */
 data class HomeUiState(
     val selectedTab: HomeTab = HomeTab.UPCOMING,
+    val profileImageUrl: String? = null,
+    val profileNickname: String? = null,
     val upcomingAppointments: List<MockAppointment> = emptyList(),
     val pastAppointments: List<MockAppointment> = emptyList(),
     /** 오늘의 약속 배너에 표시할 가장 가까운 약속 (오늘 날짜가 아니면 null) */

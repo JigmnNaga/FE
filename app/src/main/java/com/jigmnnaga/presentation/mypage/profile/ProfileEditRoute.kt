@@ -53,7 +53,7 @@ fun ProfileEditRoute(
         val contentType = context.contentResolver.getType(uri) ?: "image/jpeg"
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: return@rememberLauncherForActivityResult
-        viewModel.onImageSelected(contentType, bytes.size.toLong(), bytes)
+        viewModel.onImageSelected(uri.toString(), contentType, bytes.size.toLong(), bytes)
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
@@ -63,7 +63,7 @@ fun ProfileEditRoute(
         val uri = cameraImageUri ?: return@rememberLauncherForActivityResult
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: return@rememberLauncherForActivityResult
-        viewModel.onImageSelected("image/jpeg", bytes.size.toLong(), bytes)
+        viewModel.onImageSelected(uri.toString(), "image/jpeg", bytes.size.toLong(), bytes)
     }
 
     ProfileEditScreen(

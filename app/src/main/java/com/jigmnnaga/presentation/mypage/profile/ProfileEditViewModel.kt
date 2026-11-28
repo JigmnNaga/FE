@@ -14,10 +14,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * 프로필 편집 화면 상태를 관리한다.
- * 화면 진입 시 서버에서 최신 프로필을 불러오고, 닉네임/이미지 저장 요청을 처리한다.
- */
 class ProfileEditViewModel(
     private val repository: MypageRepository
 ) : ViewModel() {
@@ -25,111 +21,73 @@ class ProfileEditViewModel(
     private val _uiState = MutableStateFlow(ProfileEditUiState(isLoading = true))
     val uiState: StateFlow<ProfileEditUiState> = _uiState.asStateFlow()
 
-    init {
-        loadProfile()
-    }
+    // 저장하기 전 대기 중인 이미지 데이터
+    private var pendingImageBytes: ByteArray? = null
+    private var pendingImageContentType: String? = null
+    private var pendingImageContentLength: Long = 0L
+
+    init { loadProfile() }
 
     fun onNicknameChange(nickname: String) {
         _uiState.update { state ->
+            val imageChanged = state.pendingPreviewUri != null || state.isPendingDelete
             state.copy(
                 nickname = nickname,
-                profileInitial = if (state.profileImageUrl == null) nickname.firstOrNull()?.toString() else null,
-                isSaveEnabled = nickname.isNotBlank() && nickname != state.originalNickname
+                isSaveEnabled = nickname.isNotBlank() && (nickname != state.originalNickname || imageChanged)
             )
         }
     }
 
     fun onSaveClick() {
-        val nickname = _uiState.value.nickname.trim()
+        val snapshot = _uiState.value
+        val nickname = snapshot.nickname.trim()
         if (nickname.isBlank()) return
+        val imageChanged = snapshot.pendingPreviewUri != null || snapshot.isPendingDelete
+        val nicknameChanged = nickname != snapshot.originalNickname
+        if (!imageChanged && !nicknameChanged) return
+
         viewModelScope.launch {
-            when (val result = repository.updateNickname(nickname)) {
-                is ProfileUpdateResult.Success -> _uiState.update { state ->
-                    state.copy(
-                        nickname = result.updatedProfile.nickname,
-                        originalNickname = result.updatedProfile.nickname,
-                        profileImageUrl = result.updatedProfile.profileImageUrl,
-                        isSaveEnabled = false,
-                        saveSuccess = true
-                    )
+            if (imageChanged) {
+                val ok = if (snapshot.pendingPreviewUri != null) uploadPendingImage()
+                         else deletePendingImage()
+                if (!ok) return@launch
+            }
+            if (nicknameChanged) {
+                when (val result = repository.updateNickname(nickname)) {
+                    is ProfileUpdateResult.Success -> _uiState.update {
+                        it.copy(
+                            nickname = result.updatedProfile.nickname,
+                            originalNickname = result.updatedProfile.nickname,
+                            isSaveEnabled = false,
+                            saveSuccess = true
+                        )
+                    }
+                    ProfileUpdateResult.LoginRequired -> _uiState.update { it.copy(loginRequired = true) }
+                    is ProfileUpdateResult.Failure -> _uiState.update { it.copy(saveFailed = true) }
                 }
-                ProfileUpdateResult.LoginRequired -> _uiState.update { it.copy(loginRequired = true) }
-                is ProfileUpdateResult.Failure -> _uiState.update { it.copy(saveFailed = true) }
+            } else {
+                _uiState.update { it.copy(isSaveEnabled = false, saveSuccess = true) }
             }
         }
     }
 
-    /**
-     * 갤러리 또는 카메라에서 선택한 이미지를 업로드한다.
-     * S3 PUT 업로드가 블로킹 IO이므로 Dispatchers.IO에서 실행한다.
-     */
-    fun onImageSelected(contentType: String, contentLength: Long, imageBytes: ByteArray) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isImageUploading = true) }
-
-            // 1. Presigned URL 발급
-            val urlResult = repository.getProfileImageUploadUrl(contentType, contentLength)
-            if (urlResult !is ProfileImageUploadUrlResult.Success) {
-                handleImageUploadUrlError(urlResult)
-                return@launch
-            }
-
-            // 2. S3에 PUT 업로드 (블로킹 IO)
-            val uploaded = withContext(Dispatchers.IO) {
-                repository.uploadToS3(urlResult.uploadUrl, contentType, contentLength, imageBytes)
-            }
-            if (!uploaded) {
-                _uiState.update { it.copy(isImageUploading = false, imageUploadFailed = true) }
-                return@launch
-            }
-
-            // 3. 프로필 이미지 키 저장
-            when (val result = repository.updateProfileImage(urlResult.profileImageKey)) {
-                is ProfileUpdateResult.Success -> _uiState.update { state ->
-                    state.copy(
-                        isImageUploading = false,
-                        profileImageUrl = result.updatedProfile.profileImageUrl,
-                        profileInitial = if (result.updatedProfile.profileImageUrl != null) null
-                                         else state.nickname.firstOrNull()?.toString()
-                    )
-                }
-                ProfileUpdateResult.LoginRequired -> _uiState.update {
-                    it.copy(isImageUploading = false, loginRequired = true)
-                }
-                is ProfileUpdateResult.Failure -> _uiState.update {
-                    it.copy(isImageUploading = false, imageUploadFailed = true)
-                }
-            }
-        }
+    /** 갤러리/카메라에서 이미지 선택 시 로컬 미리보기만 등록한다. 저장은 onSaveClick 에서 수행된다. */
+    fun onImageSelected(previewUri: String, contentType: String, contentLength: Long, imageBytes: ByteArray) {
+        pendingImageBytes = imageBytes
+        pendingImageContentType = contentType
+        pendingImageContentLength = contentLength
+        _uiState.update { it.copy(pendingPreviewUri = previewUri, isPendingDelete = false, isSaveEnabled = true) }
     }
 
+    /** 프로필 사진 삭제를 대기 상태로 등록한다. 저장은 onSaveClick 에서 수행된다. */
     fun onDeletePhoto() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isImageUploading = true) }
-            when (val result = repository.deleteProfileImage()) {
-                is ProfileUpdateResult.Success -> _uiState.update { state ->
-                    state.copy(
-                        isImageUploading = false,
-                        profileImageUrl = null,
-                        profileInitial = state.nickname.firstOrNull()?.toString()
-                    )
-                }
-                ProfileUpdateResult.LoginRequired -> _uiState.update {
-                    it.copy(isImageUploading = false, loginRequired = true)
-                }
-                is ProfileUpdateResult.Failure -> _uiState.update {
-                    it.copy(isImageUploading = false, imageUploadFailed = true)
-                }
-            }
-        }
+        clearPendingImage()
+        _uiState.update { it.copy(pendingPreviewUri = null, isPendingDelete = true, isSaveEnabled = true) }
     }
 
     fun consumeSaveSuccess() = _uiState.update { it.copy(saveSuccess = false) }
-
     fun consumeSaveFailed() = _uiState.update { it.copy(saveFailed = false) }
-
     fun consumeImageUploadFailed() = _uiState.update { it.copy(imageUploadFailed = false) }
-
     fun consumeLoginRequired() = _uiState.update { it.copy(loginRequired = false) }
 
     private fun loadProfile() {
@@ -137,22 +95,63 @@ class ProfileEditViewModel(
             val result = repository.getMyProfile()
             _uiState.update { state ->
                 when (result) {
-                    is ProfileResult.Success -> {
-                        val profile = result.profile
-                        state.copy(
-                            isLoading = false,
-                            nickname = profile.nickname,
-                            originalNickname = profile.nickname,
-                            profileInitial = if (profile.profileImageUrl == null)
-                                profile.nickname.firstOrNull()?.toString() else null,
-                            profileImageUrl = profile.profileImageUrl
-                        )
-                    }
+                    is ProfileResult.Success -> state.copy(
+                        isLoading = false,
+                        nickname = result.profile.nickname,
+                        originalNickname = result.profile.nickname,
+                        profileImageUrl = result.profile.profileImageUrl
+                    )
                     ProfileResult.LoginRequired -> state.copy(isLoading = false, loginRequired = true)
                     is ProfileResult.Failure -> state.copy(isLoading = false, loadFailed = true)
                 }
             }
         }
+    }
+
+    private suspend fun uploadPendingImage(): Boolean {
+        val bytes = pendingImageBytes ?: return false
+        val contentType = pendingImageContentType ?: return false
+        _uiState.update { it.copy(isImageUploading = true) }
+
+        val urlResult = repository.getProfileImageUploadUrl(contentType, pendingImageContentLength)
+        if (urlResult !is ProfileImageUploadUrlResult.Success) {
+            handleImageUploadUrlError(urlResult)
+            return false
+        }
+        val uploaded = withContext(Dispatchers.IO) {
+            repository.uploadToS3(urlResult.uploadUrl, contentType, pendingImageContentLength, bytes)
+        }
+        if (!uploaded) {
+            _uiState.update { it.copy(isImageUploading = false, imageUploadFailed = true) }
+            return false
+        }
+        return when (val result = repository.updateProfileImage(urlResult.profileImageKey)) {
+            is ProfileUpdateResult.Success -> {
+                clearPendingImage()
+                _uiState.update { it.copy(isImageUploading = false, profileImageUrl = result.updatedProfile.profileImageUrl, pendingPreviewUri = null) }
+                true
+            }
+            ProfileUpdateResult.LoginRequired -> { _uiState.update { it.copy(isImageUploading = false, loginRequired = true) }; false }
+            is ProfileUpdateResult.Failure -> { _uiState.update { it.copy(isImageUploading = false, imageUploadFailed = true) }; false }
+        }
+    }
+
+    private suspend fun deletePendingImage(): Boolean {
+        _uiState.update { it.copy(isImageUploading = true) }
+        return when (val result = repository.deleteProfileImage()) {
+            is ProfileUpdateResult.Success -> {
+                _uiState.update { it.copy(isImageUploading = false, profileImageUrl = null, isPendingDelete = false) }
+                true
+            }
+            ProfileUpdateResult.LoginRequired -> { _uiState.update { it.copy(isImageUploading = false, loginRequired = true) }; false }
+            is ProfileUpdateResult.Failure -> { _uiState.update { it.copy(isImageUploading = false, imageUploadFailed = true) }; false }
+        }
+    }
+
+    private fun clearPendingImage() {
+        pendingImageBytes = null
+        pendingImageContentType = null
+        pendingImageContentLength = 0L
     }
 
     private fun handleImageUploadUrlError(result: ProfileImageUploadUrlResult) {
