@@ -571,7 +571,8 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                     viewModel = viewModel,
                     onBack = { navigator.navigateBack() },
                     onLoginRequired = { resume -> navigator.requestLogin(resume) },
-                    onSaved = { navigator.navigateBack() }
+                    onSaved = { navigator.navigateBack() },
+                    onGoToChat = { navigator.navigateBack() }
                 )
             }
         }

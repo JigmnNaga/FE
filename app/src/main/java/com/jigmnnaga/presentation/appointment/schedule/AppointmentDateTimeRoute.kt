@@ -54,6 +54,7 @@ fun AppointmentDateTimeRoute(
             onTimePickerDismiss = viewModel::onTimePickerDismiss,
             onTimePickerConfirm = viewModel::onTimePickerConfirm,
             onNext = viewModel::onNext,
+            onRevote = viewModel::onRevote,
             onGoToChat = onGoToChat
         )
     }

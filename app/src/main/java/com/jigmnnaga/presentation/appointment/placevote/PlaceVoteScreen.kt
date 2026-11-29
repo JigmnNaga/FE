@@ -107,7 +107,11 @@ data class PlaceVoteUiState(
     val emptyMessage: String? = null,
     /** 해당 화면에 지도 영역이 정의되어 있지만 SDK가 연결되지 않은 경우에만 표시합니다. */
     val showMapUnavailableNotice: Boolean = false,
-    val progress: PlaceVoteProgressUiState? = null
+    val progress: PlaceVoteProgressUiState? = null,
+    /** 내가 이미 장소를 골라 제출한 상태로 들어왔다. 목록은 보기만 하고 "다시 투표하기"로 수정한다. */
+    val isReviewing: Boolean = false,
+    /** 장소를 제출한 직후. 완료 화면을 보여 준다. */
+    val isCompleted: Boolean = false
 )
 
 /**
@@ -121,8 +125,19 @@ fun PlaceVoteScreen(
     onSearchQueryChange: (String) -> Unit,
     onCandidateSelectionChange: (Set<String>) -> Unit,
     onSubmitSelection: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRevote: () -> Unit = {},
+    onGoToChat: () -> Unit = {}
 ) {
+    if (state.isCompleted) {
+        PlaceVoteCompletion(
+            state = state,
+            onBackClick = onBackClick,
+            onGoToChat = onGoToChat,
+            modifier = modifier
+        )
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -200,6 +215,7 @@ fun PlaceVoteScreen(
                             candidate = candidate,
                             selected = selected,
                             onClick = {
+                                if (state.isReviewing) return@PlaceCandidateCard
                                 val updated = state.selectedCandidateIds.toMutableSet().apply {
                                     if (selected) remove(candidate.id) else add(candidate.id)
                                 }
@@ -212,16 +228,124 @@ fun PlaceVoteScreen(
         }
         Surface(color = AppColors.MainGreen.Green200, shadowElevation = 0.dp) {
             AppButton(
-                text = state.submitLabel,
+                text = if (state.isReviewing) stringResource(R.string.place_vote_revote) else state.submitLabel,
                 variant = ButtonVariant.DEFAULT,
-                enabled = state.submitEnabled,
-                onClick = onSubmitSelection,
+                enabled = state.isReviewing || state.submitEnabled,
+                onClick = if (state.isReviewing) onRevote else onSubmitSelection,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = AppDimens.Spacing20, vertical = AppDimens.Spacing12)
                     .testTag("place-vote-submit")
             )
         }
+    }
+}
+
+/** 장소 제출 직후 화면. 일정 선택 완료 화면과 같은 모양이다. */
+@Composable
+private fun PlaceVoteCompletion(
+    state: PlaceVoteUiState,
+    onBackClick: () -> Unit,
+    onGoToChat: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val me = stringResource(R.string.place_vote_complete_me)
+    val labels = state.progress?.members.orEmpty().let { members ->
+        val chosen = members.filter { it.placeName != null }
+            .sortedByDescending { it.isMe }
+            .map { if (it.isMe) me else it.name }
+        val pending = members.filter { it.placeName == null }
+            .map { if (it.isMe) me else stringResource(R.string.place_vote_complete_pending_member, it.name) }
+        chosen to pending
+    }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.MainGreen.Green200)
+            .testTag("place-vote-complete")
+    ) {
+        BackHeader(title = state.title, onBackClick = onBackClick)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.Spacing20),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.weight(1f))
+            Surface(
+                shape = CircleShape,
+                color = AppColors.Monotone.Gray100,
+                modifier = Modifier.size(56.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.check),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = AppColors.MainGreen.Green700
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppDimens.Spacing16))
+            Text(
+                text = stringResource(R.string.place_vote_complete_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = AppColors.Monotone.SoftBlack,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(R.string.appointment_schedule_complete_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = AppColors.Monotone.Gray600,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = AppDimens.Spacing8)
+            )
+            Spacer(Modifier.height(AppDimens.Spacing32))
+            if (state.progress != null) {
+                Surface(
+                    color = AppColors.Monotone.White,
+                    shape = RoundedCornerShape(AppDimens.Spacing16),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(AppDimens.Spacing12),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appointment_schedule_completion_status),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AppColors.Monotone.SoftBlack
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)) {
+                            (labels.first + labels.second).forEach { label ->
+                                Surface(shape = CircleShape, color = AppColors.Monotone.Gray100) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AppColors.Monotone.Gray600,
+                                        modifier = Modifier.padding(
+                                            horizontal = AppDimens.Spacing8,
+                                            vertical = AppDimens.Spacing4
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+        }
+        AppButton(
+            text = stringResource(R.string.appointment_schedule_go_to_chat),
+            variant = ButtonVariant.DEFAULT,
+            onClick = onGoToChat,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.Spacing20, vertical = AppDimens.Spacing12)
+                .testTag("place-vote-go-to-chat")
+        )
     }
 }
 

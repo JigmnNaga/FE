@@ -129,6 +129,8 @@ data class AppointmentDateTimeUiState(
     val completionMemberLabels: List<String> = emptyList(),
     val memberResponses: List<MemberResponseUiState> = emptyList(),
     val isStatusExpanded: Boolean = false,
+    /** 내가 이미 일정을 낸 상태로 들어왔다. 현황 화면을 먼저 보여 주고 "다시 투표하기"로 수정한다. */
+    val isReviewing: Boolean = false,
     val timePicker: TimePickerUiState? = null,
     val canAdvance: Boolean = false,
     val errorMessage: String? = null,

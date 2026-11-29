@@ -95,7 +95,8 @@ fun AppointmentDateTimeScreen(
     onTimePickerConfirm: (AppointmentTimeValue) -> Unit,
     onNext: () -> Unit,
     onGoToChat: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRevote: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -105,12 +106,14 @@ fun AppointmentDateTimeScreen(
         BackHeader(title = state.appointmentTitle, onBackClick = onBack)
 
         val showStatus = state.step != AppointmentDateTimeStep.COMPLETE && state.memberResponses.isNotEmpty()
+        // 이미 투표한 사람은 현황 화면을 먼저 보고, 하단 버튼으로 다시 투표한다.
+        val reviewing = showStatus && state.isReviewing && state.step == AppointmentDateTimeStep.DATES
         if (showStatus) {
             MemberSelectionStatus(state = state, onToggle = onStatusToggle)
         }
 
         // 선택 현황을 펼치면 Figma처럼 현황 카드와 시간표가 본문을 대신한다.
-        if (showStatus && state.isStatusExpanded) {
+        if (showStatus && (state.isStatusExpanded || reviewing)) {
             StatusDetailContent(state = state, modifier = Modifier.weight(1f))
         } else when (state.step) {
             AppointmentDateTimeStep.DATES -> DateSelectionContent(
@@ -144,14 +147,21 @@ fun AppointmentDateTimeScreen(
 
         val buttonText = when (state.step) {
             AppointmentDateTimeStep.DATES, AppointmentDateTimeStep.TIMES ->
-                stringResource(R.string.appointment_schedule_next)
+                stringResource(
+                    if (reviewing) R.string.appointment_schedule_revote else R.string.appointment_schedule_next
+                )
             AppointmentDateTimeStep.COMPLETE ->
                 stringResource(R.string.appointment_schedule_go_to_chat)
         }
         AppButton(
             text = buttonText,
-            enabled = state.step == AppointmentDateTimeStep.COMPLETE || (state.canAdvance && !state.isSubmitting),
-            onClick = if (state.step == AppointmentDateTimeStep.COMPLETE) onGoToChat else onNext,
+            enabled = reviewing || state.step == AppointmentDateTimeStep.COMPLETE ||
+                (state.canAdvance && !state.isSubmitting),
+            onClick = when {
+                reviewing -> onRevote
+                state.step == AppointmentDateTimeStep.COMPLETE -> onGoToChat
+                else -> onNext
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = AppDimens.Spacing20)
@@ -227,7 +237,11 @@ private fun StatusSummaryBar(
             .clip(shape)
             .background(AppColors.Monotone.White)
             .border(1.dp, AppColors.Monotone.Gray200, shape)
-            .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle)
+            // 이미 투표한 사람에게는 현황이 기본 화면이라 여닫는 토글을 두지 않는다.
+            .then(
+                if (state.isReviewing) Modifier
+                else Modifier.clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle)
+            )
             .padding(AppDimens.Spacing12),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -268,14 +282,16 @@ private fun StatusSummaryBar(
                 modifier = Modifier.padding(horizontal = AppDimens.Spacing8, vertical = AppDimens.Spacing4)
             )
         }
-        Spacer(Modifier.width(AppDimens.Spacing8))
-        Image(
-            painter = painterResource(
-                if (state.isStatusExpanded) R.drawable.chevron_up else R.drawable.chevron_down
-            ),
-            contentDescription = toggleLabel,
-            modifier = Modifier.size(20.dp)
-        )
+        if (!state.isReviewing) {
+            Spacer(Modifier.width(AppDimens.Spacing8))
+            Image(
+                painter = painterResource(
+                    if (state.isStatusExpanded) R.drawable.chevron_up else R.drawable.chevron_down
+                ),
+                contentDescription = toggleLabel,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
