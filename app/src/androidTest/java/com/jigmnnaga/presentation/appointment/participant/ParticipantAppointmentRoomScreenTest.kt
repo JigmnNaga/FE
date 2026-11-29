@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,6 +45,22 @@ class ParticipantAppointmentRoomScreenTest {
         composeRule.onNodeWithTag("participant-tab-채팅").assertIsSelected().assertHasClickAction()
         composeRule.onNodeWithTag("participant-tab-지도·현황").assertIsNotSelected().performClick()
         composeRule.runOnIdle { assertEquals(ParticipantAppointmentRoomTab.MAP_STATUS, selectedTab.value) }
+    }
+
+    @Test
+    fun participantHeaderDoesNotShowTheHostConfirmButton() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                ParticipantAppointmentRoomScreen(
+                    state = roomState(),
+                    onBackClick = {}, onCalendarClick = {}, onPlaceClick = {}, onManagementClick = {},
+                    onTabSelected = {}, onSummaryExpandedChange = {},
+                    onMessageChange = {}, onSendMessage = {}, onDepartureClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("약속 확정").assertDoesNotExist()
     }
 
     @Test

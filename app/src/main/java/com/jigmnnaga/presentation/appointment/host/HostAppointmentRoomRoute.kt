@@ -34,6 +34,7 @@ fun HostAppointmentRoomRoute(
     onPlaceClick: () -> Unit,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onConfirmClick: () -> Unit = {},
     chatViewModel: AppointmentChatViewModel? = null,
     routeContent: (@Composable (Modifier) -> Unit)? = null
 ) {
@@ -76,6 +77,7 @@ fun HostAppointmentRoomRoute(
             onCalendarClick = onCalendarClick,
             onPlaceClick = onPlaceClick,
             onMoreClick = onMoreClick,
+            onConfirmClick = onConfirmClick,
             onTabSelected = viewModel::onTabSelected,
             onSummaryExpandedChange = viewModel::onSummaryExpandedChange,
             onMessageChange = viewModel::onMessageChange,

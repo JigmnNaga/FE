@@ -12,12 +12,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -47,6 +49,30 @@ class HostAppointmentRoomScreenTest {
         composeRule.onNodeWithText("약속 정보").assertIsDisplayed()
         composeRule.onNodeWithTag("host-room-chat-input").assertIsDisplayed()
         composeRule.onNodeWithTag("host-room-tab-chat").assertIsSelected()
+    }
+
+    @Test
+    fun confirmButtonInHeaderInvokesConfirmCallback() {
+        var confirmCount = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentRoomScreen(
+                    state = testState(),
+                    onBackClick = {},
+                    onCalendarClick = {},
+                    onPlaceClick = {},
+                    onMoreClick = {},
+                    onTabSelected = {},
+                    onSummaryExpandedChange = {},
+                    onMessageChange = {},
+                    onSendMessage = {},
+                    onConfirmClick = { confirmCount++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("약속 확정").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(1, confirmCount) }
     }
 
     @Test
