@@ -5,8 +5,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jigmnnaga.presentation.mypage.account.WithdrawalConfirmDialog
 import kotlinx.serialization.Serializable
@@ -36,6 +39,12 @@ fun MypageRoute(
     onWithdrawConfirmed: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var initialLoadDone by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (initialLoadDone) viewModel.load()
+        else initialLoadDone = true
+    }
 
     LaunchedEffect(state.loginRequired) {
         if (state.loginRequired) {
@@ -67,6 +76,8 @@ fun MypageRoute(
         onServiceInfoClick = { /* TODO: 서비스 정보 화면 연결 */ },
         onLogoutClick = onLogoutClick,
         onWithdrawClick = { showWithdrawalDialog = true },
+        isRefreshing = state.isProfileLoading || state.isStatsLoading,
+        onRefresh = viewModel::load,
         modifier = modifier
     )
 }

@@ -24,15 +24,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -58,6 +62,7 @@ import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
  * MYP-001 마이페이지 메인 화면 순수 UI Composable.
  * ViewModel 의존 없이 상태와 이벤트 콜백을 파라미터로 주고받는다.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MypageScreen(
     state: MypageUiState,
@@ -70,11 +75,18 @@ fun MypageScreen(
     modifier: Modifier = Modifier,
     onDefaultLocationClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
-    onWithdrawClick: () -> Unit = {}
+    onWithdrawClick: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier
+    ) {
     // 하단 여백을 포함한 전체 배경을 Green300으로 설정 (상단은 각 섹션에서 명시적으로 Green200 처리)
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(AppColors.MainGreen.Green300)
             .verticalScroll(rememberScrollState())
@@ -108,6 +120,7 @@ fun MypageScreen(
                 nickname = state.nickname,
                 email = state.email,
                 profileInitial = state.profileInitial,
+                profileImageUrl = state.profileImageUrl,
                 onEditClick = onEditProfileClick
             )
             StatsRow(
@@ -150,6 +163,7 @@ fun MypageScreen(
         // 하단 내비게이션 바 여백 (Green300 배경이 외부 Column에서 채워짐)
         Spacer(modifier = Modifier.navigationBarsPadding())
     }
+    } // end PullToRefreshBox
 }
 
 // ─────────────────────────────────────────
@@ -204,6 +218,7 @@ private fun ProfileRow(
     nickname: String,
     email: String,
     profileInitial: String?,
+    profileImageUrl: String?,
     onEditClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -214,7 +229,7 @@ private fun ProfileRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        ProfileAvatar(initial = profileInitial)
+        ProfileAvatar(initial = profileInitial, profileImageUrl = profileImageUrl)
 
         Column(
             modifier = Modifier.weight(1f),
@@ -267,6 +282,7 @@ private fun ProfileRow(
 @Composable
 private fun ProfileAvatar(
     initial: String?,
+    profileImageUrl: String?,
     modifier: Modifier = Modifier
 ) {
     // Figma: 76dp 원형, Green700 배경, Green200 테두리
@@ -274,11 +290,18 @@ private fun ProfileAvatar(
         modifier = modifier
             .size(76.dp)
             .background(AppColors.MainGreen.Green700, CircleShape)
-            .border(1.dp, AppColors.MainGreen.Green200, CircleShape)
+            .border(1.dp, AppColors.Monotone.White, CircleShape)
             .clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        if (initial.isNullOrBlank()) {
+        if (profileImageUrl != null) {
+            AsyncImage(
+                model = profileImageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (initial.isNullOrBlank()) {
             Image(
                 painter = painterResource(R.drawable.profile),
                 contentDescription = null,

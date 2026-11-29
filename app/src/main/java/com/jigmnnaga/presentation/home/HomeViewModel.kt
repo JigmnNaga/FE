@@ -6,7 +6,9 @@ import com.jigmnnaga.domain.model.HomeAppointment
 import com.jigmnnaga.domain.model.HomeAppointmentListResult
 import com.jigmnnaga.domain.model.NextAppointmentResult
 import com.jigmnnaga.domain.model.PendingInviteCountResult
+import com.jigmnnaga.domain.model.ProfileResult
 import com.jigmnnaga.domain.repository.HomeRepository
+import com.jigmnnaga.domain.repository.MypageRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +32,7 @@ import java.util.Locale
  */
 class HomeViewModel(
     private val repository: HomeRepository,
+    private val mypageRepository: MypageRepository,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
@@ -74,11 +77,17 @@ class HomeViewModel(
             val pastDeferred = async { repository.getPastAppointments() }
             val nextDeferred = async { repository.getNextAppointment() }
             val inviteDeferred = async { repository.getPendingInviteCount() }
+            val profileDeferred = async { mypageRepository.getMyProfile() }
 
             val upcomingResult = upcomingDeferred.await()
             val pastResult = pastDeferred.await()
             val nextResult = nextDeferred.await()
             val inviteResult = inviteDeferred.await()
+            val profileResult = profileDeferred.await()
+            val (profileImageUrl, profileNickname) = when (profileResult) {
+                is ProfileResult.Success -> Pair(profileResult.profile.profileImageUrl, profileResult.profile.nickname)
+                else -> Pair(_uiState.value.profileImageUrl, _uiState.value.profileNickname)
+            }
 
             val today = todayDateString()
             var loginRequired = false
@@ -156,8 +165,19 @@ class HomeViewModel(
                     todayAppointment = todayAppointment,
                     pendingInviteCount = pendingInviteCount,
                     upcomingError = upcomingError,
-                    pastError = pastError
+                    pastError = pastError,
+                    profileImageUrl = profileImageUrl,
+                    profileNickname = profileNickname
                 )
+            }
+        }
+    }
+
+    fun refreshProfile() {
+        viewModelScope.launch(dispatcher) {
+            when (val result = mypageRepository.getMyProfile()) {
+                is ProfileResult.Success -> _uiState.update { it.copy(profileImageUrl = result.profile.profileImageUrl, profileNickname = result.profile.nickname) }
+                else -> Unit
             }
         }
     }

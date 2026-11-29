@@ -3,9 +3,14 @@ package com.jigmnnaga.presentation.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -47,13 +52,19 @@ fun HomeRoute(
                         applicationContext,
                         HomeEntryPoint::class.java
                     )
-                    HomeViewModel(entryPoint.homeRepository())
+                    HomeViewModel(entryPoint.homeRepository(), entryPoint.mypageRepository())
                 }
             }
         }
     )
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var initialLoadDone by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (initialLoadDone) viewModel.refreshProfile()
+        else initialLoadDone = true
+    }
 
     // 인증 오류 감지 — loginRequired 가 true 가 되면 로그인 화면으로 이동한다.
     // onLoginRequired() 는 HomeRoute 를 Back Stack 에서 제거하므로 별도 소비(consume)가 필요 없다.

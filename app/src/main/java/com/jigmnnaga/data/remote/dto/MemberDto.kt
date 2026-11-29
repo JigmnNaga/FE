@@ -12,7 +12,7 @@ data class MyInfoResponseDto(
     val memberId: Long,
     val nickname: String,
     val profileImageUrl: String? = null,
-    val email: String
+    val email: String? = null
 )
 
 /**
