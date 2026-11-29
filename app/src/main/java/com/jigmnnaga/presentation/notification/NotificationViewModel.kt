@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.AppNotification
 import com.jigmnnaga.domain.model.NotificationResult
 import com.jigmnnaga.domain.repository.NotificationRepository
+import com.jigmnnaga.presentation.common.error.ErrorType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,7 @@ class NotificationViewModel(
     private var nextCursor: Long? = null
     private var hasNext = false
     private var loadStatus = NotificationLoadStatus.LOADING
+    private var loadError: ErrorType? = null
     private var selectedTab = NotificationTab.INVITE
     private var isLoadingMore = false
 
@@ -37,6 +39,7 @@ class NotificationViewModel(
     /** 첫 페이지부터 다시 불러온다. 화면에 들어올 때와 "다시 시도"에서 쓴다. */
     fun load() {
         loadStatus = NotificationLoadStatus.LOADING
+        loadError = null
         render()
         viewModelScope.launch {
             when (val result = repository.getNotifications(cursor = null, size = PAGE_SIZE)) {
@@ -45,12 +48,16 @@ class NotificationViewModel(
                     nextCursor = result.value.nextCursor
                     hasNext = result.value.hasNext
                     loadStatus = NotificationLoadStatus.LOADED
+                    loadError = null
                 }
                 NotificationResult.LoginRequired -> {
                     loadStatus = NotificationLoadStatus.ERROR
                     _event.value = NotificationEvent.LoginRequired
                 }
-                is NotificationResult.Failure -> loadStatus = NotificationLoadStatus.ERROR
+                is NotificationResult.Failure -> {
+                    loadStatus = NotificationLoadStatus.ERROR
+                    loadError = if (result.isNetworkError) ErrorType.Network else ErrorType.Service
+                }
             }
             render()
         }
@@ -120,6 +127,7 @@ class NotificationViewModel(
             invites = invites,
             activities = activities,
             loadStatus = loadStatus,
+            loadError = loadError,
             hasNext = hasNext,
             isLoadingMore = isLoadingMore
         )

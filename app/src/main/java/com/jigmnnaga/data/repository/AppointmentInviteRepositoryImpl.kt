@@ -65,7 +65,7 @@ class AppointmentInviteRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            InviteOperationResult.Failure(retryable = true)
+            InviteOperationResult.Failure(retryable = true, isNetworkError = true)
         } catch (e: Exception) {
             InviteOperationResult.Failure(retryable = false)
         }

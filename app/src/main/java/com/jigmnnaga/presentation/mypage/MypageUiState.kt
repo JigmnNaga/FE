@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.mypage
 
+import com.jigmnnaga.presentation.common.error.ErrorType
 import java.util.Locale
 
 /**
@@ -19,8 +20,10 @@ data class MypageUiState(
     val lateCount: Int = 0,
     val isProfileLoading: Boolean = false,
     val isStatsLoading: Boolean = false,
-    val profileLoadFailed: Boolean = false,
-    val statsLoadFailed: Boolean = false,
+    /** null이면 정상, non-null이면 오류 유형. */
+    val profileError: ErrorType? = null,
+    /** null이면 정상, non-null이면 오류 유형. */
+    val statsError: ErrorType? = null,
     val loginRequired: Boolean = false
 ) {
     /** 제때 도착률 (0~100). 약속이 0개면 0f. */

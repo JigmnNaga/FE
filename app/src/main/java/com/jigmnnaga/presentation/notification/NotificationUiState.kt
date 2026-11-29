@@ -1,5 +1,7 @@
 package com.jigmnnaga.presentation.notification
 
+import com.jigmnnaga.presentation.common.error.ErrorType
+
 /** 알림 화면 상단 탭. */
 enum class NotificationTab { INVITE, ACTIVITY }
 
@@ -49,6 +51,8 @@ data class NotificationUiState(
     val invites: List<InviteNotificationItem> = emptyList(),
     val activities: List<ActivityNotificationItem> = emptyList(),
     val loadStatus: NotificationLoadStatus = NotificationLoadStatus.LOADED,
+    /** null이면 정상, non-null이면 초기 로드 오류 유형. */
+    val loadError: ErrorType? = null,
     val hasNext: Boolean = false,
     val isLoadingMore: Boolean = false
 ) {

@@ -38,7 +38,7 @@ class AppointmentDetailRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            AppointmentDetailResult.Failure(retryable = true)
+            AppointmentDetailResult.Failure(retryable = true, isNetworkError = true)
         } catch (e: Exception) {
             AppointmentDetailResult.Failure(retryable = false)
         }

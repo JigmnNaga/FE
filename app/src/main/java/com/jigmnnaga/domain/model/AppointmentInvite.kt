@@ -50,5 +50,5 @@ sealed interface InviteOperationResult<out T> {
     data object Expired : InviteOperationResult<Nothing>
     data object AlreadyResponded : InviteOperationResult<Nothing>
     data class Unavailable(val reason: InviteUnavailableReason) : InviteOperationResult<Nothing>
-    data class Failure(val retryable: Boolean) : InviteOperationResult<Nothing>
+    data class Failure(val retryable: Boolean, val isNetworkError: Boolean = false) : InviteOperationResult<Nothing>
 }

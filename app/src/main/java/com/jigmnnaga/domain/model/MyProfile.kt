@@ -18,13 +18,13 @@ data class MyStats(
 sealed interface StatsResult {
     data class Success(val stats: MyStats) : StatsResult
     data object LoginRequired : StatsResult
-    data class Failure(val retryable: Boolean) : StatsResult
+    data class Failure(val retryable: Boolean, val isNetworkError: Boolean = false) : StatsResult
 }
 
 sealed interface ProfileResult {
     data class Success(val profile: MyProfile) : ProfileResult
     data object LoginRequired : ProfileResult
-    data class Failure(val retryable: Boolean) : ProfileResult
+    data class Failure(val retryable: Boolean, val isNetworkError: Boolean = false) : ProfileResult
 }
 
 sealed interface ProfileUpdateResult {

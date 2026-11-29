@@ -46,7 +46,7 @@ class MypageRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            ProfileResult.Failure(retryable = true)
+            ProfileResult.Failure(retryable = true, isNetworkError = true)
         } catch (e: Exception) {
             ProfileResult.Failure(retryable = false)
         }
@@ -69,7 +69,7 @@ class MypageRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            StatsResult.Failure(retryable = true)
+            StatsResult.Failure(retryable = true, isNetworkError = true)
         } catch (e: Exception) {
             StatsResult.Failure(retryable = false)
         }

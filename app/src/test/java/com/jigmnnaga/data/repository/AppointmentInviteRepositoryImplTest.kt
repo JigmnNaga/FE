@@ -201,7 +201,7 @@ class AppointmentInviteRepositoryImplTest {
     @Test
     fun `io exception is retryable`() = runTest {
         val api = FakeApi().apply { onGet = { throw IOException("offline") } }
-        assertEquals(InviteOperationResult.Failure(true), repo(api).getInvite("abc"))
+        assertEquals(InviteOperationResult.Failure(retryable = true, isNetworkError = true), repo(api).getInvite("abc"))
     }
 
     @Test

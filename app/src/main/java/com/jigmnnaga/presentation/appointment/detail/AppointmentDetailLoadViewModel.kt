@@ -18,7 +18,7 @@ sealed interface AppointmentDetailLoadState {
     data class Loaded(val detail: AppointmentDetail) : AppointmentDetailLoadState
     data object LoginRequired : AppointmentDetailLoadState
     data object NotParticipant : AppointmentDetailLoadState
-    data class Failed(val retryable: Boolean) : AppointmentDetailLoadState
+    data class Failed(val retryable: Boolean, val isNetworkError: Boolean = false) : AppointmentDetailLoadState
 }
 
 /**
@@ -59,7 +59,7 @@ class AppointmentDetailLoadViewModel(
                 is AppointmentDetailResult.Success -> AppointmentDetailLoadState.Loaded(result.value)
                 AppointmentDetailResult.LoginRequired -> AppointmentDetailLoadState.LoginRequired
                 AppointmentDetailResult.NotParticipant -> AppointmentDetailLoadState.NotParticipant
-                is AppointmentDetailResult.Failure -> AppointmentDetailLoadState.Failed(result.retryable)
+                is AppointmentDetailResult.Failure -> AppointmentDetailLoadState.Failed(result.retryable, result.isNetworkError)
             }
         }
     }
