@@ -66,7 +66,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.safeDrawingPadding
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.AppButton
+import com.jigmnnaga.core.designsystem.component.AppButtonPair
 import com.jigmnnaga.core.designsystem.component.BackHeader
+import com.jigmnnaga.presentation.appointment.manage.ManageConfirmDialog
 import com.jigmnnaga.core.designsystem.component.ButtonVariant
 import com.jigmnnaga.core.designsystem.component.CircleButton
 import com.jigmnnaga.core.designsystem.theme.AppColors
@@ -97,7 +99,15 @@ fun AppointmentCreateScreen(
     val focusManager = LocalFocusManager.current
     val canGoPrevious = state.step != AppointmentCreateStep.APPOINTMENT_NAME &&
         state.step != AppointmentCreateStep.INVITATION
-    BackHandler(enabled = canGoPrevious && !state.isCreating) { onPrevious() }
+    var showExitDialog by remember { mutableStateOf(false) }
+    val requestExit: () -> Unit = {
+        if (state.hasInput()) {
+            showExitDialog = true
+        } else {
+            onBack()
+        }
+    }
+    BackHandler(enabled = !state.isCreating) { requestExit() }
     val headerTitle = if (
         state.step == AppointmentCreateStep.LOCATIONS && state.appointmentName.isNotBlank()
     ) {
@@ -113,7 +123,7 @@ fun AppointmentCreateScreen(
             .safeDrawingPadding()
             .imePadding()
     ) {
-        BackHeader(title = headerTitle, onBackClick = if (canGoPrevious) onPrevious else onBack)
+        BackHeader(title = headerTitle, onBackClick = requestExit)
 
         if (state.step != AppointmentCreateStep.INVITATION) {
             AppointmentStepProgress(step = state.step)
@@ -139,7 +149,8 @@ fun AppointmentCreateScreen(
 
                 AppointmentCreateStep.SCHEDULE -> AppointmentScheduleStep(
                     state = state,
-                    onStateChange = onStateChange
+                    onStateChange = onStateChange,
+                    blockPastDates = true
                 )
 
                 AppointmentCreateStep.LOCATIONS -> AppointmentLocationsStep(
@@ -186,14 +197,35 @@ fun AppointmentCreateScreen(
                     onNext()
                 }
             }
-            AppButton(
-                text = stringResource(R.string.appointment_next_button),
-                variant = ButtonVariant.DEFAULT,
-                enabled = ready && !state.isCreating,
-                onClick = continueAction,
-                modifier = Modifier.fillMaxWidth().then(footerPadding).testTag("appointment-next")
+            AppButtonPair(
+                leftText = stringResource(R.string.appointment_previous_button),
+                rightText = stringResource(R.string.appointment_next_button),
+                onLeftClick = onPrevious,
+                onRightClick = continueAction,
+                leftEnabled = canGoPrevious && !state.isCreating,
+                rightEnabled = ready && !state.isCreating,
+                modifier = footerPadding,
+                leftTestTag = "appointment-previous",
+                rightTestTag = "appointment-next"
             )
         }
+    }
+
+    if (showExitDialog) {
+        ManageConfirmDialog(
+            title = stringResource(R.string.appointment_exit_dialog_title),
+            message = stringResource(R.string.appointment_exit_dialog_message),
+            confirmText = stringResource(R.string.appointment_exit_dialog_confirm),
+            cancelText = stringResource(R.string.appointment_exit_dialog_cancel),
+            onDismiss = { showExitDialog = false },
+            onConfirm = {
+                showExitDialog = false
+                onBack()
+            },
+            dialogTag = "appointment-exit-dialog",
+            cancelTag = "appointment-exit-dialog-cancel",
+            confirmTag = "appointment-exit-dialog-confirm"
+        )
     }
 
     if (state.copyConfirmationVisible) {
@@ -370,7 +402,8 @@ private fun AppointmentNameStep(
 @Composable
 internal fun AppointmentScheduleStep(
     state: AppointmentCreateUiState,
-    onStateChange: (AppointmentCreateUiState) -> Unit
+    onStateChange: (AppointmentCreateUiState) -> Unit,
+    blockPastDates: Boolean = false
 ) {
     Text(
         text = stringResource(R.string.appointment_schedule_question),
@@ -446,6 +479,8 @@ internal fun AppointmentScheduleStep(
                     dates = state.selectedDates
                 ),
                 onMonthChange = { onStateChange(state.copy(displayedMonth = it)) },
+                isDateEnabled = { date -> !blockPastDates || date >= todayDate() },
+                minMonth = if (blockPastDates) todayDate().monthStart() else null,
                 onDateClick = { selectedDate ->
                     val updated = when (state.scheduleType) {
                         AppointmentScheduleType.SINGLE_DAY -> state.copy(
@@ -1274,8 +1309,10 @@ private fun AppointmentCalendar(
     onMonthChange: (AppointmentDate) -> Unit,
     onDateClick: (AppointmentDate) -> Unit,
     isDateEnabled: (AppointmentDate) -> Boolean = { true },
-    markedDate: AppointmentDate? = null
+    markedDate: AppointmentDate? = null,
+    minMonth: AppointmentDate? = null
 ) {
+    val canGoPrevious = minMonth == null || displayedMonth.monthStart() > minMonth.monthStart()
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = AppointmentCardShape,
@@ -1292,7 +1329,8 @@ private fun AppointmentCalendar(
             ) {
                 CircleButton(
                     contentDescription = stringResource(R.string.appointment_calendar_previous),
-                    onClick = { onMonthChange(displayedMonth.shiftMonth(-1)) },
+                    onClick = { if (canGoPrevious) onMonthChange(displayedMonth.shiftMonth(-1)) },
+                    enabled = canGoPrevious,
                     width = 32.dp,
                     height = 32.dp,
                     text = "‹",
