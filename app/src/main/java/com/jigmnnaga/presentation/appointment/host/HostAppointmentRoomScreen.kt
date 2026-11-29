@@ -73,7 +73,8 @@ fun HostAppointmentRoomScreen(
     mapContent: (@Composable (Modifier) -> Unit)? = null,
     routeContent: (@Composable (Modifier) -> Unit)? = null,
     canLoadMoreMessages: Boolean = false,
-    onLoadMoreMessages: () -> Unit = {}
+    onLoadMoreMessages: () -> Unit = {},
+    onConfirmClick: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -89,7 +90,9 @@ fun HostAppointmentRoomScreen(
             onPlaceClick = onPlaceClick,
             onMoreClick = onMoreClick,
             title = state.title,
-            subtitle = state.subtitle
+            subtitle = state.subtitle,
+            // 방장 약속방에만 있는 ✓ 확정 버튼. 약속 확정 화면으로 바로 들어간다.
+            onConfirmClick = onConfirmClick
         )
         HostAppointmentRoomTabs(
             selectedTab = state.selectedTab,

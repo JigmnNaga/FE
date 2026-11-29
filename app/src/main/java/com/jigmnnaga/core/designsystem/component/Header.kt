@@ -120,7 +120,9 @@ fun MeetingHeader(
     onMoreClick: () -> Unit,
     title: String,
     subtitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 방장 약속방에서만 넘긴다. null이면 확정 버튼을 그리지 않는다. */
+    onConfirmClick: (() -> Unit)? = null
 ) {
     Row(
         modifier = modifier
@@ -185,6 +187,20 @@ fun MeetingHeader(
             contentColor = AppColors.MainGreen.Green200,
             shape = RoundedCornerShape(AppDimens.CompactHeaderActionRadius)
         )
+        if (onConfirmClick != null) {
+            Spacer(Modifier.width(AppDimens.HeaderActionGap))
+            CircleButton(
+                contentDescription = stringResource(R.string.confirm_description),
+                onClick = onConfirmClick,
+                width = AppDimens.HeaderActionSize,
+                height = AppDimens.CompactHeaderActionHeight,
+                icon = painterResource(R.drawable.check),
+                iconSize = AppDimens.HeaderIconSize,
+                backgroundColor = AppColors.MainGreen.Green600,
+                contentColor = AppColors.MainGreen.Green200,
+                shape = RoundedCornerShape(AppDimens.CompactHeaderActionRadius)
+            )
+        }
         Spacer(Modifier.width(AppDimens.HeaderActionGap))
         IconButton(onClick = onMoreClick, modifier = Modifier.size(48.dp)) {
             Image(

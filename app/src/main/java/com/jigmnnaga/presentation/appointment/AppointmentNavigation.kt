@@ -602,6 +602,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
             onCalendarClick = { navigator.navigate(AppointmentDateTimeDestination(appointmentId)) },
             onPlaceClick = { navigator.navigate(PlaceVoteDestination(appointmentId, isHost = true)) },
             onMoreClick = { navigator.navigate(AppointmentManageDestination(appointmentId)) },
+            onConfirmClick = { navigator.navigate(HostAppointmentConfirmationDestination(appointmentId)) },
             chatViewModel = rememberAppointmentChatViewModel(appointmentId),
             routeContent = { routeModifier -> RouteTabContent(appointmentId, detail, labels, routeModifier) }
         )
