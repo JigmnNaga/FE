@@ -40,7 +40,8 @@ class AppointmentCreateRouteTest {
                 AppointmentCreateRoute(onExit = {}, viewModel = viewModel)
             }
         }
-        composeRule.onNodeWithTag("appointment-copy-link").performClick()
+        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-share-sheet-copy").performClick()
 
         composeRule.runOnIdle {
             assertEquals(link, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
@@ -63,8 +64,8 @@ class AppointmentCreateRouteTest {
             }
         }
 
-        composeRule.onNodeWithTag("appointment-share-kakao").assertIsNotEnabled()
-        composeRule.onNodeWithTag("appointment-copy-link").assertIsNotEnabled()
+        composeRule.onNodeWithTag("appointment-link-copy-button").assertIsNotEnabled()
+        composeRule.onNodeWithTag("appointment-enter-room").assertIsNotEnabled()
         composeRule.runOnIdle {
             assertEquals("unchanged", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
             assertNull(viewModel.uiState.value.inviteLink)

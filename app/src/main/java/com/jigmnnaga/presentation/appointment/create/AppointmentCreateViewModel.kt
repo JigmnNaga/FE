@@ -212,12 +212,13 @@ class AppointmentCreateViewModel(
                 isCreating = false,
                 submissionStatus = AppointmentCreateSubmissionStatus.SUCCEEDED,
                 inviteLink = null,
+                createdAppointmentId = created.appointmentId,
                 copyConfirmationVisible = false
             )
             _pendingDraft.value = null
             _notice.value = AppointmentCreateNotice.INVITE_LINK_UNAVAILABLE
         } else {
-            onInviteLinkIssued(link)
+            onInviteLinkIssued(link, created.appointmentId)
         }
     }
 
@@ -260,7 +261,7 @@ class AppointmentCreateViewModel(
     }
 
     /** Integration point for a real successful backend response. Blank links never show success. */
-    fun onInviteLinkIssued(inviteLink: String) {
+    fun onInviteLinkIssued(inviteLink: String, appointmentId: Long? = null) {
         if (inviteLink.isBlank()) {
             _notice.value = AppointmentCreateNotice.INVITE_LINK_UNAVAILABLE
             return
@@ -270,6 +271,7 @@ class AppointmentCreateViewModel(
             isCreating = false,
             submissionStatus = AppointmentCreateSubmissionStatus.SUCCEEDED,
             inviteLink = inviteLink,
+            createdAppointmentId = appointmentId ?: _uiState.value.createdAppointmentId,
             copyConfirmationVisible = false
         )
         _pendingDraft.value = null
