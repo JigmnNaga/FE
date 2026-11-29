@@ -207,7 +207,8 @@ internal fun AppointmentDetail.toParticipantManagementUiState(labels: Appointmen
         dateSummary = dateSummary(),
         placeSummary = placeSummary(),
         members = toParticipantRoomUiState(labels).members,
-        isNotificationsEnabled = myNotificationEnabled
+        isNotificationsEnabled = myNotificationEnabled,
+        isConfirmed = confirmed
     )
 
 internal fun AppointmentDetail.toFinalConfirmationUiState(labels: AppointmentDetailLabels) =

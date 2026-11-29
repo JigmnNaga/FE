@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,10 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,7 +46,6 @@ import com.jigmnnaga.presentation.appointment.RoomTabRow
 import com.jigmnnaga.core.designsystem.component.ChatInputBar
 import com.jigmnnaga.core.designsystem.component.CircleButton
 import com.jigmnnaga.core.designsystem.component.MeetingHeader
-import com.jigmnnaga.core.designsystem.component.BackHeader
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
@@ -122,107 +118,6 @@ fun ParticipantAppointmentRoomScreen(
                     onDepartureClick = onDepartureClick,
                     modifier = Modifier.weight(1f)
                 )
-            }
-        }
-    }
-}
-
-/** Participant-only management surface from APT-005-02 / APT-005-06. */
-@Composable
-fun ParticipantAppointmentManagementScreen(
-    state: ParticipantAppointmentManagementUiState,
-    onBackClick: () -> Unit,
-    onEditAvailabilityClick: () -> Unit,
-    onNotificationsEnabledChange: (Boolean) -> Unit,
-    onLeaveAppointmentClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(AppColors.MainGreen.Green200)
-            .testTag("participant-appointment-management")
-    ) {
-        BackHeader(
-            title = stringResource(R.string.participant_room_management_title),
-            onBackClick = onBackClick
-        )
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                horizontal = AppDimens.Spacing20,
-                vertical = AppDimens.Spacing8
-            ),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing16)
-        ) {
-            item {
-                ManagementSectionTitle(
-                    title = stringResource(R.string.participant_room_appointment_info),
-                    trailing = stringResource(R.string.participant_room_badge)
-                )
-                ManagementCard {
-                    InfoLine(stringResource(R.string.participant_room_name_label), state.appointmentName)
-                    HorizontalDivider(color = AppColors.Monotone.Gray100)
-                    InfoLine(stringResource(R.string.participant_room_date_label), state.dateSummary ?: stringResource(R.string.participant_room_unavailable_value))
-                    HorizontalDivider(color = AppColors.Monotone.Gray100)
-                    InfoLine(stringResource(R.string.participant_room_place_label), state.placeSummary ?: stringResource(R.string.participant_room_unavailable_value))
-                }
-                Text(
-                    text = stringResource(R.string.participant_room_host_only_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AppColors.Monotone.Gray500,
-                    modifier = Modifier.padding(top = AppDimens.Spacing8)
-                )
-            }
-            item {
-                ManagementSectionTitle(
-                    title = stringResource(R.string.participant_room_members_title),
-                    trailing = stringResource(R.string.participant_room_member_count, state.members.size)
-                )
-                ManagementCard {
-                    state.members.forEachIndexed { index, member ->
-                        MemberRow(member)
-                        if (index != state.members.lastIndex) {
-                            Spacer(Modifier.height(AppDimens.Spacing8))
-                        }
-                    }
-                }
-            }
-            item {
-                Text(
-                    text = stringResource(R.string.participant_room_my_settings),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = AppColors.Monotone.SoftBlack
-                )
-                ManagementCard {
-                    ManagementActionRow(
-                        title = stringResource(R.string.participant_room_edit_availability),
-                        subtitle = state.myAvailabilitySummary.orEmpty(),
-                        contentDescription = stringResource(R.string.participant_room_edit_availability)
-                    ) { onEditAvailabilityClick() }
-                    HorizontalDivider(color = AppColors.Monotone.Gray100)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = AppDimens.Spacing12),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.participant_room_notifications), style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(R.string.participant_room_notifications_description), style = MaterialTheme.typography.bodySmall, color = AppColors.Monotone.Gray500)
-                        }
-                        Switch(
-                            checked = state.isNotificationsEnabled,
-                            onCheckedChange = onNotificationsEnabledChange,
-                            modifier = Modifier.testTag("participant-room-notifications")
-                        )
-                    }
-                }
-            }
-            item {
-                ManagementActionRow(
-                    title = stringResource(R.string.participant_room_leave),
-                    subtitle = stringResource(R.string.participant_room_leave_description),
-                    contentDescription = stringResource(R.string.participant_room_leave)
-                ) { onLeaveAppointmentClick() }
             }
         }
     }
@@ -342,25 +237,6 @@ private fun ParticipantAppointmentSummary(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun InfoLine(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = AppDimens.Spacing8),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
-    ) {
-        Text(label, color = AppColors.Monotone.Gray500, style = MaterialTheme.typography.labelMedium)
-        Text(
-            value,
-            modifier = Modifier.weight(1f),
-            color = AppColors.Monotone.SoftBlack,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -544,48 +420,6 @@ private fun MemberRow(member: ParticipantRoomMemberUiState) {
             member.statusLabel?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.Monotone.Gray500, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        }
-    }
-}
-
-@Composable
-private fun ManagementSectionTitle(title: String, trailing: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = AppDimens.Spacing8),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = AppColors.Monotone.SoftBlack)
-        Text(trailing, style = MaterialTheme.typography.labelSmall, color = AppColors.MainGreen.Green700)
-    }
-}
-
-@Composable
-private fun ManagementCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(AppDimens.Spacing12),
-        color = AppColors.Monotone.White
-    ) {
-        Column(Modifier.padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8), content = content)
-    }
-}
-
-@Composable
-private fun ManagementActionRow(
-    title: String,
-    subtitle: String,
-    contentDescription: String,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDimens.Spacing8))
-            .clickable(onClick = onClick)
-            .semantics { this.contentDescription = contentDescription }
-            .padding(vertical = AppDimens.Spacing12)
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = AppColors.Monotone.SoftBlack)
-        if (subtitle.isNotBlank()) {
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.Monotone.Gray500, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

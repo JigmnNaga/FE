@@ -39,12 +39,14 @@ data class ParticipantManagementState(
  * 알림 설정은 먼저 화면에 반영하고, 서버가 받아 주지 않으면 이전 값으로 되돌린다.
  * 나가기는 확인 팝업에서 확인한 뒤에만 서버에 보내고, 성공하면 [ParticipantManagementState.hasLeft]로 알린다.
  *
+ * @param loadMyAvailabilitySummary 내가 낸 일정을 "3일 · 7시간 선택 완료" 같은 문구로 바꿔 돌려준다. 실패하면 null.
  * @param onChanged 나가기가 성공했을 때 부른다. 약속 상세를 보여 주는 다른 화면이 다시 불러오는 데 쓴다.
  */
 class ParticipantAppointmentManagementViewModel(
     private val appointmentId: Long,
     initialState: ParticipantAppointmentManagementUiState,
     private val repository: AppointmentManageRepository,
+    private val loadMyAvailabilitySummary: suspend () -> String? = { null },
     private val onChanged: () -> Unit = AppointmentRefreshSignal::notifyChanged
 ) : ViewModel() {
 
@@ -55,6 +57,13 @@ class ParticipantAppointmentManagementViewModel(
     val notice: StateFlow<ParticipantManagementNotice?> = _notice.asStateFlow()
 
     private var loginResume: (() -> Unit)? = null
+
+    init {
+        viewModelScope.launch {
+            val summary = loadMyAvailabilitySummary() ?: return@launch
+            edit { copy(management = management.copy(myAvailabilitySummary = summary)) }
+        }
+    }
 
     fun onNotificationsEnabledChange(enabled: Boolean) {
         val state = _uiState.value
