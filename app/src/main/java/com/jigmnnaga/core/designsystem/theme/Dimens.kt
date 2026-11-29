@@ -31,6 +31,7 @@ object AppDimens {
     val HeaderIconSize = 18.dp
     val HeaderActionGap = 10.dp
     val CompactHeaderActionHeight = 28.dp
+    val HeaderMoreButtonSize = 28.dp
     val CompactHeaderActionRadius = 14.dp
 
     val BottomNavigationHeight = 80.dp

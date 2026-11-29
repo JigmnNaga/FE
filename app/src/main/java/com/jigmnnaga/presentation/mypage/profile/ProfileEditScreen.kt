@@ -73,12 +73,6 @@ fun ProfileEditScreen(
                 .fillMaxSize()
                 .background(AppColors.MainGreen.Green200)
         ) {
-            Spacer(
-                modifier = Modifier
-                    .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .fillMaxWidth()
-                    .background(AppColors.MainGreen.Green200)
-            )
             BackHeader(
                 title = "프로필 편집",
                 onBackClick = onBackClick

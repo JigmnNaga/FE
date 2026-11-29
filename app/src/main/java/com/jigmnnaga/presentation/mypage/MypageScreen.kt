@@ -91,14 +91,6 @@ fun MypageScreen(
             .background(AppColors.MainGreen.Green300)
             .verticalScroll(rememberScrollState())
     ) {
-        // 상태바 영역: Green200 배경 명시
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(AppColors.MainGreen.Green200)
-        )
-
         // 헤더: "프로필" + 뒤로가기 버튼 (BackHeader 내부에서 Green200 배경 처리)
         BackHeader(
             title = "프로필",
