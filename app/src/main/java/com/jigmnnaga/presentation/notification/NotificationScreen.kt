@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -20,10 +21,12 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -372,8 +375,19 @@ private fun ActivityList(
         contentPadding = PaddingValues(horizontal = AppDimens.Spacing20, vertical = AppDimens.Spacing8),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        items(items = items, key = { it.id }) { item ->
-            ActivityNotificationRow(item = item, onClick = { onClick(item.id) })
+        itemsIndexed(items = items, key = { _, item -> item.id }) { index, item ->
+            Column {
+                ActivityNotificationRow(item = item, onClick = { onClick(item.id) })
+                // Figma(HOM-003-02): 알림 사이에만 구분선을 두고 마지막 알림 아래에는 두지 않는다.
+                if (index != items.lastIndex) {
+                    Spacer(Modifier.height(4.dp))
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = AppColors.Monotone.Gray100,
+                        modifier = Modifier.testTag("notification-activity-divider-${item.id}")
+                    )
+                }
+            }
         }
     }
 }
