@@ -2,27 +2,34 @@ package com.jigmnnaga.presentation.appointment.hostconfirmation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jigmnnaga.presentation.appointment.AppointmentRefreshSignal
 import com.jigmnnaga.domain.model.AppointmentLocation
 import com.jigmnnaga.domain.model.ConfirmDetailPlace
 import com.jigmnnaga.domain.model.ConfirmationRejectReason
 import com.jigmnnaga.domain.model.ConfirmationResult
 import com.jigmnnaga.domain.model.PlaceSearchResult
 import com.jigmnnaga.domain.model.PlaceSearchType
+import com.jigmnnaga.domain.model.ScheduleResult
 import com.jigmnnaga.domain.model.SearchedPlace
-import com.jigmnnaga.domain.model.TimeCandidate
+import com.jigmnnaga.domain.model.TimeCandidates
 import com.jigmnnaga.domain.repository.ConfirmationRepository
 import com.jigmnnaga.domain.repository.PlaceSearchRepository
+import com.jigmnnaga.domain.repository.ScheduleRepository
+import com.jigmnnaga.presentation.appointment.AppointmentRefreshSignal
+import com.jigmnnaga.presentation.appointment.detail.formatDateLabel
+import com.jigmnnaga.presentation.appointment.detail.formatTimeLabel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.text.ParseException
+import java.text.SimpleDateFormat
+import java.util.Locale
 
-/** 방장 최종 확정 화면에서 사용자에게 한 번 알려야 하는 안내. */
+/** 방장 약속 확정 화면에서 사용자에게 한 번 알려야 하는 안내. */
 enum class HostConfirmationNotice {
-    /** 서버 저장소가 연결되지 않은 화면(미리보기 등)에서 확정을 눌렀을 때. */
+    /** 서버 저장소가 연결되지 않은 화면(미리보기 등)에서 저장을 눌렀을 때. */
     CONFIRM_API_NOT_CONNECTED,
 
     /** 로그인이 필요함. 로그인 화면으로 보낸다. */
@@ -32,19 +39,23 @@ enum class HostConfirmationNotice {
 
     /** 후보 날짜나 후보 장소에 없는 값을 보냄. */
     INVALID_SELECTION,
+
+    /** 장소를 확정하기 전에 세부 장소를 정하려고 했음. */
+    PLACE_REQUIRED,
     FAILURE_RETRYABLE,
     FAILURE
 }
 
 /**
- * 방장 최종 확정 화면의 단계 이동, 날짜·시간·장소·세부 위치 선택, 확정 버튼 활성 조건을 관리한다.
+ * 방장 약속 확정 화면의 단계 이동, 항목별(날짜·시간 / 장소 / 세부 장소) 선택과 저장을 관리한다.
  *
- * [confirmationRepository]가 있으면 가능 인원이 많은 시간대를 후보로 불러오고, 확정을 누르면 날짜·시간과
- * 장소를 차례로 서버에 확정한다. 세부 위치는 [placeSearchRepository]로 상호를 검색해 고르며, 고르지 않으면
- * 나중에 정한다. 서버 저장소가 없으면 서버로 보내지 않고 선택값을 유지한 채 안내만 보낸다.
- * 약속 정보는 호출하는 쪽이 [initialState]로, 후보 장소는 [candidateLocations]로 넘긴다.
+ * 세 항목은 따로 확정하며 순서는 상관없다. 다만 세부 장소는 확정된 장소가 있어야 저장할 수 있다.
+ * 저장하면 그 항목만 서버에 확정하고 요약 화면으로 돌아온다.
+ * [confirmationRepository]가 없으면 서버로 보내지 않고 안내만 보낸다.
+ * 세부 위치는 [placeSearchRepository]로 상호를 검색해 고르고,
+ * 투표 현황은 [scheduleRepository]로 불러와 카드와 장소 후보에 표시한다.
  *
- * @param isHost 방장 여부. 방장이 아니면 확정할 수 없다.
+ * @param isHost 방장 여부. 방장이 아니면 저장할 수 없다.
  */
 class HostConfirmationViewModel(
     initialState: HostConfirmationUiState,
@@ -53,28 +64,31 @@ class HostConfirmationViewModel(
     candidateLocations: List<AppointmentLocation> = emptyList(),
     private val confirmationRepository: ConfirmationRepository? = null,
     private val placeSearchRepository: PlaceSearchRepository? = null,
+    private val scheduleRepository: ScheduleRepository? = null,
     private val searchDebounceMillis: Long = DEFAULT_SEARCH_DEBOUNCE_MILLIS,
     private val onConfirmed: () -> Unit = AppointmentRefreshSignal::notifyChanged,
     /** 이미 확정된 날짜와 시작 시간(`yyyy-MM-dd`, `HH:mm`). 다시 들어왔을 때 처음부터 선택된 상태로 둔다. */
     private val presetDateTime: Pair<String, String>? = null,
     /** 이미 확정된 장소의 후보 ID. */
     presetLocationId: Long? = null,
-    /** 이미 정해진 세부 위치. 새로 고르지 않고 확정하면 그대로 유지한다. */
+    /** 이미 정해진 세부 위치. 장소를 다시 확정해도 같은 장소면 그대로 유지한다. */
     presetDetailPlace: ConfirmDetailPlace? = null
 ) : ViewModel() {
 
-    private var timeCandidates: Map<String, TimeCandidate> = emptyMap()
     private var detailResults: Map<String, SearchedPlace> = emptyMap()
     private var selectedDetailPlace: SearchedPlace? = null
     private var keptDetailPlace: ConfirmDetailPlace? = presetDetailPlace
+    private var confirmedLocationId: Long? = presetLocationId
+    private var confirmedDateTime: Pair<String, String>? = presetDateTime
     private var searchJob: Job? = null
     private var loadJob: Job? = null
+    private var statusJob: Job? = null
     private val locationIds: Map<String, Long> = candidateLocations
         .mapNotNull { location -> location.locationId?.let { it.toString() to it } }
         .toMap()
 
     private val _uiState = MutableStateFlow(
-        initialState.withPlaceChoices(candidateLocations).withPresetPlace(presetLocationId).withConfirmEligibility()
+        initialState.withPlaceChoices(candidateLocations).withPresetPlace(presetLocationId).withSaveEligibility()
     )
     val uiState: StateFlow<HostConfirmationUiState> = _uiState.asStateFlow()
 
@@ -85,61 +99,79 @@ class HostConfirmationViewModel(
 
     fun onEditPlace() = moveTo(HostConfirmationStep.PLACE)
 
-    fun onOpenDetailLocation() = moveTo(HostConfirmationStep.DETAIL_LOCATION)
+    /** 장소가 확정되기 전에는 세부 장소 화면으로 가지 않고 먼저 장소를 확정하라고 안내한다. */
+    fun onOpenDetailLocation() {
+        if (confirmedLocationId == null) {
+            _notice.value = HostConfirmationNotice.PLACE_REQUIRED
+            return
+        }
+        moveTo(HostConfirmationStep.DETAIL_LOCATION)
+    }
 
-    /** 후보 중 하나를 고르면 선택값을 바꾸고 확인 단계로 돌아간다. 없는 후보는 무시한다. */
-    fun onSelectDateTime(id: String) {
+    /**
+     * 시간표 칸을 누르면 만날 시간으로 그 칸 하나만 고른다. 이미 고른 칸을 다시 누르면 해제한다.
+     * 저장은 [onSave]에서 한다. 없는 칸은 무시한다.
+     */
+    fun onSelectTimeCell(columnIndex: Int, rowIndex: Int) {
         edit {
-            val choice = dateTimeChoices.firstOrNull { it.id == id } ?: return@edit this
-            copy(
-                dateTimeChoices = dateTimeChoices.map { it.copy(selected = it.id == id) },
-                selectedDateTime = choice.title,
-                step = HostConfirmationStep.REVIEW
-            )
+            val map = heatmap ?: return@edit this
+            if (!isEditing) return@edit this
+            if (columnIndex !in map.columns.indices || rowIndex !in map.rows.indices) return@edit this
+            val tapped = HostConfirmationTimeSelection(columnIndex, rowIndex)
+            copy(timeSelection = if (timeSelection == tapped) null else tapped)
         }
     }
 
+    /** 장소 후보를 고르기만 하고 저장은 [onSave]에서 한다. 없는 후보는 무시한다. */
     fun onSelectPlace(id: String) {
         edit {
-            val choice = placeChoices.firstOrNull { it.id == id } ?: return@edit this
-            copy(
-                placeChoices = placeChoices.map { it.copy(selected = it.id == id) },
-                selectedPlace = choice.title,
-                selectedPlaceDescription = choice.supportingText,
-                step = HostConfirmationStep.REVIEW
-            )
+            if (!isEditing || placeChoices.none { it.id == id }) return@edit this
+            copy(placeChoices = placeChoices.map { it.copy(selected = it.id == id) })
         }
     }
 
     fun onSelectDetailLocation(id: String) {
+        if (!_uiState.value.isEditing) return
         detailResults[id]?.let { selectedDetailPlace = it }
         edit {
-            val choice = detailLocationChoices.firstOrNull { it.id == id } ?: return@edit this
-            copy(
-                detailLocationChoices = detailLocationChoices.map { it.copy(selected = it.id == id) },
-                selectedDetailLocation = choice.title,
-                step = HostConfirmationStep.REVIEW
-            )
+            if (detailLocationChoices.none { it.id == id }) return@edit this
+            copy(detailLocationChoices = detailLocationChoices.map { it.copy(selected = it.id == id) })
         }
     }
 
-    /** 세부 위치는 나중에 정하기로 하고 선택을 비운 채 확인 단계로 돌아간다. */
+    /** 세부 위치는 나중에 정하기로 하고 선택을 비운 채 요약 화면으로 돌아간다. 이미 확정된 값은 건드리지 않는다. */
     fun onChooseDetailLater() {
         selectedDetailPlace = null
-        keptDetailPlace = null
         edit {
             copy(
                 detailLocationChoices = detailLocationChoices.map { it.copy(selected = false) },
-                selectedDetailLocation = null,
+                detailSearchQuery = "",
                 step = HostConfirmationStep.REVIEW
             )
         }
     }
 
-    /** 선택 단계에서는 확인 단계로 돌아가고 true를 돌려준다. 확인·완료 단계면 false라 화면을 닫아야 한다. */
+    /** 확정된 항목의 "변경"을 누르면 선택을 비우고 새 값을 고를 수 있게 한다. 저장할 값을 고르기 전에는 저장할 수 없다. */
+    fun onStartEditing() {
+        if (_uiState.value.isEditing) return
+        searchJob?.cancel()
+        selectedDetailPlace = null
+        detailResults = emptyMap()
+        edit {
+            when (step) {
+                HostConfirmationStep.DATE_TIME -> copy(isEditing = true, timeSelection = null)
+                HostConfirmationStep.PLACE ->
+                    copy(isEditing = true, placeChoices = placeChoices.map { it.copy(selected = false) })
+                HostConfirmationStep.DETAIL_LOCATION ->
+                    copy(isEditing = true, detailLocationChoices = emptyList(), detailSearchQuery = "")
+                HostConfirmationStep.REVIEW -> this
+            }
+        }
+    }
+
+    /** 선택 화면에서는 요약 화면으로 돌아가고 true를 돌려준다. 요약 화면이면 false라 화면을 닫아야 한다. */
     fun onBack(): Boolean {
-        val step = _uiState.value.step
-        return if (step == HostConfirmationStep.REVIEW || step == HostConfirmationStep.COMPLETE) {
+        return if (_uiState.value.step == HostConfirmationStep.REVIEW) {
             false
         } else {
             edit { copy(step = HostConfirmationStep.REVIEW) }
@@ -147,41 +179,128 @@ class HostConfirmationViewModel(
         }
     }
 
-    /** 확정 조건이 맞으면 서버에 날짜·시간, 장소 순서로 확정한다. 서버 저장소가 없으면 안내만 띄운다. */
-    fun onConfirm() {
+    /** 현재 선택 화면의 항목 하나를 서버에 확정하고 요약 화면으로 돌아간다. */
+    fun onSave() {
         val state = _uiState.value
-        if (state.step != HostConfirmationStep.REVIEW || !state.canConfirm || state.isBusy) return
+        if (state.step == HostConfirmationStep.REVIEW || !state.canSave || state.isBusy) return
         val repository = confirmationRepository
         if (repository == null) {
             _notice.value = HostConfirmationNotice.CONFIRM_API_NOT_CONNECTED
             return
         }
-        val timeId = state.dateTimeChoices.firstOrNull { it.selected }?.id
-        val time = timeId?.let { timeCandidates[it] }
-        // 날짜·시간을 새로 고르지 않았으면 이미 확정된 값을 그대로 쓴다.
-        val dateTime = time?.let { it.date to it.startTime } ?: presetDateTime.takeIf { timeId == null }
-        val locationId = state.placeChoices.firstOrNull { it.selected }?.id?.let { locationIds[it] }
-        if (dateTime == null || locationId == null) {
+        when (state.step) {
+            HostConfirmationStep.DATE_TIME -> saveDateTime(repository, state)
+            HostConfirmationStep.PLACE -> savePlace(repository, state)
+            HostConfirmationStep.DETAIL_LOCATION -> saveDetailLocation(repository, state)
+            HostConfirmationStep.REVIEW -> Unit
+        }
+    }
+
+    private fun saveDateTime(repository: ConfirmationRepository, state: HostConfirmationUiState) {
+        val map = state.heatmap
+        val selection = state.timeSelection
+        // 서버는 날짜와 시작 시각만 받는다.
+        val target = if (map != null && selection != null) {
+            val date = map.columns.getOrNull(selection.columnIndex)?.id
+            val time = map.rows.getOrNull(selection.row)?.startTime
+            if (date != null && time != null) date to time else null
+        } else {
+            null
+        }
+        if (target == null) {
             _notice.value = HostConfirmationNotice.INVALID_SELECTION
             return
         }
-        val detail = selectedDetailPlace?.toConfirmDetailPlace() ?: keptDetailPlace
-
-        edit { copy(isBusy = true) }
-        viewModelScope.launch {
-            val dateResult = repository.confirmDateTime(appointmentId, dateTime.first, dateTime.second)
-            if (dateResult !is ConfirmationResult.Success) {
-                finishWithFailure(dateResult)
-                return@launch
+        runSave {
+            val result = repository.confirmDateTime(appointmentId, target.first, target.second)
+            if (result !is ConfirmationResult.Success) {
+                finishWithFailure(result)
+                return@runSave
             }
-            val locationResult = repository.confirmLocation(appointmentId, locationId, detail)
-            if (locationResult !is ConfirmationResult.Success) {
-                finishWithFailure(locationResult)
-                return@launch
+            confirmedDateTime = target
+            onConfirmed()
+            val label = formatConfirmedDateTime(target.first, target.second)
+            edit {
+                copy(
+                    isBusy = false,
+                    step = HostConfirmationStep.REVIEW,
+                    dateTime = if (label != null) dateTime.copy(value = label) else dateTime
+                )
+            }
+        }
+    }
+
+    private fun savePlace(repository: ConfirmationRepository, state: HostConfirmationUiState) {
+        val choice = state.placeChoices.firstOrNull { it.selected }
+        val locationId = choice?.id?.let { locationIds[it] }
+        if (choice == null || locationId == null) {
+            _notice.value = HostConfirmationNotice.INVALID_SELECTION
+            return
+        }
+        val changed = locationId != confirmedLocationId
+        // 같은 장소를 다시 확정하면 세부 위치를 유지하고, 다른 장소로 바꾸면 서버가 세부 위치를 비운다.
+        val detail = if (changed) null else keptDetailPlace
+        runSave {
+            val result = repository.confirmLocation(appointmentId, locationId, detail)
+            if (result !is ConfirmationResult.Success) {
+                finishWithFailure(result)
+                return@runSave
+            }
+            confirmedLocationId = locationId
+            if (changed) {
+                keptDetailPlace = null
+                selectedDetailPlace = null
+                detailResults = emptyMap()
             }
             onConfirmed()
-            edit { copy(isBusy = false, step = HostConfirmationStep.COMPLETE) }
+            edit {
+                copy(
+                    isBusy = false,
+                    step = HostConfirmationStep.REVIEW,
+                    place = place.copy(value = choice.title),
+                    detailLocation = if (changed) detailLocation.copy(value = null) else detailLocation,
+                    detailLocationChoices = if (changed) emptyList() else detailLocationChoices,
+                    detailSearchQuery = if (changed) "" else detailSearchQuery
+                )
+            }
         }
+    }
+
+    private fun saveDetailLocation(repository: ConfirmationRepository, state: HostConfirmationUiState) {
+        val locationId = confirmedLocationId
+        if (locationId == null) {
+            _notice.value = HostConfirmationNotice.PLACE_REQUIRED
+            return
+        }
+        val detail = selectedDetailPlace?.toConfirmDetailPlace()
+        if (detail == null) {
+            _notice.value = HostConfirmationNotice.INVALID_SELECTION
+            return
+        }
+        val placeTitle = state.place.value
+        runSave {
+            val result = repository.confirmLocation(appointmentId, locationId, detail)
+            if (result !is ConfirmationResult.Success) {
+                finishWithFailure(result)
+                return@runSave
+            }
+            keptDetailPlace = detail
+            onConfirmed()
+            edit {
+                copy(
+                    isBusy = false,
+                    step = HostConfirmationStep.REVIEW,
+                    detailLocation = detailLocation.copy(
+                        value = listOfNotNull(placeTitle, detail.placeName).joinToString(" · ")
+                    )
+                )
+            }
+        }
+    }
+
+    private fun runSave(block: suspend () -> Unit) {
+        edit { copy(isBusy = true) }
+        viewModelScope.launch { block() }
     }
 
     private fun finishWithFailure(result: ConfirmationResult<*>) {
@@ -189,21 +308,22 @@ class HostConfirmationViewModel(
         _notice.value = result.toNotice()
     }
 
-    /** 가능 인원이 많은 시간대를 불러와 날짜·시간 후보로 보여 준다. 로그인 뒤에도 다시 부른다. */
+    /** 날짜별 시간표(칸별 가능 인원)를 불러온다. 이미 확정된 시간이 있으면 그 칸을 처음부터 골라 둔다. 로그인 뒤에도 다시 부른다. */
     fun loadTimeCandidates() {
         val repository = confirmationRepository ?: return
         if (!isHost || loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
             when (val result = repository.getTimeCandidates(appointmentId)) {
                 is ConfirmationResult.Success -> {
-                    val total = result.value.totalMemberCount
-                    timeCandidates = result.value.candidates.associateBy { it.choiceId() }
+                    val map = result.value.toHeatmap()
                     edit {
-                        val previous = dateTimeChoices.firstOrNull { it.selected }?.id
-                            ?: presetDateTime?.let { "${it.first}|${it.second}" }
                         copy(
-                            dateTimeChoices = result.value.candidates.map {
-                                it.toChoice(total).copy(selected = it.choiceId() == previous)
+                            heatmap = map,
+                            // 확정된 시간을 보여 주는 중(변경 전)이면 그 칸을 골라 둔다.
+                            timeSelection = if (dateTime.confirmed && !isEditing) {
+                                map?.presetSelection(confirmedDateTime)
+                            } else {
+                                timeSelection.takeIf { map != null && it.fitsIn(map) }
                             }
                         )
                     }
@@ -213,8 +333,33 @@ class HostConfirmationViewModel(
         }
     }
 
+    /** 참여자 응답 현황과 장소별 선택 인원을 불러와 카드 문구와 장소 후보 배지에 반영한다. 실패해도 확정에는 영향이 없다. */
+    fun loadScheduleStatus() {
+        val repository = scheduleRepository ?: return
+        if (statusJob?.isActive == true) return
+        statusJob = viewModelScope.launch {
+            val result = repository.getScheduleStatus(appointmentId)
+            if (result !is ScheduleResult.Success) return@launch
+            val status = result.value
+            val votes = status.locationVotes.associateBy { it.locationId.toString() }
+            edit {
+                copy(
+                    dateTime = dateTime.copy(votedCount = status.submittedCount, totalCount = status.totalCount),
+                    place = place.copy(
+                        votedCount = status.locationVotes.sumOf { it.voteCount },
+                        totalCount = status.totalCount
+                    ),
+                    placeChoices = placeChoices.map {
+                        it.copy(voteCount = votes[it.id]?.voteCount ?: 0, totalCount = status.totalCount)
+                    }
+                )
+            }
+        }
+    }
+
     /** 세부 위치 검색어를 바꾼다. 입력이 멈춘 뒤 상호·장소를 서버에서 검색해 결과를 후보로 보여 준다. */
     fun onDetailSearchQueryChange(value: String) {
+        if (!_uiState.value.isEditing) return
         edit { copy(detailSearchQuery = value) }
         val repository = placeSearchRepository ?: return
         searchJob?.cancel()
@@ -284,7 +429,8 @@ class HostConfirmationViewModel(
                         .ifBlank { null },
                     selected = placeChoices.firstOrNull { it.id == id }?.selected == true
                 )
-            }
+            },
+            place = place.copy(candidateCount = locations.size)
         )
     }
 
@@ -294,34 +440,85 @@ class HostConfirmationViewModel(
         val choice = placeChoices.firstOrNull { it.id == id } ?: return this
         return copy(
             placeChoices = placeChoices.map { it.copy(selected = it.id == id) },
-            selectedPlace = choice.title,
-            selectedPlaceDescription = choice.supportingText
+            place = place.copy(value = place.value ?: choice.title)
         )
     }
 
+    /**
+     * 선택 화면으로 간다. 이미 확정된 항목이면 확정된 값을 선택된 채 보여 주고(변경 전),
+     * 확정 전이면 바로 고를 수 있는 상태로 연다.
+     */
     private fun moveTo(step: HostConfirmationStep) {
-        if (_uiState.value.step == HostConfirmationStep.COMPLETE) return
-        edit { copy(step = step) }
+        searchJob?.cancel()
+        selectedDetailPlace = null
+        edit {
+            val confirmed = when (step) {
+                HostConfirmationStep.DATE_TIME -> dateTime.confirmed
+                HostConfirmationStep.PLACE -> place.confirmed
+                HostConfirmationStep.DETAIL_LOCATION -> detailLocation.confirmed
+                HostConfirmationStep.REVIEW -> false
+            }
+            val moved = copy(step = step, isEditing = !confirmed)
+            if (!confirmed) moved else moved.showingConfirmed(step)
+        }
     }
+
+    /** 확정된 값을 선택된 채로 되돌려 놓는다. 선택 화면을 열 때마다 다시 맞춘다. */
+    private fun HostConfirmationUiState.showingConfirmed(step: HostConfirmationStep): HostConfirmationUiState =
+        when (step) {
+            HostConfirmationStep.DATE_TIME -> copy(timeSelection = heatmap?.presetSelection(confirmedDateTime))
+            HostConfirmationStep.PLACE -> copy(
+                placeChoices = placeChoices.map { it.copy(selected = it.id == confirmedLocationId?.toString()) }
+            )
+            HostConfirmationStep.DETAIL_LOCATION -> {
+                val kept = keptDetailPlace
+                copy(
+                    detailSearchQuery = kept?.placeName.orEmpty(),
+                    detailLocationChoices = if (kept == null) {
+                        emptyList()
+                    } else {
+                        listOf(
+                            HostConfirmationChoice(
+                                id = CONFIRMED_DETAIL_ID,
+                                title = kept.placeName,
+                                supportingText = kept.address,
+                                selected = true
+                            )
+                        )
+                    }
+                )
+            }
+            HostConfirmationStep.REVIEW -> this
+        }
 
     private fun edit(transform: HostConfirmationUiState.() -> HostConfirmationUiState) {
-        _uiState.value = _uiState.value.transform().withConfirmEligibility()
+        _uiState.value = _uiState.value.transform().withSaveEligibility()
     }
 
-    /** 방장이 날짜·시간과 장소를 모두 골랐고 처리 중이 아닐 때만 확정할 수 있다. */
-    private fun HostConfirmationUiState.withConfirmEligibility(): HostConfirmationUiState = copy(
-        canConfirm = isHost &&
-            !selectedDateTime.isNullOrBlank() &&
-            !selectedPlace.isNullOrBlank() &&
-            !isBusy
+    /** 방장이고 처리 중이 아니며 현재 선택 화면에서 고른 값이 있을 때만 저장할 수 있다. */
+    private fun HostConfirmationUiState.withSaveEligibility(): HostConfirmationUiState = copy(
+        canSave = isHost && !isBusy && isEditing && when (step) {
+            HostConfirmationStep.REVIEW -> false
+            HostConfirmationStep.DATE_TIME -> timeSelection != null
+            HostConfirmationStep.PLACE -> placeChoices.any { it.selected }
+            HostConfirmationStep.DETAIL_LOCATION -> detailLocationChoices.any { it.selected }
+        }
     )
 
     companion object {
         const val DEFAULT_SEARCH_DEBOUNCE_MILLIS = 300L
+        private const val CONFIRMED_DETAIL_ID = "confirmed-detail"
     }
 }
 
-private fun TimeCandidate.choiceId(): String = "$date|$startTime"
+/** 확정된 날짜·시간을 "9월 5일 토요일 · 오후 12:00"로 만든다. 날짜를 읽을 수 없으면 null. */
+internal fun formatConfirmedDateTime(date: String?, time: String?): String? {
+    val dateLabel = formatDateLabel(date) ?: return null
+    val timeLabel = formatTimeLabel(time)
+    return if (timeLabel != null) "$dateLabel · $timeLabel" else dateLabel
+}
+
+private fun Pair<String, String>.toCardValue(): String? = formatConfirmedDateTime(first, second)
 
 private fun SearchedPlace.toConfirmDetailPlace(): ConfirmDetailPlace? {
     val lat = latitude ?: return null
@@ -334,13 +531,45 @@ private fun SearchedPlace.toConfirmDetailPlace(): ConfirmDetailPlace? {
     )
 }
 
-/** 시간대 후보를 화면 선택지로 바꾼다. minSdk 24라 java.time 없이 `yyyy-MM-dd`를 직접 나눈다. */
-private fun TimeCandidate.toChoice(totalMemberCount: Int): HostConfirmationChoice {
-    val parts = date.split("-")
-    val day = if (parts.size == 3) "${parts[1].toIntOrNull() ?: parts[1]}월 ${parts[2].toIntOrNull() ?: parts[2]}일" else date
-    return HostConfirmationChoice(
-        id = choiceId(),
-        title = "$day $startTime~$endTime",
-        supportingText = "${availableCount}/${totalMemberCount}명 가능"
+private fun HostConfirmationTimeSelection?.fitsIn(map: HostConfirmationHeatmap): Boolean =
+    this != null && columnIndex in map.columns.indices && row in map.rows.indices
+
+/** 이미 확정된 날짜·시작 시각의 칸 하나를 골라 둔다. 시간표에 없으면 null. */
+private fun HostConfirmationHeatmap.presetSelection(preset: Pair<String, String>?): HostConfirmationTimeSelection? {
+    preset ?: return null
+    val column = columns.indexOfFirst { it.id == preset.first }
+    val row = rows.indexOfFirst { it.startTime == preset.second }
+    return if (column >= 0 && row >= 0) HostConfirmationTimeSelection(column, row) else null
+}
+
+/** 서버의 날짜별 시간표를 화면용 시간표로 바꾼다. 칸이 하나도 없으면 null. */
+private fun TimeCandidates.toHeatmap(): HostConfirmationHeatmap? {
+    val sortedDays = days.filter { it.slots.isNotEmpty() }.sortedBy { it.date }
+    if (sortedDays.isEmpty()) return null
+    val slotTimes = sortedDays.flatMap { day -> day.slots.map { it.startTime to it.endTime } }
+        .distinct()
+        .sortedBy { it.first }
+    return HostConfirmationHeatmap(
+        monthLabel = formatMonthLabel(sortedDays.first().date),
+        columns = sortedDays.map { HostConfirmationHeatmapColumn(id = it.date, label = formatColumnLabel(it.date)) },
+        rows = slotTimes.map { (start, end) ->
+            HostConfirmationHeatmapRow(
+                startTime = start,
+                endTime = end,
+                counts = sortedDays.map { day -> day.slots.firstOrNull { it.startTime == start }?.availableCount ?: 0 }
+            )
+        }
     )
+}
+
+private fun formatMonthLabel(isoDate: String): String = formatIsoDate(isoDate, "yyyy년 M월")
+
+/** "4일 (금)". 읽을 수 없는 날짜는 원래 문자열을 그대로 쓴다. */
+private fun formatColumnLabel(isoDate: String): String = formatIsoDate(isoDate, "d일 (E)")
+
+private fun formatIsoDate(isoDate: String, pattern: String): String = try {
+    val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(isoDate)
+    if (parsed != null) SimpleDateFormat(pattern, Locale.KOREA).format(parsed) else isoDate
+} catch (e: ParseException) {
+    isoDate
 }

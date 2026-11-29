@@ -1,73 +1,219 @@
 package com.jigmnnaga.presentation.appointment.hostconfirmation
 
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
 class HostAppointmentConfirmationScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
-    fun reviewShowsExternallySuppliedDateAndPlaceAndConfirmIsDisabledByState() {
+    fun reviewShowsThreeCardsWithStatusAndActionLabels() {
         composeRule.setContent {
             JigmnnagaTheme {
                 HostAppointmentConfirmationScreen(
                     state = HostConfirmationUiState(
                         appointmentTitle = "주말 약속",
-                        selectedDateTime = "6월 15일 오후 2시",
-                        selectedPlace = "서울역",
-                        canConfirm = false
+                        dateTime = HostConfirmationCard(
+                            value = "9월 5일 토요일 · 오후 12:00",
+                            candidateCount = 8,
+                            votedCount = 2,
+                            totalCount = 3
+                        ),
+                        place = HostConfirmationCard(candidateCount = 2, votedCount = 2, totalCount = 3)
                     ),
                     actions = testActions()
                 )
             }
         }
         composeRule.onNodeWithText("주말 약속").assertIsDisplayed()
-        composeRule.onNodeWithText("6월 15일 오후 2시").assertIsDisplayed()
-        composeRule.onNodeWithText("서울역").assertIsDisplayed()
-        composeRule.onNodeWithTag("host-confirm").assertIsNotEnabled()
+        composeRule.onNodeWithText("9월 5일 토요일 · 오후 12:00").assertIsDisplayed()
+        composeRule.onNodeWithText("후보 8개 · 3명 중 2명 투표").assertIsDisplayed()
+        composeRule.onNodeWithText("날짜·시간 변경하기").assertIsDisplayed()
+        composeRule.onNodeWithText("후보 2곳 · 3명 중 2명 투표").assertIsDisplayed()
+        composeRule.onNodeWithText("장소 확정하기").assertIsDisplayed()
+        composeRule.onNodeWithText("세부 장소 확정하기").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun dateTimeChoiceForwardsIdToCaller() {
-        var selectedId: String? = null
+    fun confirmedCardsShowChangeLabelsForPlaceAndDetailLocation() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = HostConfirmationUiState(
+                        appointmentTitle = "주말 약속",
+                        dateTime = HostConfirmationCard(value = "9월 5일 토요일 · 오후 12:00"),
+                        place = HostConfirmationCard(value = "강남역"),
+                        detailLocation = HostConfirmationCard(value = "강남역 · 스터디카페")
+                    ),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithText("장소 변경하기").assertIsDisplayed()
+        composeRule.onNodeWithText("강남역 · 스터디카페").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("세부 장소 변경하기").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun cardButtonsForwardTheirOwnCallbacks() {
+        val clicked = mutableListOf<String>()
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = HostConfirmationUiState(appointmentTitle = "약속"),
+                    actions = testActions(
+                        onEditDateTime = { clicked += "date" },
+                        onEditPlace = { clicked += "place" },
+                        onOpenDetailLocation = { clicked += "detail" }
+                    )
+                )
+            }
+        }
+        composeRule.onNodeWithTag("edit-date-time").performClick()
+        composeRule.onNodeWithTag("edit-place").performClick()
+        composeRule.onNodeWithTag("open-detail-location").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("date", "place", "detail"), clicked) }
+    }
+
+    @Test
+    fun reviewHasNoSaveButton() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = HostConfirmationUiState(appointmentTitle = "약속"),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithTag("host-save").assertDoesNotExist()
+    }
+
+    @Test
+    fun timeCellForwardsPositionAndSaveFollowsState() {
+        var tapped: Pair<Int, Int>? = null
+        var saved = false
         composeRule.setContent {
             JigmnnagaTheme {
                 HostAppointmentConfirmationScreen(
                     state = HostConfirmationUiState(
                         step = HostConfirmationStep.DATE_TIME,
                         appointmentTitle = "약속",
-                        selectedDateTime = null,
-                        selectedPlace = null,
-                        dateTimeChoices = listOf(HostConfirmationChoice("slot-1", "6월 15일 오후 2시"))
+                        heatmap = HostConfirmationHeatmap(
+                            monthLabel = "2026년 6월",
+                            columns = listOf(HostConfirmationHeatmapColumn("2026-06-15", "15일 (월)")),
+                            rows = listOf(
+                                HostConfirmationHeatmapRow("13:00", "14:00", listOf(1)),
+                                HostConfirmationHeatmapRow("14:00", "15:00", listOf(2))
+                            )
+                        ),
+                        members = listOf(
+                            HostConfirmationMember("하나", true),
+                            HostConfirmationMember("두리", false)
+                        ),
+                        timeSelection = HostConfirmationTimeSelection(0, 1),
+                        canSave = true
                     ),
-                    actions = testActions(onSelectDateTime = { selectedId = it })
+                    actions = testActions(onSelectTimeCell = { c, r -> tapped = c to r }, onSave = { saved = true })
                 )
             }
         }
-        composeRule.onNodeWithTag("date-time-choice-slot-1").performClick()
-        composeRule.runOnIdle { assertEquals("slot-1", selectedId) }
+        composeRule.onNodeWithTag("schedule-status-card").assertIsDisplayed()
+        composeRule.onNodeWithText("선택 완료 · 1명").assertIsDisplayed()
+        composeRule.onNodeWithTag("time-cell-0-1").performScrollTo().performClick()
+        composeRule.onNodeWithTag("host-save").assertIsEnabled().performClick()
+        composeRule.runOnIdle {
+            assertEquals(0 to 1, tapped)
+            assertEquals(true, saved)
+        }
     }
 
     @Test
-    fun detailLocationCanBeDeferredByCaller() {
+    fun confirmedItemShowsChangeButtonInsteadOfSave() {
+        var started = false
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = HostConfirmationUiState(
+                        step = HostConfirmationStep.PLACE,
+                        appointmentTitle = "약속",
+                        place = HostConfirmationCard(value = "강남역"),
+                        placeChoices = listOf(HostConfirmationChoice("p1", "강남역", selected = true)),
+                        isEditing = false
+                    ),
+                    actions = testActions(onStartEditing = { started = true })
+                )
+            }
+        }
+        composeRule.onNodeWithTag("host-save").assertDoesNotExist()
+        composeRule.onNodeWithText("변경").assertIsDisplayed()
+        composeRule.onNodeWithTag("host-start-editing").performClick()
+        composeRule.runOnIdle { assertEquals(true, started) }
+    }
+
+    @Test
+    fun saveIsDisabledWhenNothingIsSelected() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = HostConfirmationUiState(
+                        step = HostConfirmationStep.PLACE,
+                        appointmentTitle = "약속",
+                        placeChoices = listOf(HostConfirmationChoice("p1", "강남역")),
+                        canSave = false
+                    ),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithTag("host-save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun placeChoiceShowsVoteBadgeAndForwardsId() {
+        var selectedId: String? = null
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = HostConfirmationUiState(
+                        step = HostConfirmationStep.PLACE,
+                        appointmentTitle = "약속",
+                        placeChoices = listOf(
+                            HostConfirmationChoice("p1", "강남역", "2호선", voteCount = 2, totalCount = 3),
+                            HostConfirmationChoice("p2", "잠실역", "2호선", voteCount = 0, totalCount = 3)
+                        )
+                    ),
+                    actions = testActions(onSelectPlace = { selectedId = it })
+                )
+            }
+        }
+        composeRule.onNodeWithText("2/3명").assertIsDisplayed()
+        composeRule.onNodeWithText("0/3명").assertIsDisplayed()
+        composeRule.onNodeWithTag("place-choice-p2").performClick()
+        composeRule.runOnIdle { assertEquals("p2", selectedId) }
+    }
+
+    @Test
+    fun detailLocationShowsPlaceQuestionAndCanBeDeferredByCaller() {
         var deferred = false
         composeRule.setContent {
             JigmnnagaTheme {
@@ -75,88 +221,15 @@ class HostAppointmentConfirmationScreenTest {
                     state = HostConfirmationUiState(
                         step = HostConfirmationStep.DETAIL_LOCATION,
                         appointmentTitle = "약속",
-                        selectedDateTime = "6월 15일 오후 2시",
-                        selectedPlace = "서울역"
+                        place = HostConfirmationCard(value = "강남역")
                     ),
                     actions = testActions(onChooseDetailLater = { deferred = true })
                 )
             }
         }
+        composeRule.onNodeWithText("강남역 · 어디서 만날까요?").assertIsDisplayed()
         composeRule.onNodeWithTag("choose-detail-later").performClick()
         composeRule.runOnIdle { assertEquals(true, deferred) }
-    }
-
-    @Test
-    fun confirmClickOnlyInvokesExternalCallback() {
-        var confirmed = false
-        composeRule.setContent {
-            JigmnnagaTheme {
-                HostAppointmentConfirmationScreen(
-                    state = HostConfirmationUiState(
-                        appointmentTitle = "약속",
-                        selectedDateTime = "6월 15일 오후 2시",
-                        selectedPlace = "서울역",
-                        canConfirm = true
-                    ),
-                    actions = testActions(onConfirm = { confirmed = true })
-                )
-            }
-        }
-        composeRule.onNodeWithTag("host-confirm").performClick()
-        composeRule.runOnIdle { assertEquals(true, confirmed) }
-        composeRule.onNodeWithText("약속").assertIsDisplayed()
-    }
-
-    @Test
-    fun completeStateShowsFigmaCopyAndForwardsChatNavigationCallback() {
-        var completed = false
-        composeRule.setContent {
-            JigmnnagaTheme {
-                HostAppointmentConfirmationScreen(
-                    state = HostConfirmationUiState(
-                        step = HostConfirmationStep.COMPLETE,
-                        appointmentTitle = "주말 약속",
-                        selectedDateTime = "6월 15일 오후 2시",
-                        selectedPlace = "서울역"
-                    ),
-                    actions = testActions(onComplete = { completed = true })
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("약속 일정 선택이 완료했어요").assertIsDisplayed()
-        composeRule.onNodeWithText("멤버들에게 알림이 전송됐어요").assertIsDisplayed()
-        composeRule.onNodeWithTag("confirmation-done").assertIsDisplayed().performClick()
-        composeRule.runOnIdle { assertEquals(true, completed) }
-    }
-
-    @Test
-    fun completeStateFits320DpAtFontScalesUpTo150Percent() {
-        val fontScale = mutableFloatStateOf(1f)
-        composeRule.setContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale.floatValue)) {
-                Box(Modifier.width(320.dp).height(850.dp)) {
-                    HostAppointmentConfirmationScreen(
-                        state = HostConfirmationUiState(
-                            step = HostConfirmationStep.COMPLETE,
-                            appointmentTitle = "긴 약속명 예시",
-                            selectedDateTime = "긴 날짜 예시",
-                            selectedPlace = "긴 장소명 예시"
-                        ),
-                        actions = testActions()
-                    )
-                }
-            }
-        }
-
-        for (scale in listOf(1f, 1.3f, 1.5f)) {
-            composeRule.runOnIdle { fontScale.floatValue = scale }
-            composeRule.waitForIdle()
-            composeRule.onNodeWithText("약속 일정 선택이 완료했어요").assertIsDisplayed()
-            composeRule.onNodeWithText("멤버들에게 알림이 전송됐어요").assertIsDisplayed()
-            composeRule.onNodeWithTag("confirmation-done").assertIsDisplayed()
-        }
     }
 
     @Test
@@ -169,33 +242,49 @@ class HostAppointmentConfirmationScreenTest {
                     HostAppointmentConfirmationScreen(
                         state = HostConfirmationUiState(
                             appointmentTitle = "매우 긴 약속 이름이 작은 화면에서 줄바꿈되는지 확인하는 예시",
-                            selectedDateTime = "2026년 12월 31일 오후 11시 30분부터 다음 날 오전 1시까지",
-                            selectedPlace = "매우 긴 장소 이름이 작은 화면에서 잘리지 않고 표시되는지 확인하는 예시 장소",
-                            selectedPlaceDescription = "긴 주소 안내 문구가 여러 줄로 표시됩니다.",
-                            canConfirm = true
+                            dateTime = HostConfirmationCard(
+                                value = "2026년 12월 31일 오후 11시 30분부터 다음 날 오전 1시까지",
+                                candidateCount = 8,
+                                votedCount = 2,
+                                totalCount = 3
+                            ),
+                            place = HostConfirmationCard(
+                                value = "매우 긴 장소 이름이 작은 화면에서 잘리지 않고 표시되는지 확인하는 예시 장소"
+                            )
                         ),
                         actions = testActions()
                     )
                 }
             }
         }
-        composeRule.runOnIdle { fontScale.floatValue = 1.3f }
-        composeRule.waitForIdle()
-        composeRule.runOnIdle { fontScale.floatValue = 1.5f }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("매우 긴 약속 이름이 작은 화면에서 줄바꿈되는지 확인하는 예시")
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag("host-confirm").assertIsDisplayed()
+        for (scale in listOf(1f, 1.3f, 1.5f)) {
+            composeRule.runOnIdle { fontScale.floatValue = scale }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("edit-date-time").assertIsDisplayed()
+            composeRule.onNodeWithTag("edit-place").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag("open-detail-location").performScrollTo().assertIsDisplayed()
+        }
     }
 
     private fun testActions(
-        onSelectDateTime: (String) -> Unit = {},
+        onEditDateTime: () -> Unit = {},
+        onEditPlace: () -> Unit = {},
+        onSelectTimeCell: (Int, Int) -> Unit = { _, _ -> },
+        onStartEditing: () -> Unit = {},
+        onSelectPlace: (String) -> Unit = {},
+        onOpenDetailLocation: () -> Unit = {},
         onChooseDetailLater: () -> Unit = {},
-        onConfirm: () -> Unit = {},
-        onComplete: () -> Unit = {}
+        onSave: () -> Unit = {}
     ) = HostConfirmationActions(
-        onBack = {}, onEditDateTime = {}, onEditPlace = {}, onSelectDateTime = onSelectDateTime,
-        onSelectPlace = {}, onOpenDetailLocation = {}, onSelectDetailLocation = {},
-        onChooseDetailLater = onChooseDetailLater, onConfirm = onConfirm, onComplete = onComplete
+        onBack = {},
+        onEditDateTime = onEditDateTime,
+        onEditPlace = onEditPlace,
+        onSelectTimeCell = onSelectTimeCell,
+        onStartEditing = onStartEditing,
+        onSelectPlace = onSelectPlace,
+        onOpenDetailLocation = onOpenDetailLocation,
+        onSelectDetailLocation = {},
+        onChooseDetailLater = onChooseDetailLater,
+        onSave = onSave
     )
 }

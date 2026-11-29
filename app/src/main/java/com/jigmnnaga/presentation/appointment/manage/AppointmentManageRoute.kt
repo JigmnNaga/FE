@@ -39,8 +39,7 @@ fun AppointmentManageRoute(
     onExit: () -> Unit,
     onDeleted: () -> Unit,
     onLoginRequired: (resume: () -> Unit) -> Unit,
-    modifier: Modifier = Modifier,
-    onOpenConfirmation: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
     val notice by viewModel.notice.collectAsState()
@@ -113,7 +112,6 @@ fun AppointmentManageRoute(
             onDismissLeave = viewModel::dismissLeave,
             onConfirmLeave = viewModel::confirmLeave,
             onGoHome = onDeleted,
-            onOpenConfirmation = onOpenConfirmation,
             onCopyInviteLink = {
                 val link = state.inviteUrl
                 val copied = !link.isNullOrBlank() && runCatching {

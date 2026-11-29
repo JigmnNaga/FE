@@ -81,7 +81,6 @@ fun AppointmentManageScreen(
     onDismissLeave: () -> Unit = {},
     onConfirmLeave: () -> Unit = {},
     onGoHome: () -> Unit = {},
-    onOpenConfirmation: () -> Unit = {},
     onCopyInviteLink: () -> Unit = {},
     onShareInviteLink: () -> Unit = {}
 ) {
@@ -121,7 +120,6 @@ fun AppointmentManageScreen(
                     onOpenStep = onOpenStep,
                     onRequestConfirm = onRequestConfirm,
                     onSendReminders = onSendReminders,
-                    onOpenConfirmation = onOpenConfirmation,
                     onCopyInviteLink = onCopyInviteLink,
                     onShareInviteLink = onShareInviteLink
                 )
@@ -247,7 +245,6 @@ private fun ManageMenu(
     onOpenStep: (AppointmentManageStep) -> Unit,
     onRequestConfirm: (AppointmentManageConfirm) -> Unit,
     onSendReminders: () -> Unit,
-    onOpenConfirmation: () -> Unit,
     onCopyInviteLink: () -> Unit,
     onShareInviteLink: () -> Unit
 ) {
@@ -303,37 +300,6 @@ private fun ManageMenu(
             tag = "appointment-manage-deadline",
             icon = R.drawable.deadline,
             onClick = { onOpenStep(AppointmentManageStep.DEADLINE) }
-        )
-    }
-    Text(
-        text = stringResource(R.string.appointment_manage_info_note),
-        style = MaterialTheme.typography.labelSmall,
-        color = AppColors.Monotone.Gray600
-    )
-
-    SectionTitle(
-        text = stringResource(R.string.appointment_manage_section_schedule),
-        badge = stringResource(R.string.appointment_manage_badge_host_only)
-    )
-    ManageCard {
-        ManageRow(
-            title = stringResource(R.string.appointment_manage_item_confirmed_date),
-            subtitle = state.confirmedDateTime ?: undecided,
-            enabled = editable,
-            tag = "appointment-manage-confirm-date",
-            icon = R.drawable.calendar,
-            tintIcon = true,
-            onClick = onOpenConfirmation
-        )
-        HorizontalDivider(color = AppColors.Monotone.Gray100)
-        ManageRow(
-            title = stringResource(R.string.appointment_manage_item_confirmed_place),
-            subtitle = state.confirmedPlace ?: undecided,
-            enabled = editable,
-            tag = "appointment-manage-confirm-place",
-            icon = R.drawable.place,
-            tintIcon = true,
-            onClick = onOpenConfirmation
         )
     }
     Text(

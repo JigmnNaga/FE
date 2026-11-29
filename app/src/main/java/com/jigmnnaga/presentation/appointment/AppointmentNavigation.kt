@@ -37,7 +37,6 @@ import com.jigmnnaga.domain.model.AppointmentDetail
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import com.jigmnnaga.presentation.appointment.detail.AppointmentDetailLoadState
-import com.jigmnnaga.presentation.appointment.detail.confirmedDateTimeSummary
 import com.jigmnnaga.domain.model.AppointmentDetailPlace
 import com.jigmnnaga.domain.model.AppointmentMemberRole
 import com.jigmnnaga.domain.model.ConfirmDetailPlace
@@ -68,7 +67,10 @@ import com.jigmnnaga.presentation.appointment.host.HostAppointmentRoomRoute
 import com.jigmnnaga.presentation.chat.AppointmentChatViewModel
 import com.jigmnnaga.presentation.appointment.host.HostAppointmentRoomViewModel
 import com.jigmnnaga.presentation.appointment.hostconfirmation.HostAppointmentConfirmationRoute
+import com.jigmnnaga.presentation.appointment.hostconfirmation.HostConfirmationCard
+import com.jigmnnaga.presentation.appointment.hostconfirmation.HostConfirmationMember
 import com.jigmnnaga.presentation.appointment.hostconfirmation.HostConfirmationUiState
+import com.jigmnnaga.presentation.appointment.hostconfirmation.formatConfirmedDateTime
 import com.jigmnnaga.presentation.appointment.hostconfirmation.HostConfirmationViewModel
 import com.jigmnnaga.presentation.appointment.invite.AppointmentInviteRoute
 import com.jigmnnaga.presentation.appointment.manage.AppointmentManageRoute
@@ -253,10 +255,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                     viewModel = viewModel,
                     onExit = { navigator.navigateBack() },
                     onDeleted = { navigator.navigateToHome() },
-                    onLoginRequired = { resume -> navigator.requestLogin(resume) },
-                    onOpenConfirmation = {
-                        navigator.navigate(HostAppointmentConfirmationDestination(appointmentId))
-                    }
+                    onLoginRequired = { resume -> navigator.requestLogin(resume) }
                 )
             }
         }
@@ -288,15 +287,30 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                                 HostConfirmationViewModel(
                                     initialState = HostConfirmationUiState(
                                         appointmentTitle = detail.title,
-                                        selectedDateTime = detail.confirmedDateTimeSummary(),
-                                        selectedPlace = null,
-                                        selectedDetailLocation = detail.detailPlace?.placeName
+                                        members = detail.members.map {
+                                            HostConfirmationMember(it.nickname, it.scheduleSubmitted)
+                                        },
+                                        dateTime = HostConfirmationCard(
+                                            value = formatConfirmedDateTime(detail.confirmedDate, detail.confirmedTime),
+                                            candidateCount = detail.candidateDates.size
+                                        ),
+                                        place = HostConfirmationCard(value = detail.confirmedLocation?.placeName),
+                                        detailLocation = HostConfirmationCard(
+                                            value = detail.detailPlace?.let {
+                                                listOfNotNull(detail.confirmedLocation?.placeName, it.placeName)
+                                                    .joinToString(" · ")
+                                            }
+                                        )
                                     ),
                                     isHost = detail.myRole != AppointmentMemberRole.MEMBER,
                                     appointmentId = appointmentId,
                                     candidateLocations = detail.candidateLocations,
                                     confirmationRepository = confirmationEntryPoint.confirmationRepository(),
                                     placeSearchRepository = searchEntryPoint.placeSearchRepository(),
+                                    scheduleRepository = EntryPointAccessors.fromApplication(
+                                        applicationContext,
+                                        ScheduleEntryPoint::class.java
+                                    ).scheduleRepository(),
                                     presetDateTime = detail.confirmedDate?.let { date ->
                                         detail.confirmedTime?.let { time -> date to time }
                                     },

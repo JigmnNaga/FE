@@ -40,7 +40,6 @@ class AppointmentManageScreenTest {
 
     private fun setScreen(
         state: AppointmentManageUiState,
-        onOpenConfirmation: () -> Unit = {},
         onCopyInviteLink: () -> Unit = {},
         onShareInviteLink: () -> Unit = {}
     ) {
@@ -59,7 +58,6 @@ class AppointmentManageScreenTest {
                     onRequestKick = {},
                     onDismissKick = {},
                     onConfirmKick = {},
-                    onOpenConfirmation = onOpenConfirmation,
                     onCopyInviteLink = onCopyInviteLink,
                     onShareInviteLink = onShareInviteLink
                 )
@@ -68,31 +66,12 @@ class AppointmentManageScreenTest {
     }
 
     @Test
-    fun scheduleSectionShowsUndecidedBeforeConfirmation() {
-        setScreen(state())
+    fun scheduleCoordinationSectionIsRemoved() {
+        setScreen(state(confirmedDateTime = "11월 20일 금요일 오후 7:00", confirmedPlace = "강남역", isConfirmed = true))
 
-        composeRule.onNodeWithText("일정 조율").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("appointment-manage-confirm-date").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("appointment-manage-confirm-place").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun scheduleRowsOpenConfirmation() {
-        var opened = 0
-        setScreen(state(), onOpenConfirmation = { opened++ })
-
-        composeRule.onNodeWithTag("appointment-manage-confirm-date").performScrollTo().performClick()
-        composeRule.onNodeWithTag("appointment-manage-confirm-place").performScrollTo().performClick()
-
-        assertEquals(2, opened)
-    }
-
-    @Test
-    fun scheduleSectionShowsConfirmedValues() {
-        setScreen(state(confirmedDateTime = "11월 20일 금요일 오후 7:00", confirmedPlace = "강남역 카공카페", isConfirmed = true))
-
-        composeRule.onNodeWithText("11월 20일 금요일 오후 7:00").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("강남역 카공카페").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("일정 조율").assertDoesNotExist()
+        composeRule.onNodeWithTag("appointment-manage-confirm-date").assertDoesNotExist()
+        composeRule.onNodeWithTag("appointment-manage-confirm-place").assertDoesNotExist()
     }
 
     @Test
