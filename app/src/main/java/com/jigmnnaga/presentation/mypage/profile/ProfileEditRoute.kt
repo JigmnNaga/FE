@@ -78,6 +78,7 @@ fun ProfileEditRoute(
         onBackClick = onBackClick,
         onNicknameChange = viewModel::onNicknameChange,
         onSaveClick = viewModel::onSaveClick,
+        onColorSelect = viewModel::onColorSelect,
         onSelectFromLibrary = { galleryLauncher.launch("image/*") },
         onTakePhoto = {
             val photoFile = File(

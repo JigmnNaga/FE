@@ -10,6 +10,10 @@ data class ProfileEditUiState(
     val isPendingDelete: Boolean = false,
     val joinDate: String = "",
     val totalAppointments: Int = 0,
+    /** 선택된 프로필 색상 인덱스 (0~6). */
+    val selectedProfileColor: Int = 0,
+    /** 최초 로드 시 프로필 색상 인덱스 (저장 여부 판단 기준). */
+    val originalProfileColor: Int = 0,
     val isLoading: Boolean = false,
     /** null이면 정상, non-null이면 초기 프로필 로드 오류 유형. */
     val loadError: ErrorType? = null,

@@ -35,9 +35,22 @@ class ProfileEditViewModel(
     fun onNicknameChange(nickname: String) {
         _uiState.update { state ->
             val imageChanged = state.pendingPreviewUri != null || state.isPendingDelete
+            val colorChanged = state.selectedProfileColor != state.originalProfileColor
             state.copy(
                 nickname = nickname,
-                isSaveEnabled = nickname.isNotBlank() && (nickname != state.originalNickname || imageChanged)
+                isSaveEnabled = nickname.isNotBlank() && (nickname != state.originalNickname || imageChanged || colorChanged)
+            )
+        }
+    }
+
+    fun onColorSelect(index: Int) {
+        _uiState.update { state ->
+            val imageChanged = state.pendingPreviewUri != null || state.isPendingDelete
+            val nicknameChanged = state.nickname != state.originalNickname
+            val colorChanged = index != state.originalProfileColor
+            state.copy(
+                selectedProfileColor = index,
+                isSaveEnabled = state.nickname.isNotBlank() && (nicknameChanged || imageChanged || colorChanged)
             )
         }
     }
