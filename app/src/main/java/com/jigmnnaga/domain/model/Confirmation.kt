@@ -12,10 +12,27 @@ data class TimeCandidate(
     val availableCount: Int
 )
 
-/** 날짜·시간 후보 조회 결과. 시간대 후보는 가능 인원이 많은 순서다. */
+/** 시간표의 칸 하나. [startTime]·[endTime]은 `HH:mm`, [availableCount]는 그 시간에 가능한 인원이다. */
+data class HeatmapSlot(
+    val startTime: String,
+    val endTime: String,
+    val availableCount: Int
+)
+
+/** 하루치 시간표. [date]는 `yyyy-MM-dd`. */
+data class HeatmapDay(
+    val date: String,
+    val slots: List<HeatmapSlot>
+)
+
+/**
+ * 날짜·시간 후보 조회 결과. 시간대 후보는 가능 인원이 많은 순서이고,
+ * [days]는 날짜별 시간표(칸별 가능 인원)다.
+ */
 data class TimeCandidates(
     val totalMemberCount: Int,
-    val candidates: List<TimeCandidate>
+    val candidates: List<TimeCandidate>,
+    val days: List<HeatmapDay> = emptyList()
 )
 
 /** 확정할 세부 위치(상호). 세부 위치를 나중에 정하면 보내지 않는다. */

@@ -24,12 +24,26 @@ data class DetailPlaceDto(
     val longitude: Double
 )
 
-/** 시간대별 가능 인원 집계(`GET .../schedules/heatmap`) 응답. 확정 화면에는 상위 후보만 쓴다. */
+/** 시간대별 가능 인원 집계(`GET .../schedules/heatmap`) 응답. 확정 화면은 날짜별 칸([dates])으로 시간표를 그린다. */
 @Serializable
 data class ScheduleHeatmapDto(
     val slotMinutes: Int = 60,
     val totalMemberCount: Int = 0,
+    val dates: List<HeatmapDateDto> = emptyList(),
     val topCandidates: List<TimeRangeCandidateDto> = emptyList()
+)
+
+@Serializable
+data class HeatmapDateDto(
+    val date: String,
+    val slots: List<HeatmapSlotDto> = emptyList()
+)
+
+@Serializable
+data class HeatmapSlotDto(
+    val startTime: String,
+    val endTime: String,
+    val availableCount: Int = 0
 )
 
 @Serializable
