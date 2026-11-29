@@ -94,6 +94,31 @@ class NotificationScreenTest {
     }
 
     @Test
+    fun activityTabShowsDividersOnlyBetweenItems() {
+        show(
+            NotificationUiState(
+                selectedTab = NotificationTab.ACTIVITY,
+                activities = listOf(
+                    ActivityNotificationItem(1, ActivityNotificationType.DEPARTED, "민준이 출발했어요", "스터디 모임 · 14분 전"),
+                    ActivityNotificationItem(2, ActivityNotificationType.ARRIVED, "지우가 도착했어요", "금요일 저녁 모임 · 32분 전"),
+                    ActivityNotificationItem(3, ActivityNotificationType.JOINED, "하은이 약속에 참여했어요", "금요일 저녁 모임 · 1시간 전")
+                )
+            )
+        )
+
+        composeRule.onNodeWithTag("notification-activity-divider-1").assertExists()
+        composeRule.onNodeWithTag("notification-activity-divider-2").assertExists()
+        composeRule.onNodeWithTag("notification-activity-divider-3").assertDoesNotExist()
+    }
+
+    @Test
+    fun singleActivityHasNoDivider() {
+        show(NotificationUiState(selectedTab = NotificationTab.ACTIVITY, activities = activities))
+
+        composeRule.onNodeWithTag("notification-activity-divider-7").assertDoesNotExist()
+    }
+
+    @Test
     fun emptyTabShowsEmptyMessage() {
         show(NotificationUiState())
 
