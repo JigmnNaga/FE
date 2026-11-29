@@ -193,20 +193,46 @@ class AppointmentDateTimeScreenTest {
         }
     }
 
+    @Test
+    fun reviewingShowsStatusAndRevoteButtonInsteadOfNext() {
+        var revoted = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                screen(
+                    state = dateState().copy(
+                        memberResponses = listOf(
+                            MemberResponseUiState("1", "태양", MemberResponseStatus.COMPLETED),
+                            MemberResponseUiState("2", "나", MemberResponseStatus.COMPLETED, isMe = true)
+                        ),
+                        isStatusExpanded = true,
+                        isReviewing = true,
+                        canAdvance = true
+                    ),
+                    onRevote = { revoted++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("다음").assertDoesNotExist()
+        composeRule.onNodeWithText("다시 투표하기").performClick()
+        composeRule.runOnIdle { assertEquals(1, revoted) }
+    }
+
     @Composable
     private fun screen(
         state: AppointmentDateTimeUiState,
         onDateToggle: (AppointmentDateValue) -> Unit = {},
         onStatusToggle: () -> Unit = {},
         onNext: () -> Unit = {},
-        onGoToChat: () -> Unit = {}
+        onGoToChat: () -> Unit = {},
+        onRevote: () -> Unit = {}
     ) {
         AppointmentDateTimeScreen(
             state = state,
             onBack = {}, onStatusToggle = onStatusToggle, onMonthChange = {}, onDateToggle = onDateToggle, onActiveDateSelect = {},
             onStartTimeClick = {}, onEndTimeClick = {}, onQuickTimeClick = {},
             onTimePickerValueChange = {}, onTimePickerDismiss = {}, onTimePickerConfirm = {},
-            onNext = onNext, onGoToChat = onGoToChat
+            onNext = onNext, onGoToChat = onGoToChat, onRevote = onRevote
         )
     }
 

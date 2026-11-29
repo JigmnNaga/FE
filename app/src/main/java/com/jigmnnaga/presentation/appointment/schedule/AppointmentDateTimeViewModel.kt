@@ -88,7 +88,19 @@ class AppointmentDateTimeViewModel(
     }
 
     fun onStatusToggle() {
+        // 이미 투표한 사람에게는 현황 화면이 기본이라 접지 않는다.
+        if (_uiState.value.isReviewing) return
         _uiState.value = _uiState.value.copy(isStatusExpanded = !_uiState.value.isStatusExpanded)
+    }
+
+    /** "다시 투표하기". 내가 낸 값이 채워진 날짜 선택 화면으로 돌아가 수정한다. */
+    fun onRevote() {
+        _uiState.value = _uiState.value.copy(
+            isReviewing = false,
+            isStatusExpanded = false,
+            step = AppointmentDateTimeStep.DATES,
+            errorMessage = null
+        )
     }
 
     fun onMonthChange(month: AppointmentCalendarMonth) {
@@ -309,7 +321,7 @@ class AppointmentDateTimeViewModel(
         }
         if (restored.isEmpty()) return
         selections = restored
-        edit { copy(selectedDates = restored.keys.toSet(), activeDate = null) }
+        edit { copy(selectedDates = restored.keys.toSet(), activeDate = null, isReviewing = true, isStatusExpanded = true) }
     }
 
     /** 일정을 하나라도 낸 참여자를 완료로 보여 준다. 내 표시는 기존 값을 따른다. */
@@ -393,6 +405,7 @@ class AppointmentDateTimeViewModel(
             memberResponses = members,
             completionMemberLabels = members.completionLabels(),
             isStatusExpanded = false,
+            isReviewing = false,
             timePicker = null,
             errorMessage = null,
             canAdvance = true,

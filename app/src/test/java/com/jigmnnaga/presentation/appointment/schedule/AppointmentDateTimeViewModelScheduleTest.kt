@@ -298,4 +298,57 @@ class AppointmentDateTimeViewModelScheduleTest {
         assertEquals(2, repository.mineCalls)
         assertEquals(setOf(nov20), vm.uiState.value.selectedDates)
     }
+
+    @Test
+    fun `이미 일정을 낸 사람은 선택 현황을 먼저 보고 다시 투표하기로 수정한다`() {
+        repository.mine = ScheduleResult.Success(
+            MySchedule(
+                submitted = true,
+                availabilities = listOf(ScheduleAvailability("2026-11-20", "15:00", "18:00")),
+                preferredLocationId = null
+            )
+        )
+
+        val vm = viewModel()
+
+        assertTrue(vm.uiState.value.isReviewing)
+        assertTrue(vm.uiState.value.isStatusExpanded)
+        assertEquals(AppointmentDateTimeStep.DATES, vm.uiState.value.step)
+
+        // 현황 화면에서는 접을 수 없다.
+        vm.onStatusToggle()
+        assertTrue(vm.uiState.value.isStatusExpanded)
+
+        vm.onRevote()
+
+        val state = vm.uiState.value
+        assertFalse(state.isReviewing)
+        assertFalse(state.isStatusExpanded)
+        assertEquals(AppointmentDateTimeStep.DATES, state.step)
+        assertEquals(setOf(nov20), state.selectedDates)
+        assertTrue(state.canAdvance)
+    }
+
+    @Test
+    fun `일정을 낸 적이 없으면 처음 입력 화면으로 시작한다`() {
+        val vm = viewModel()
+
+        assertFalse(vm.uiState.value.isReviewing)
+        assertFalse(vm.uiState.value.isStatusExpanded)
+    }
+
+    @Test
+    fun `다시 투표해서 제출하면 보기 상태가 아니라 완료 화면으로 간다`() {
+        repository.mine = ScheduleResult.Success(
+            MySchedule(true, listOf(ScheduleAvailability("2026-11-20", "15:00", "18:00")), null)
+        )
+        val vm = viewModel()
+        vm.onRevote()
+
+        vm.onNext()
+        vm.onNext()
+
+        assertEquals(AppointmentDateTimeStep.COMPLETE, vm.uiState.value.step)
+        assertFalse(vm.uiState.value.isReviewing)
+    }
 }

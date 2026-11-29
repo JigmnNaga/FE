@@ -449,6 +449,82 @@ class PlaceVoteServerViewModelTest {
         assertEquals("1/3명", vm.uiState.value.candidates.first().voteLabel)
     }
 
+    @Test
+    fun `이미 장소를 낸 참여자는 현황을 먼저 보고 선택은 바꿀 수 없다`() {
+        schedule.mine = ScheduleResult.Success(MySchedule(true, emptyList(), preferredLocationId = 2L))
+        schedule.status = ScheduleResult.Success(status(listOf(member(11, "나", 2L)), listOf(vote(2, "잠실역", 1))))
+        val vm = participantViewModel()
+
+        assertTrue(vm.uiState.value.isReviewing)
+        assertFalse(vm.uiState.value.isCompleted)
+        assertEquals(setOf("location-2"), vm.uiState.value.selectedCandidateIds)
+
+        vm.onSelectionChange(setOf("location-1"))
+
+        assertEquals(setOf("location-2"), vm.uiState.value.selectedCandidateIds)
+    }
+
+    @Test
+    fun `다시 투표하기를 누르면 선택을 비우고 새로 고를 때까지 저장할 수 없다`() {
+        schedule.mine = ScheduleResult.Success(MySchedule(true, emptyList(), preferredLocationId = 2L))
+        schedule.status = ScheduleResult.Success(status(listOf(member(11, "나", 2L)), listOf(vote(2, "잠실역", 1))))
+        val vm = participantViewModel()
+
+        vm.onRevote()
+
+        assertFalse(vm.uiState.value.isReviewing)
+        assertTrue(vm.uiState.value.selectedCandidateIds.isEmpty())
+        assertFalse(vm.uiState.value.submitEnabled)
+
+        vm.onSelectionChange(setOf("location-1"))
+
+        assertEquals(setOf("location-1"), vm.uiState.value.selectedCandidateIds)
+        assertTrue(vm.uiState.value.submitEnabled)
+    }
+
+    @Test
+    fun `장소를 처음 고르는 참여자는 현황이 아니라 입력 화면으로 시작한다`() {
+        schedule.status = ScheduleResult.Success(status(emptyList(), emptyList()))
+
+        val vm = participantViewModel()
+
+        assertFalse(vm.uiState.value.isReviewing)
+        assertFalse(vm.uiState.value.isCompleted)
+    }
+
+    @Test
+    fun `장소를 제출하면 완료 화면으로 바뀐다`() {
+        schedule.status = ScheduleResult.Success(status(emptyList(), emptyList()))
+        val vm = participantViewModel()
+        vm.onSelectionChange(setOf("location-2"))
+
+        vm.onSubmit()
+
+        assertTrue(vm.uiState.value.isCompleted)
+        assertFalse(vm.uiState.value.isReviewing)
+    }
+
+    @Test
+    fun `다시 투표하고 제출하면 완료 화면으로 바뀐다`() {
+        schedule.mine = ScheduleResult.Success(MySchedule(true, emptyList(), preferredLocationId = 2L))
+        schedule.status = ScheduleResult.Success(status(listOf(member(11, "나", 2L)), listOf(vote(2, "잠실역", 1))))
+        val vm = participantViewModel()
+        vm.onRevote()
+        vm.onSelectionChange(setOf("location-1"))
+
+        vm.onSubmit()
+
+        assertTrue(vm.uiState.value.isCompleted)
+    }
+
+    @Test
+    fun `방장 화면은 현황 보기나 완료 화면으로 바뀌지 않는다`() {
+        val vm = hostViewModel()
+
+        assertFalse(vm.uiState.value.isReviewing)
+        assertFalse(vm.uiState.value.isCompleted)
+    }
+
     private companion object {
         const val APPOINTMENT_ID = 77L
     }

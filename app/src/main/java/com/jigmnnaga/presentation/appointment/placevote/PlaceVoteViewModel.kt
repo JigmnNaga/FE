@@ -136,6 +136,12 @@ class PlaceVoteViewModel(
     private var votes: Map<Long, LocationVote> = emptyMap()
     private var myMemberId: Long? = null
     private var isSubmitting = false
+
+    /** 내가 이미 고른 장소를 보여 주는 중. 서버 제출 기록이 있는 참여자 화면에서만 켜진다. */
+    private var reviewing = false
+
+    /** 방금 제출해서 완료 화면을 보여 주는 중. */
+    private var completed = false
     private var pendingRetry: (() -> Unit)? = null
 
     private val _uiState = MutableStateFlow(buildState())
@@ -193,6 +199,7 @@ class PlaceVoteViewModel(
      * 하나만 고르는 화면에서는 새로 누른 장소로 선택을 바꾼다. 후보에 없는 id는 무시한다.
      */
     fun onSelectionChange(newSelection: Set<String>) {
+        if (reviewing) return
         val known = allCandidates + searchResults
         var valid = newSelection.filter { id -> known.any { it.id == id } }.toSet()
         if (singleSelect && valid.size > 1) {
@@ -212,6 +219,14 @@ class PlaceVoteViewModel(
             }
         }
         selectedIds = valid
+        publish()
+    }
+
+    /** "다시 투표하기". 선택을 비운 입력 상태로 바꾼다. 새로 고르기 전에는 저장할 수 없다. */
+    fun onRevote() {
+        if (!reviewing) return
+        reviewing = false
+        selectedIds = emptySet()
         publish()
     }
 
@@ -302,6 +317,7 @@ class PlaceVoteViewModel(
                 is ScheduleResult.Success -> {
                     onChanged()
                     _notice.value = PlaceVoteNotice.SUBMITTED
+                    completed = true
                     loadVotes()
                 }
                 ScheduleResult.LoginRequired -> requestLogin { submitChoice() }
@@ -345,6 +361,8 @@ class PlaceVoteViewModel(
         val candidateId = "$PLACE_LOCATION_ID_PREFIX$locationId"
         if (selectedIds.isEmpty() && allCandidates.any { it.id == candidateId }) {
             selectedIds = setOf(candidateId)
+            // 이미 제출한 참여자는 현황을 먼저 보여 주고, 방금 제출한 경우에는 완료 화면이 먼저다.
+            reviewing = singleSelect && !completed
             publish()
         }
     }
@@ -395,6 +413,8 @@ class PlaceVoteViewModel(
             candidates = visible.map { it.withVotes() },
             selectedCandidateIds = selectedIds,
             submitEnabled = selectedIds.isNotEmpty() && !isSubmitting,
+            isReviewing = reviewing,
+            isCompleted = completed,
             progress = progressState() ?: template.progress
         )
     }

@@ -295,4 +295,80 @@ class PlaceVoteScreenTest {
         composeRule.onNodeWithText("지도는 연결 후 표시됩니다").assertExists()
         composeRule.onNodeWithTag("remove-candidate-host-place").assertDoesNotExist()
     }
+
+    @Test
+    fun reviewingShowsRevoteButtonAndIgnoresCandidateTaps() {
+        var selectionChanges = 0
+        var revoted = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                PlaceVoteScreen(
+                    state = PlaceVoteUiState(
+                        role = PlaceVoteRole.PARTICIPANT,
+                        searchQuery = "",
+                        candidates = listOf(
+                            PlaceCandidateUiModel("a", "강남역"),
+                            PlaceCandidateUiModel("b", "잠실역")
+                        ),
+                        selectedCandidateIds = setOf("a"),
+                        title = "중간고사 카공 모임",
+                        question = "어디서 만날까요?",
+                        submitLabel = "저장",
+                        isReviewing = true
+                    ),
+                    onBackClick = {},
+                    onSearchQueryChange = {},
+                    onCandidateSelectionChange = { selectionChanges++ },
+                    onSubmitSelection = {},
+                    onRevote = { revoted++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("저장").assertDoesNotExist()
+        composeRule.onNodeWithTag("place-candidate-b").performClick()
+        composeRule.onNodeWithTag("place-vote-submit").assertIsEnabled().performClick()
+        composeRule.runOnIdle {
+            assertEquals(0, selectionChanges)
+            assertEquals(1, revoted)
+        }
+    }
+
+    @Test
+    fun completedShowsCompletionScreenWithGoToChatButton() {
+        var wentToChat = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                PlaceVoteScreen(
+                    state = PlaceVoteUiState(
+                        role = PlaceVoteRole.PARTICIPANT,
+                        searchQuery = "",
+                        candidates = listOf(PlaceCandidateUiModel("a", "강남역")),
+                        selectedCandidateIds = setOf("a"),
+                        title = "중간고사 카공 모임",
+                        question = "어디서 만날까요?",
+                        submitLabel = "저장",
+                        isCompleted = true,
+                        progress = PlaceVoteProgressUiState(
+                            members = listOf(
+                                PlaceVoteProgressMemberUiModel("나", isMe = true, name = "나", placeName = "강남역"),
+                                PlaceVoteProgressMemberUiModel("하", name = "하은")
+                            ),
+                            title = "1명 선택 완료"
+                        )
+                    ),
+                    onBackClick = {},
+                    onSearchQueryChange = {},
+                    onCandidateSelectionChange = {},
+                    onSubmitSelection = {},
+                    onGoToChat = { wentToChat++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("약속 장소 선택을 완료했어요").assertExists()
+        composeRule.onNodeWithText("하은 대기").assertExists()
+        composeRule.onNodeWithTag("place-vote-go-to-chat").performClick()
+        composeRule.runOnIdle { assertEquals(1, wentToChat) }
+    }
 }

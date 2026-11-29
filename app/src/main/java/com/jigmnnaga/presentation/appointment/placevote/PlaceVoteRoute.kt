@@ -28,6 +28,7 @@ fun PlaceVoteRoute(
     onBack: () -> Unit,
     onLoginRequired: (resumeAfterLogin: () -> Unit) -> Unit = {},
     onSaved: () -> Unit = {},
+    onGoToChat: () -> Unit = onBack,
     modifier: Modifier = Modifier,
     maxSelection: Int = PlaceVoteViewModel.DEFAULT_MAX_SELECTION
 ) {
@@ -53,7 +54,11 @@ fun PlaceVoteRoute(
                 onSaved()
                 null
             }
-            PlaceVoteNotice.SUBMITTED -> context.getString(R.string.place_vote_submitted)
+            // 제출하면 완료 화면으로 바뀌므로 스낵바는 띄우지 않는다.
+            PlaceVoteNotice.SUBMITTED -> {
+                viewModel.clearNotice()
+                null
+            }
             PlaceVoteNotice.ACTION_LOGIN_REQUIRED -> {
                 viewModel.clearNotice()
                 onLoginRequired(viewModel::retryAfterLogin)
@@ -79,7 +84,9 @@ fun PlaceVoteRoute(
             onBackClick = onBack,
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onCandidateSelectionChange = viewModel::onSelectionChange,
-            onSubmitSelection = viewModel::onSubmit
+            onSubmitSelection = viewModel::onSubmit,
+            onRevote = viewModel::onRevote,
+            onGoToChat = onGoToChat
         )
         SnackbarHost(
             hostState = snackbarHostState,
