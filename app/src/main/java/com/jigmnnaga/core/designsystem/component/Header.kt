@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,13 +20,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
@@ -124,8 +132,10 @@ fun MeetingHeader(
     /** 방장 약속방에서만 넘긴다. null이면 확정 버튼을 그리지 않는다. */
     onConfirmClick: (() -> Unit)? = null
 ) {
+    // 상태바 inset은 헤더가 직접 처리한다. 부모가 이미 inset을 소비했다면 추가 여백은 0이다.
     Row(
         modifier = modifier
+            .windowInsetsPadding(WindowInsets.statusBars)
             .fillMaxWidth()
             .height(AppDimens.MeetingHeaderHeight)
             .padding(horizontal = AppDimens.HeaderHorizontalPadding),
@@ -162,53 +172,72 @@ fun MeetingHeader(
             )
         }
         Spacer(Modifier.width(AppDimens.HeaderActionGap))
-        CircleButton(
+        HeaderPillButton(
             contentDescription = stringResource(R.string.schedule_description),
             onClick = onCalendarClick,
-            width = AppDimens.HeaderActionSize,
-            height = AppDimens.CompactHeaderActionHeight,
             icon = painterResource(R.drawable.calendar),
-            iconSize = AppDimens.HeaderIconSize,
-            iconTint = null,
-            backgroundColor = AppColors.MainGreen.Green600,
-            contentColor = AppColors.MainGreen.Green200,
-            shape = RoundedCornerShape(AppDimens.CompactHeaderActionRadius)
+            tintIcon = false
         )
         Spacer(Modifier.width(AppDimens.HeaderActionGap))
-        CircleButton(
+        HeaderPillButton(
             contentDescription = stringResource(R.string.place_description),
             onClick = onPlaceClick,
-            width = AppDimens.HeaderActionSize,
-            height = AppDimens.CompactHeaderActionHeight,
             icon = painterResource(R.drawable.place),
-            iconSize = AppDimens.HeaderIconSize,
-            iconTint = null,
-            backgroundColor = AppColors.MainGreen.Green600,
-            contentColor = AppColors.MainGreen.Green200,
-            shape = RoundedCornerShape(AppDimens.CompactHeaderActionRadius)
+            tintIcon = false
         )
         if (onConfirmClick != null) {
             Spacer(Modifier.width(AppDimens.HeaderActionGap))
-            CircleButton(
+            HeaderPillButton(
                 contentDescription = stringResource(R.string.confirm_description),
                 onClick = onConfirmClick,
-                width = AppDimens.HeaderActionSize,
-                height = AppDimens.CompactHeaderActionHeight,
                 icon = painterResource(R.drawable.check),
-                iconSize = AppDimens.HeaderIconSize,
-                backgroundColor = AppColors.MainGreen.Green600,
-                contentColor = AppColors.MainGreen.Green200,
-                shape = RoundedCornerShape(AppDimens.CompactHeaderActionRadius)
+                tintIcon = true
             )
         }
         Spacer(Modifier.width(AppDimens.HeaderActionGap))
-        IconButton(onClick = onMoreClick, modifier = Modifier.size(48.dp)) {
+        // Figma: 더보기 버튼은 28x28. 공용 IconButton은 48dp라 쓰지 않는다.
+        Box(
+            modifier = Modifier
+                .size(AppDimens.HeaderMoreButtonSize)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onMoreClick),
+            contentAlignment = Alignment.Center
+        ) {
             Image(
                 painter = painterResource(R.drawable.more_vertical),
                 contentDescription = stringResource(R.string.more_description),
                 modifier = Modifier.size(width = 4.dp, height = 18.dp)
             )
         }
+    }
+}
+
+/**
+ * 방장·약속방 헤더의 알약 버튼(38x28). 공용 [CircleButton]은 터치 영역 보정으로 세로가 늘어날 수 있어
+ * Figma 크기(38x28)를 그대로 지키도록 헤더 전용으로 직접 그린다.
+ */
+@Composable
+private fun HeaderPillButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    icon: Painter,
+    tintIcon: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .size(width = AppDimens.HeaderActionSize, height = AppDimens.CompactHeaderActionHeight)
+            .clip(RoundedCornerShape(AppDimens.CompactHeaderActionRadius))
+            .background(AppColors.MainGreen.Green600)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = icon,
+            contentDescription = null,
+            modifier = Modifier.size(AppDimens.HeaderIconSize),
+            colorFilter = if (tintIcon) ColorFilter.tint(AppColors.MainGreen.Green200) else null
+        )
     }
 }
 
@@ -221,8 +250,9 @@ fun BackHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(AppDimens.BackHeaderHeight)
             .background(AppColors.MainGreen.Green200)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .height(AppDimens.BackHeaderHeight)
             .padding(horizontal = AppDimens.HeaderHorizontalPadding),
         contentAlignment = Alignment.Center
     ) {

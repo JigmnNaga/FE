@@ -77,8 +77,6 @@ fun NotificationScreen(
             .background(AppColors.MainGreen.Green200)
             .testTag("notification-screen")
     ) {
-        Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-
         BackHeader(
             title = stringResource(R.string.notification_screen_title),
             onBackClick = onBackClick
