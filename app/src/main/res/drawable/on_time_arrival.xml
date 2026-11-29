@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="21.9964"
+    android:viewportHeight="21.9964">
+    <!-- 원형 테두리 -->
+    <path
+        android:pathData="M19.0078,11.0071C19.0078,15.4254 15.4261,19.0071 11.0078,19.0071C6.58953,19.0071 3.00781,15.4254 3.00781,11.0071C3.00781,6.5888 6.58953,3.00708 11.0078,3.00708C15.4261,3.00708 19.0078,6.5888 19.0078,11.0071Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#566149"
+        android:strokeWidth="1.6" />
+    <!-- 체크 마크 -->
+    <path
+        android:pathData="M7.00781,10.8088L9.70781,13.5088L15.0078,8.00879"
+        android:fillColor="#00000000"
+        android:strokeColor="#566149"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
@@ -71,7 +72,8 @@ fun MypageScreen(
     onNotificationSettingsClick: () -> Unit,
     onLocationSharingSettingsClick: () -> Unit,
     onHelpClick: () -> Unit,
-    onServiceInfoClick: () -> Unit,
+    onTermsClick: () -> Unit,
+    onPrivacyClick: () -> Unit,
     modifier: Modifier = Modifier,
     onDefaultLocationClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -84,11 +86,10 @@ fun MypageScreen(
         onRefresh = onRefresh,
         modifier = modifier
     ) {
-    // 하단 여백을 포함한 전체 배경을 Green300으로 설정 (상단은 각 섹션에서 명시적으로 Green200 처리)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.MainGreen.Green300)
+            .background(AppColors.MainGreen.Green200)
             .verticalScroll(rememberScrollState())
     ) {
         // 헤더: "프로필" + 뒤로가기 버튼 (BackHeader 내부에서 Green200 배경 처리)
@@ -124,36 +125,54 @@ fun MypageScreen(
             )
         }
 
-        // 경계 곡선: Figma imgIcon6 — Green300 위에 Green200 돔 아치
+        // 경계 곡선: Figma imgIcon6 — Green200 아치가 아래로 휘어 내려감
         WaveDivider()
 
-        // 하단 body: 설정 메뉴 + 로그아웃/회원탈퇴 + Footer (Green300 배경)
-        Column(
+        // 하단 body: 설정 메뉴 + 로그아웃/회원탈퇴 + Footer
+        // Figma: Green200 위에 Green300 33% 오버레이
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AppColors.MainGreen.Green300)
-                .padding(
-                    horizontal = AppDimens.Spacing20,
-                    vertical = AppDimens.Spacing20
-                ),
-            verticalArrangement = Arrangement.spacedBy(30.dp)
+                .background(AppColors.MainGreen.Green200)
         ) {
-            SettingsCard(
-                onNotificationSettingsClick = onNotificationSettingsClick,
-                onDefaultLocationClick = onDefaultLocationClick,
-                onLocationSharingSettingsClick = onLocationSharingSettingsClick,
-                onHelpClick = onHelpClick,
-                onServiceInfoClick = onServiceInfoClick
-            )
-            LogoutWithdrawRow(
-                onLogoutClick = onLogoutClick,
-                onWithdrawClick = onWithdrawClick
-            )
-            AppFooter()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AppColors.MainGreen.Green300.copy(alpha = 0.33f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = AppDimens.Spacing20,
+                            end = AppDimens.Spacing20,
+                            top = AppDimens.Spacing20,
+                            bottom = 30.dp
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                ) {
+                    // "설정" 섹션
+                    SettingsSection(
+                        onNotificationSettingsClick = onNotificationSettingsClick,
+                        onDefaultLocationClick = onDefaultLocationClick,
+                        onLocationSharingSettingsClick = onLocationSharingSettingsClick
+                    )
+                    // "서비스 안내" 섹션
+                    ServiceInfoSection(
+                        onHelpClick = onHelpClick,
+                        onTermsClick = onTermsClick,
+                        onPrivacyClick = onPrivacyClick
+                    )
+                    LogoutWithdrawRow(
+                        onLogoutClick = onLogoutClick,
+                        onWithdrawClick = onWithdrawClick
+                    )
+                    AppFooter()
+                    // 내비게이션 바 여백: 하단 body 배경(Green200 + 오버레이)과 동일하게 유지
+                    Spacer(modifier = Modifier.navigationBarsPadding())
+                }
+            }
         }
-
-        // 하단 내비게이션 바 여백 (Green300 배경이 외부 Column에서 채워짐)
-        Spacer(modifier = Modifier.navigationBarsPadding())
     }
     } // end PullToRefreshBox
 }
@@ -163,17 +182,16 @@ fun MypageScreen(
 // ─────────────────────────────────────────
 
 /**
- * Green200 → Green300 경계 곡선.
- * Figma: 412×30dp, Green300 배경 위에 Green200 돔 아치가 중앙에서 아래로 휘어 내려감.
- *
- * Green200 아치 하단 경계:
- *  - 좌우 가장자리: 높이의 약 30% 지점에서 시작
- *  - 중앙: 전체 높이(100%)까지 내려옴 (2차 베지어, 제어점 h*1.7)
+ * Green200/Green300 경계 곡선.
+ * Figma SVG (imgIcon5): 412×30dp
+ *   - 배경: Green200 (#F7F9ED) 전체
+ *   - Green300 (#AEB9A3) 33% 오버레이가 아래로 볼록한 3차 베지어 곡선으로 하단을 덮음
+ *   - path: M0 0 C137.333 32 274.667 32 412 0 V30 H0 Z
  */
 @Composable
 private fun WaveDivider(modifier: Modifier = Modifier) {
     val green200 = AppColors.MainGreen.Green200
-    val green300 = AppColors.MainGreen.Green300
+    val overlayColor = AppColors.MainGreen.Green300.copy(alpha = 0.33f)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -182,22 +200,23 @@ private fun WaveDivider(modifier: Modifier = Modifier) {
         val w = size.width
         val h = size.height
 
-        // Green300 배경
-        drawRect(color = green300)
+        // Green200 배경 (상단 body와 동일한 색)
+        drawRect(color = green200)
 
-        // Green200 돔 아치
-        // 상단은 전체 너비, 하단 경계는 좌우 h*0.3에서 시작해 중앙 h*1.0까지 내려오는 곡선
+        // Green300 33% 오버레이: 상단 경계가 아래로 볼록한 3차 베지어, 하단은 사각형
+        // Figma control points: (w/3, h*32/30), (w*2/3, h*32/30)
         val path = Path().apply {
-            moveTo(0f, 0f)              // 좌상단
-            lineTo(w, 0f)              // 우상단
-            lineTo(w, h * 0.3f)        // 우측 가장자리 (30% 지점)
-            quadraticTo(
-                w / 2f, h * 1.7f,      // 제어점: 중앙 하단 (캔버스 아래, 깊은 아치)
-                0f, h * 0.3f           // 좌측 가장자리 (30% 지점)
+            moveTo(0f, 0f)
+            cubicTo(
+                w / 3f, h * 32f / 30f,       // 첫 번째 제어점
+                w * 2f / 3f, h * 32f / 30f,  // 두 번째 제어점
+                w, 0f                          // 오른쪽 상단
             )
+            lineTo(w, h)
+            lineTo(0f, h)
             close()
         }
-        drawPath(path = path, color = green200)
+        drawPath(path = path, color = overlayColor)
     }
 }
 
@@ -369,11 +388,11 @@ private fun StatsRow(
                 label = "총 약속",
                 count = totalAppointments
             )
-            // 제때 도착: participation_confirm (원형 체크, 22dp)
+            // 제때 도착: on_time_arrival (22dp, Figma on_time_arrival)
             StatItem(
                 icon = {
                     Image(
-                        painter = painterResource(R.drawable.participation_confirm),
+                        painter = painterResource(R.drawable.on_time_arrival),
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                         colorFilter = ColorFilter.tint(AppColors.Monotone.SoftBlack)
@@ -546,62 +565,140 @@ private fun CircleXIcon(
 }
 
 // ─────────────────────────────────────────
-// 설정 카드
+// 설정 섹션 (알림 설정 · 기본 위치 · 위치 공유)
 // ─────────────────────────────────────────
 
 @Composable
-private fun SettingsCard(
+private fun SettingsSection(
     onNotificationSettingsClick: () -> Unit,
     onDefaultLocationClick: () -> Unit,
     onLocationSharingSettingsClick: () -> Unit,
-    onHelpClick: () -> Unit,
-    onServiceInfoClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Figma: rounded-[24px], bg rgba(255,255,255,0.86), shadow 0px 8px 24px rgba(65,74,56,0.08)
+    // Figma: Section / 설정 — 라벨 + 카드
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(elevation = 2.dp, shape = RoundedCornerShape(24.dp), clip = false)
-            .background(Color.White.copy(alpha = 0.86f), RoundedCornerShape(24.dp))
-            .clip(RoundedCornerShape(24.dp))
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        SettingsMenuItem(
-            iconRes = R.drawable.bell,
-            title = "알림 설정",
-            subtitle = "약속·멤버 도착 알림",
-            onClick = onNotificationSettingsClick,
-            isLast = false
-        )
-        SettingsMenuItem(
-            iconRes = R.drawable.place,
-            title = "기본 위치 설정",
-            subtitle = "집·회사 등 자주 출발하는 위치 등록",
-            onClick = onDefaultLocationClick,
-            isLast = false
-        )
-        SettingsMenuItem(
-            iconRes = R.drawable.location_sharing_settings,
-            title = "위치 공유 설정",
-            subtitle = "자동 공유 시작 시간",
-            onClick = onLocationSharingSettingsClick,
-            isLast = false
-        )
-        SettingsMenuItem(
-            iconRes = R.drawable.contact_help,
-            title = "도움말 및 문의",
-            subtitle = null,
-            onClick = onHelpClick,
-            isLast = false
-        )
-        SettingsMenuItem(
-            iconRes = R.drawable.help,
-            title = "서비스 정보",
-            subtitle = "이용약관 · 개인정보 처리방침 · 앱 정보",
-            onClick = onServiceInfoClick,
-            isLast = true
-        )
+        SectionLabel(text = "설정")
+        // Figma: rounded-[24px], bg rgba(255,255,255,0.86), shadow 0px 8px 24px rgba(65,74,56,0.08)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .figmaCardShadow()
+                .background(Color.White.copy(alpha = 0.86f), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+        ) {
+            SettingsMenuItem(
+                iconRes = R.drawable.bell,
+                title = "알림 설정",
+                subtitle = "약속·멤버 도착 알림",
+                onClick = onNotificationSettingsClick,
+                isLast = false
+            )
+            SettingsMenuItem(
+                iconRes = R.drawable.location_sharing_settings,
+                title = "기본 위치 설정",
+                subtitle = "집·회사 등 자주 출발하는 위치 등록",
+                onClick = onDefaultLocationClick,
+                isLast = false
+            )
+            SettingsMenuItem(
+                iconRes = R.drawable.place,
+                title = "위치 공유 설정",
+                subtitle = "자동 공유 시작 시간",
+                onClick = onLocationSharingSettingsClick,
+                isLast = true
+            )
+        }
     }
+}
+
+// ─────────────────────────────────────────
+// 서비스 안내 섹션 (도움말 · 이용약관 · 개인정보처리방침)
+// ─────────────────────────────────────────
+
+@Composable
+private fun ServiceInfoSection(
+    onHelpClick: () -> Unit,
+    onTermsClick: () -> Unit,
+    onPrivacyClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Figma: Section / 서비스 안내 — 라벨 + 카드
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SectionLabel(text = "서비스 안내")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .figmaCardShadow()
+                .background(Color.White.copy(alpha = 0.86f), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+        ) {
+            SettingsMenuItem(
+                iconRes = R.drawable.contact_help,
+                title = "도움말 및 문의",
+                subtitle = null,
+                onClick = onHelpClick,
+                isLast = false
+            )
+            SettingsMenuItem(
+                iconRes = R.drawable.participation_confirm,
+                title = "이용약관",
+                subtitle = null,
+                onClick = onTermsClick,
+                isLast = false
+            )
+            SettingsMenuItem(
+                iconRes = R.drawable.privacy,
+                title = "개인정보 처리방침",
+                subtitle = null,
+                onClick = onPrivacyClick,
+                isLast = true
+            )
+        }
+    }
+}
+
+// ─────────────────────────────────────────
+// 카드 Shadow (Figma: 0px 8px 24px rgba(65,74,56,0.08))
+// ─────────────────────────────────────────
+
+/**
+ * Figma shadow `0px 8px 24px rgba(65,74,56,0.08)`을 재현하는 Modifier.
+ * elevation을 높이고 shadow color를 Figma에 맞게 연한 초록빛으로 조정.
+ * elevation = 2.dp의 짙은 테두리 선 문제를 해결한다.
+ */
+private fun Modifier.figmaCardShadow(cornerRadius: Dp = 24.dp): Modifier =
+    shadow(
+        elevation = 8.dp,
+        shape = RoundedCornerShape(cornerRadius),
+        clip = false,
+        ambientColor = Color(0xFF414A38).copy(alpha = 0.03f),
+        spotColor = Color(0xFF414A38).copy(alpha = 0.08f)
+    )
+
+// ─────────────────────────────────────────
+// 섹션 라벨
+// ─────────────────────────────────────────
+
+/** Figma: 13sp Bold, #6f756f, 왼쪽 6dp 패딩 */
+@Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = TextStyle(
+            fontFamily = MaterialTheme.typography.titleSmall.fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        ),
+        color = AppColors.Monotone.Gray600,
+        modifier = modifier.padding(start = 6.dp)
+    )
 }
 
 @Composable
@@ -746,7 +843,8 @@ private fun LogoutWithdrawRow(
 
 @Composable
 private fun AppFooter(modifier: Modifier = Modifier) {
-    // Figma: 12sp Regular, White, 중앙 정렬, gap 10dp
+    // Figma: 12sp Regular, #a5aaa5, 중앙 정렬, gap 10dp
+    val footerColor = Color(0xFFA5AAA5)
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -755,12 +853,12 @@ private fun AppFooter(modifier: Modifier = Modifier) {
         Text(
             text = "지금 나가 v1.0.0",
             style = MaterialTheme.typography.labelSmall,
-            color = AppColors.Monotone.White
+            color = footerColor
         )
         Text(
             text = "made by JigmnNaga.team",
             style = MaterialTheme.typography.labelSmall,
-            color = AppColors.Monotone.White
+            color = footerColor
         )
     }
 }
@@ -780,7 +878,8 @@ private fun MypageScreenDefaultPreview() {
             onNotificationSettingsClick = {},
             onLocationSharingSettingsClick = {},
             onHelpClick = {},
-            onServiceInfoClick = {}
+            onTermsClick = {},
+            onPrivacyClick = {}
         )
     }
 }
@@ -796,7 +895,8 @@ private fun MypageScreenNoProfileImagePreview() {
             onNotificationSettingsClick = {},
             onLocationSharingSettingsClick = {},
             onHelpClick = {},
-            onServiceInfoClick = {}
+            onTermsClick = {},
+            onPrivacyClick = {}
         )
     }
 }
@@ -812,7 +912,8 @@ private fun MypageScreenLongNamePreview() {
             onNotificationSettingsClick = {},
             onLocationSharingSettingsClick = {},
             onHelpClick = {},
-            onServiceInfoClick = {}
+            onTermsClick = {},
+            onPrivacyClick = {}
         )
     }
 }
@@ -828,7 +929,8 @@ private fun MypageScreenZeroStatsPreview() {
             onNotificationSettingsClick = {},
             onLocationSharingSettingsClick = {},
             onHelpClick = {},
-            onServiceInfoClick = {}
+            onTermsClick = {},
+            onPrivacyClick = {}
         )
     }
 }
@@ -849,7 +951,8 @@ private fun MypageScreenFigmaSizePreview() {
             onNotificationSettingsClick = {},
             onLocationSharingSettingsClick = {},
             onHelpClick = {},
-            onServiceInfoClick = {}
+            onTermsClick = {},
+            onPrivacyClick = {}
         )
     }
 }
