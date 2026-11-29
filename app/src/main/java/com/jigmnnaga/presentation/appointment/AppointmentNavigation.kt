@@ -760,7 +760,12 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         AppointmentCreateRoute(
             onExit = { navigator.navigateBack() },
             viewModel = viewModel,
-            onLoginRequired = { resume -> navigator.requestLogin(resume) }
+            onLoginRequired = { resume -> navigator.requestLogin(resume) },
+            // 생성 화면을 백스택에서 빼고 방금 만든 약속방으로 들어간다. 뒤로 가도 생성 화면이 다시 보이지 않는다.
+            onEnterRoom = { appointmentId ->
+                navigator.navigateBack()
+                navigator.navigate(AppointmentRoomDestination(appointmentId))
+            }
         )
     }
 

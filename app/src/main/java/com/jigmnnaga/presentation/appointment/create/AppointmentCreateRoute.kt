@@ -32,7 +32,8 @@ fun AppointmentCreateRoute(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AppointmentCreateViewModel = viewModel(),
-    onLoginRequired: (resume: () -> Unit) -> Unit = {}
+    onLoginRequired: (resume: () -> Unit) -> Unit = {},
+    onEnterRoom: (appointmentId: Long) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val notice by viewModel.notice.collectAsState()
@@ -73,7 +74,8 @@ fun AppointmentCreateRoute(
             onNext = { viewModel.moveNext() },
             onCreate = viewModel::requestCreate,
             onShare = { action, link -> context.handleInviteAction(action, link, viewModel) },
-            onDismissCopyConfirmation = viewModel::dismissCopyConfirmation
+            onDismissCopyConfirmation = viewModel::dismissCopyConfirmation,
+            onEnterRoom = onEnterRoom
         )
 
         SnackbarHost(

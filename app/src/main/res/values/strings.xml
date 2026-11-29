@@ -90,7 +90,9 @@
     <string name="appointment_created_message">함께할 친구들에게 초대 링크를 보내주세요.</string>
     <string name="appointment_invite_link_label">초대 링크</string>
     <string name="appointment_invite_link_pending">링크가 발급되면 여기에 표시됩니다</string>
-    <string name="appointment_share_kakao">카카오톡 공유</string>
+    <string name="appointment_share_kakao">카카오톡으로 공유</string>
+    <string name="appointment_enter_room">약속방으로 이동</string>
+    <string name="appointment_copy_button_description">초대 링크 복사·공유</string>
     <string name="appointment_copy_link">링크 복사</string>
     <string name="appointment_exit_dialog_title">작성 중인 약속을 나갈까요?</string>
     <string name="appointment_exit_dialog_message">지금 나가면 입력한 내용이 저장되지 않고 홈으로 이동해요.</string>

@@ -352,8 +352,10 @@ class AppointmentCreateScreenTest {
             }
         }
 
-        composeRule.onNodeWithTag("appointment-copy-link").performClick()
-        composeRule.onNodeWithTag("appointment-share-kakao").performClick()
+        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-share-sheet-copy").performClick()
+        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-share-sheet-kakao").performClick()
         composeRule.runOnIdle {
             assertEquals(
                 listOf(
@@ -387,9 +389,65 @@ class AppointmentCreateScreenTest {
             }
         }
 
-        composeRule.onNodeWithTag("appointment-share-kakao").performClick()
-        composeRule.onNodeWithTag("appointment-share-kakao").performClick()
+        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-share-sheet-kakao").performClick()
+        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-share-sheet-kakao").performClick()
         composeRule.runOnIdle { assertEquals(listOf(inviteLink, inviteLink), sharedLinks) }
+    }
+
+    @Test
+    fun enterRoomButtonOpensTheCreatedAppointment() {
+        val state = AppointmentCreateUiState(
+            step = AppointmentCreateStep.INVITATION,
+            appointmentName = "저녁 모임",
+            inviteLink = "https://example.invalid/invite",
+            createdAppointmentId = 42L
+        )
+        val entered = mutableListOf<Long>()
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentCreateScreen(
+                    state = state,
+                    onStateChange = {},
+                    onBack = {},
+                    onNext = {},
+                    onCreate = {},
+                    onShare = { _, _ -> },
+                    onDismissCopyConfirmation = {},
+                    onEnterRoom = { entered += it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("appointment-enter-room").assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(listOf(42L), entered) }
+    }
+
+    @Test
+    fun enterRoomButtonIsDisabledWithoutACreatedAppointmentId() {
+        val state = AppointmentCreateUiState(
+            step = AppointmentCreateStep.INVITATION,
+            inviteLink = "https://example.invalid/invite"
+        )
+        val entered = mutableListOf<Long>()
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentCreateScreen(
+                    state = state,
+                    onStateChange = {},
+                    onBack = {},
+                    onNext = {},
+                    onCreate = {},
+                    onShare = { _, _ -> },
+                    onDismissCopyConfirmation = {},
+                    onEnterRoom = { entered += it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("appointment-enter-room").assertIsNotEnabled()
+        composeRule.runOnIdle { assertEquals(emptyList<Long>(), entered) }
     }
 
     private fun setExitContent(
