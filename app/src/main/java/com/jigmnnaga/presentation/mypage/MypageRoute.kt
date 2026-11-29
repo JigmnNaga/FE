@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jigmnnaga.presentation.common.error.ErrorScreen
 import com.jigmnnaga.presentation.mypage.account.WithdrawalConfirmDialog
 import kotlinx.serialization.Serializable
 
@@ -50,6 +51,16 @@ fun MypageRoute(
         if (state.loginRequired) {
             onLoginRequired()
         }
+    }
+
+    // 프로필 로드 실패 → 전체 화면 오류 표시. 통계 오류는 프로필이 표시된 경우 무시한다.
+    state.profileError?.let { errorType ->
+        ErrorScreen(
+            type = errorType,
+            onActionClick = viewModel::load,
+            modifier = modifier
+        )
+        return
     }
 
     var showWithdrawalDialog by remember { mutableStateOf(false) }

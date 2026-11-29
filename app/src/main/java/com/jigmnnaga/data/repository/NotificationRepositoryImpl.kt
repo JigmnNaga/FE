@@ -64,7 +64,7 @@ class NotificationRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            NotificationResult.Failure(retryable = true)
+            NotificationResult.Failure(retryable = true, isNetworkError = true)
         } catch (e: Exception) {
             NotificationResult.Failure(retryable = false)
         }

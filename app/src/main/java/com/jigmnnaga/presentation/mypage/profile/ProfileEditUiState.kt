@@ -1,5 +1,7 @@
 package com.jigmnnaga.presentation.mypage.profile
 
+import com.jigmnnaga.presentation.common.error.ErrorType
+
 data class ProfileEditUiState(
     val nickname: String = "",
     val originalNickname: String = "",
@@ -9,7 +11,8 @@ data class ProfileEditUiState(
     val joinDate: String = "",
     val totalAppointments: Int = 0,
     val isLoading: Boolean = false,
-    val loadFailed: Boolean = false,
+    /** null이면 정상, non-null이면 초기 프로필 로드 오류 유형. */
+    val loadError: ErrorType? = null,
     val isSaveEnabled: Boolean = false,
     val saveSuccess: Boolean = false,
     val saveFailed: Boolean = false,

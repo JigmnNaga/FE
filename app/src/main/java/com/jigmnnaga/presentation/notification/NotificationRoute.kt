@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.jigmnnaga.presentation.common.error.ErrorScreen
 
 /**
  * 알림 화면 진입점. 화면에 들어오면 목록을 불러오고, ViewModel이 보내는 이벤트를 호스트에 넘긴다.
@@ -28,6 +29,12 @@ fun NotificationRoute(
             null -> return@LaunchedEffect
         }
         viewModel.consumeEvent()
+    }
+
+    // 초기 로드 실패 → 전체 화면 오류 표시
+    state.loadError?.takeIf { state.isCurrentTabEmpty }?.let { errorType ->
+        ErrorScreen(type = errorType, onActionClick = viewModel::load)
+        return
     }
 
     NotificationScreen(

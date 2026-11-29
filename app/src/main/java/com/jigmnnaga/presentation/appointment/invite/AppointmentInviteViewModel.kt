@@ -63,7 +63,7 @@ class AppointmentInviteViewModel(
                 is InviteOperationResult.Unavailable -> _state.value =
                     AppointmentInviteFlowState.Unavailable(result.reason)
                 is InviteOperationResult.Failure -> _state.value =
-                    AppointmentInviteFlowState.LoadFailed(retryable = result.retryable)
+                    AppointmentInviteFlowState.LoadFailed(retryable = result.retryable, isNetworkError = result.isNetworkError)
             }
         }
     }

@@ -107,6 +107,22 @@ class AppointmentDetailLoadViewModelTest {
     }
 
     @Test
+    fun `네트워크 오류면 isNetworkError가 true다`() {
+        repo.results.add(AppointmentDetailResult.Failure(retryable = true, isNetworkError = true))
+        val vm = AppointmentDetailLoadViewModel(7L, repo)
+
+        assertEquals(AppointmentDetailLoadState.Failed(retryable = true, isNetworkError = true), vm.state.value)
+    }
+
+    @Test
+    fun `서비스 오류면 isNetworkError가 false다`() {
+        repo.results.add(AppointmentDetailResult.Failure(retryable = true, isNetworkError = false))
+        val vm = AppointmentDetailLoadViewModel(7L, repo)
+
+        assertEquals(AppointmentDetailLoadState.Failed(retryable = true, isNetworkError = false), vm.state.value)
+    }
+
+    @Test
     fun `로그인 뒤 다시 불러오면 로그인 필요 상태에서 벗어난다`() {
         repo.results.add(AppointmentDetailResult.LoginRequired)
         repo.results.add(AppointmentDetailResult.Success(detail()))

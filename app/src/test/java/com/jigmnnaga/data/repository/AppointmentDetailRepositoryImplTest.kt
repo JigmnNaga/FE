@@ -228,9 +228,9 @@ class AppointmentDetailRepositoryImplTest {
     @Test
     fun `network and unexpected exceptions become failures`() = runTest {
         val network = FakeApi().apply { onGet = { throw IOException("offline") } }
-        assertEquals(AppointmentDetailResult.Failure(true), repo(network).getAppointmentDetail(7L))
+        assertEquals(AppointmentDetailResult.Failure(retryable = true, isNetworkError = true), repo(network).getAppointmentDetail(7L))
 
         val unexpected = FakeApi().apply { onGet = { throw IllegalStateException("boom") } }
-        assertEquals(AppointmentDetailResult.Failure(false), repo(unexpected).getAppointmentDetail(7L))
+        assertEquals(AppointmentDetailResult.Failure(retryable = false, isNetworkError = false), repo(unexpected).getAppointmentDetail(7L))
     }
 }

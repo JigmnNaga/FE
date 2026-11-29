@@ -28,6 +28,8 @@ import com.jigmnnaga.core.designsystem.component.BackHeader
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.domain.model.InviteUnavailableReason
+import com.jigmnnaga.presentation.common.error.ErrorScreen
+import com.jigmnnaga.presentation.common.error.ErrorType
 
 /**
  * Feature entry point. The host supplies invitation data/link and owns login and navigation.
@@ -80,12 +82,9 @@ fun AppointmentInviteRoute(
             message = stringResource(current.reason.messageResource()),
             onBack = onBack
         )
-        is AppointmentInviteFlowState.LoadFailed -> InviteStatusScreen(
-            title = stringResource(R.string.invite_load_failed_title),
-            message = stringResource(R.string.invite_load_failed_message),
-            actionLabel = if (current.retryable) stringResource(R.string.invite_retry) else null,
-            onBack = onBack,
-            onAction = if (current.retryable) viewModel::retryCurrentInvite else null
+        is AppointmentInviteFlowState.LoadFailed -> ErrorScreen(
+            type = if (current.isNetworkError) ErrorType.Network else ErrorType.Service,
+            onActionClick = if (current.retryable) viewModel::retryCurrentInvite else onBack
         )
         is AppointmentInviteFlowState.Invitation -> AppointmentInviteScreen(
             state = current.uiState,

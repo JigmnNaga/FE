@@ -7,6 +7,7 @@ import com.jigmnnaga.domain.model.ProfileResult
 import com.jigmnnaga.domain.model.ProfileUpdateResult
 import com.jigmnnaga.domain.model.StatsResult
 import com.jigmnnaga.domain.repository.MypageRepository
+import com.jigmnnaga.presentation.common.error.ErrorType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -16,7 +17,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -123,7 +123,7 @@ class MypageViewModelTest {
         advanceUntilIdle()
 
         assertEquals("이지금", viewModel.uiState.value.nickname)
-        assertFalse(viewModel.uiState.value.profileLoadFailed)
+        assertNull(viewModel.uiState.value.profileError)
     }
 
     // ─────────────────────────────────────────
@@ -131,14 +131,25 @@ class MypageViewModelTest {
     // ─────────────────────────────────────────
 
     @Test
-    fun `프로필 조회 실패 시 profileLoadFailed가 true다`() = runTest(dispatcher) {
+    fun `프로필 조회 서비스 오류 시 profileError가 Service다`() = runTest(dispatcher) {
         val repository = FakeRepository(
-            profileResult = ProfileResult.Failure(retryable = true)
+            profileResult = ProfileResult.Failure(retryable = true, isNetworkError = false)
         )
         val viewModel = MypageViewModel(repository)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.profileLoadFailed)
+        assertEquals(ErrorType.Service, viewModel.uiState.value.profileError)
+    }
+
+    @Test
+    fun `프로필 조회 네트워크 오류 시 profileError가 Network다`() = runTest(dispatcher) {
+        val repository = FakeRepository(
+            profileResult = ProfileResult.Failure(retryable = true, isNetworkError = true)
+        )
+        val viewModel = MypageViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(ErrorType.Network, viewModel.uiState.value.profileError)
     }
 
     @Test
@@ -187,13 +198,24 @@ class MypageViewModelTest {
     }
 
     @Test
-    fun `통계 조회 실패 시 statsLoadFailed가 true다`() = runTest(dispatcher) {
+    fun `통계 조회 서비스 오류 시 statsError가 Service다`() = runTest(dispatcher) {
         val repository = FakeRepository(
-            statsResult = StatsResult.Failure(retryable = true)
+            statsResult = StatsResult.Failure(retryable = true, isNetworkError = false)
         )
         val viewModel = MypageViewModel(repository)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.statsLoadFailed)
+        assertEquals(ErrorType.Service, viewModel.uiState.value.statsError)
+    }
+
+    @Test
+    fun `통계 조회 네트워크 오류 시 statsError가 Network다`() = runTest(dispatcher) {
+        val repository = FakeRepository(
+            statsResult = StatsResult.Failure(retryable = true, isNetworkError = true)
+        )
+        val viewModel = MypageViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(ErrorType.Network, viewModel.uiState.value.statsError)
     }
 }

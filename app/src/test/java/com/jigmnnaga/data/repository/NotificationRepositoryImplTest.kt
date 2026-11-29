@@ -143,7 +143,7 @@ class NotificationRepositoryImplTest {
     fun `네트워크 오류는 재시도 가능 실패`() = runTest {
         val api = FakeApi()
         api.onRead = { throw IOException("offline") }
-        assertEquals(NotificationResult.Failure(true), repo(api).readNotification(1))
+        assertEquals(NotificationResult.Failure(retryable = true, isNetworkError = true), repo(api).readNotification(1))
     }
 
     @Test

@@ -9,6 +9,6 @@ sealed interface AppointmentInviteFlowState {
     data object Expired : AppointmentInviteFlowState
     data object InvalidLink : AppointmentInviteFlowState
     data class Unavailable(val reason: InviteUnavailableReason) : AppointmentInviteFlowState
-    data class LoadFailed(val retryable: Boolean) : AppointmentInviteFlowState
+    data class LoadFailed(val retryable: Boolean, val isNetworkError: Boolean = false) : AppointmentInviteFlowState
     data class Invitation(val uiState: AppointmentInviteUiState) : AppointmentInviteFlowState
 }

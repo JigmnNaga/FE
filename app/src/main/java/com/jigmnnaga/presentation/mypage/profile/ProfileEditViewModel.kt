@@ -6,6 +6,7 @@ import com.jigmnnaga.domain.model.ProfileImageUploadUrlResult
 import com.jigmnnaga.domain.model.ProfileResult
 import com.jigmnnaga.domain.model.ProfileUpdateResult
 import com.jigmnnaga.domain.repository.MypageRepository
+import com.jigmnnaga.presentation.common.error.ErrorType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,9 @@ class ProfileEditViewModel(
     private var pendingImageContentLength: Long = 0L
 
     init { loadProfile() }
+
+    /** 프로필 로드 실패 후 재시도. */
+    fun reload() { loadProfile() }
 
     fun onNicknameChange(nickname: String) {
         _uiState.update { state ->
@@ -102,7 +106,10 @@ class ProfileEditViewModel(
                         profileImageUrl = result.profile.profileImageUrl
                     )
                     ProfileResult.LoginRequired -> state.copy(isLoading = false, loginRequired = true)
-                    is ProfileResult.Failure -> state.copy(isLoading = false, loadFailed = true)
+                    is ProfileResult.Failure -> state.copy(
+                        isLoading = false,
+                        loadError = if (result.isNetworkError) ErrorType.Network else ErrorType.Service
+                    )
                 }
             }
         }

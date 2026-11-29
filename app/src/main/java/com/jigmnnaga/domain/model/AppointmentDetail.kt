@@ -79,5 +79,5 @@ sealed interface AppointmentDetailResult<out T> {
 
     /** 약속에 참여한 멤버가 아니거나 약속이 없을 때. */
     data object NotParticipant : AppointmentDetailResult<Nothing>
-    data class Failure(val retryable: Boolean) : AppointmentDetailResult<Nothing>
+    data class Failure(val retryable: Boolean, val isNetworkError: Boolean = false) : AppointmentDetailResult<Nothing>
 }

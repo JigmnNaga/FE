@@ -43,5 +43,5 @@ data class NotificationPage(
 sealed interface NotificationResult<out T> {
     data class Success<T>(val value: T) : NotificationResult<T>
     data object LoginRequired : NotificationResult<Nothing>
-    data class Failure(val retryable: Boolean) : NotificationResult<Nothing>
+    data class Failure(val retryable: Boolean, val isNetworkError: Boolean = false) : NotificationResult<Nothing>
 }

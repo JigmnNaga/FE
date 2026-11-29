@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jigmnnaga.presentation.common.error.ErrorScreen
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -41,6 +42,12 @@ fun ProfileEditRoute(
             viewModel.consumeLoginRequired()
             onLoginRequired()
         }
+    }
+
+    // 프로필 로드 실패 → 전체 화면 오류 표시
+    state.loadError?.let { errorType ->
+        ErrorScreen(type = errorType, onActionClick = viewModel::reload, modifier = modifier)
+        return
     }
 
     // 카메라 촬영용 임시 URI (TakePicture 결과 수신 전까지 보관)

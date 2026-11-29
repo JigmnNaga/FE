@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.ProfileResult
 import com.jigmnnaga.domain.model.StatsResult
 import com.jigmnnaga.domain.repository.MypageRepository
+import com.jigmnnaga.presentation.common.error.ErrorType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +29,7 @@ class MypageViewModel(
     }
 
     private fun loadProfile() {
-        _uiState.update { it.copy(isProfileLoading = true, profileLoadFailed = false) }
+        _uiState.update { it.copy(isProfileLoading = true, profileError = null) }
         viewModelScope.launch {
             when (val result = repository.getMyProfile()) {
                 is ProfileResult.Success -> {
@@ -40,7 +41,7 @@ class MypageViewModel(
                             email = profile.email ?: "",
                             profileImageUrl = profile.profileImageUrl,
                             profileInitial = profile.nickname.firstOrNull()?.toString(),
-                            profileLoadFailed = false,
+                            profileError = null,
                             loginRequired = false
                         )
                     }
@@ -51,8 +52,9 @@ class MypageViewModel(
                     }
                 }
                 is ProfileResult.Failure -> {
+                    val errorType = if (result.isNetworkError) ErrorType.Network else ErrorType.Service
                     _uiState.update {
-                        it.copy(isProfileLoading = false, profileLoadFailed = true)
+                        it.copy(isProfileLoading = false, profileError = errorType)
                     }
                 }
             }
@@ -60,7 +62,7 @@ class MypageViewModel(
     }
 
     private fun loadStats() {
-        _uiState.update { it.copy(isStatsLoading = true, statsLoadFailed = false) }
+        _uiState.update { it.copy(isStatsLoading = true, statsError = null) }
         viewModelScope.launch {
             when (val result = repository.getMyStats()) {
                 is StatsResult.Success -> {
@@ -71,7 +73,7 @@ class MypageViewModel(
                             totalAppointments = stats.totalCount,
                             onTimeCount = stats.onTimeCount,
                             lateCount = stats.lateCount,
-                            statsLoadFailed = false
+                            statsError = null
                         )
                     }
                 }
@@ -81,8 +83,9 @@ class MypageViewModel(
                     }
                 }
                 is StatsResult.Failure -> {
+                    val errorType = if (result.isNetworkError) ErrorType.Network else ErrorType.Service
                     _uiState.update {
-                        it.copy(isStatsLoading = false, statsLoadFailed = true)
+                        it.copy(isStatsLoading = false, statsError = errorType)
                     }
                 }
             }

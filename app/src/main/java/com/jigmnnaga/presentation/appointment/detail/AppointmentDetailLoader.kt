@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.domain.model.AppointmentDetail
+import com.jigmnnaga.presentation.common.error.ErrorScreen
+import com.jigmnnaga.presentation.common.error.ErrorType
 
 /**
  * 약속 상세를 불러오는 동안 로딩, 실패, 로그인 필요, 참여자 아님 화면을 보여 주고,
@@ -50,17 +52,13 @@ fun AppointmentDetailLoader(
             onAction = { onLoginRequired(viewModel::load) },
             onBack = onBack
         )
-        AppointmentDetailLoadState.NotParticipant -> MessageScreen(
-            message = stringResource(R.string.appointment_detail_not_participant),
-            actionLabel = null,
-            onAction = {},
-            onBack = onBack
+        AppointmentDetailLoadState.NotParticipant -> ErrorScreen(
+            type = ErrorType.NotFound,
+            onActionClick = onBack
         )
-        is AppointmentDetailLoadState.Failed -> MessageScreen(
-            message = stringResource(R.string.appointment_detail_failed),
-            actionLabel = if (current.retryable) stringResource(R.string.appointment_detail_retry) else null,
-            onAction = viewModel::load,
-            onBack = onBack
+        is AppointmentDetailLoadState.Failed -> ErrorScreen(
+            type = if (current.isNetworkError) ErrorType.Network else ErrorType.Service,
+            onActionClick = if (current.retryable) viewModel::load else onBack
         )
     }
 }
