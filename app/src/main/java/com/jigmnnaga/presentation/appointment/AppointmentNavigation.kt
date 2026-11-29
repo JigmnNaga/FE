@@ -41,6 +41,7 @@ import com.jigmnnaga.domain.model.AppointmentDetailPlace
 import com.jigmnnaga.domain.model.AppointmentMemberRole
 import com.jigmnnaga.domain.model.ConfirmDetailPlace
 import com.jigmnnaga.domain.model.PreviousMembers
+import com.jigmnnaga.domain.model.ScheduleResult
 import com.jigmnnaga.presentation.appointment.detail.AppointmentDetailLoadViewModel
 import com.jigmnnaga.presentation.appointment.detail.AppointmentDetailLabels
 import com.jigmnnaga.presentation.appointment.detail.AppointmentDetailLoader
@@ -78,6 +79,7 @@ import com.jigmnnaga.presentation.appointment.manage.AppointmentManageViewModel
 import com.jigmnnaga.presentation.appointment.invite.AppointmentInviteViewModel
 import com.jigmnnaga.presentation.appointment.participant.ParticipantAppointmentManagementRoute
 import com.jigmnnaga.presentation.appointment.participant.ParticipantAppointmentManagementViewModel
+import com.jigmnnaga.presentation.appointment.participant.toAvailabilitySummaryText
 import com.jigmnnaga.presentation.appointment.participant.ParticipantAppointmentRoomRoute
 import com.jigmnnaga.presentation.appointment.participant.ParticipantAppointmentRoomViewModel
 import com.jigmnnaga.presentation.appointment.schedule.AppointmentCalendarMonth
@@ -353,7 +355,17 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                                 ParticipantAppointmentManagementViewModel(
                                     appointmentId = appointmentId,
                                     initialState = detail.toParticipantManagementUiState(labels),
-                                    repository = entryPoint.appointmentManageRepository()
+                                    repository = entryPoint.appointmentManageRepository(),
+                                    loadMyAvailabilitySummary = {
+                                        val scheduleRepository = EntryPointAccessors.fromApplication(
+                                            applicationContext,
+                                            ScheduleEntryPoint::class.java
+                                        ).scheduleRepository()
+                                        when (val mine = scheduleRepository.getMySchedule(appointmentId)) {
+                                            is ScheduleResult.Success -> mine.value.toAvailabilitySummaryText(applicationContext)
+                                            else -> null
+                                        }
+                                    }
                                 )
                             }
                         }

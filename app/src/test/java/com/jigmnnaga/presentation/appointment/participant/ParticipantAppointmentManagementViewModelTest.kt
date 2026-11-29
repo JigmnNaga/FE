@@ -252,4 +252,33 @@ class ParticipantAppointmentManagementViewModelTest {
         assertFalse(vm.uiState.value.isLeaveDialogVisible)
         assertTrue(vm.uiState.value.management.isNotificationsEnabled)
     }
+
+    @Test
+    fun `내 일정 요약을 불러오면 화면 상태에 채운다`() = runTest(dispatcher) {
+        val vm = ParticipantAppointmentManagementViewModel(
+            appointmentId = 7L,
+            initialState = ParticipantAppointmentManagementUiState(
+                appointmentName = "스터디",
+                scheduleStatusLabel = "확정 전"
+            ),
+            repository = manage,
+            loadMyAvailabilitySummary = { "3일 · 7시간 선택 완료" },
+            onChanged = { changedCount++ }
+        )
+        assertNull(vm.uiState.value.management.myAvailabilitySummary)
+
+        runCurrent()
+
+        assertEquals("3일 · 7시간 선택 완료", vm.uiState.value.management.myAvailabilitySummary)
+    }
+
+    @Test
+    fun `내 일정 요약을 불러오지 못해도 요약은 비워 둔다`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        runCurrent()
+
+        assertNull(vm.uiState.value.management.myAvailabilitySummary)
+        assertNull(vm.notice.value)
+    }
 }

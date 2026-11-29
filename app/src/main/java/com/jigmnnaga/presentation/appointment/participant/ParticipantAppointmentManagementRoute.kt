@@ -4,11 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -17,11 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jigmnnaga.R
-import com.jigmnnaga.core.designsystem.theme.AppColors
+import com.jigmnnaga.presentation.appointment.manage.ManageConfirmDialog
 
 /**
  * 참여자 약속방 관리 화면(APT-005-02·06)과 [ParticipantAppointmentManagementViewModel]을 연결한다.
@@ -85,26 +81,16 @@ fun ParticipantAppointmentManagementRoute(
     }
 
     if (state.isLeaveDialogVisible) {
-        AlertDialog(
-            onDismissRequest = viewModel::dismissLeave,
-            title = { Text(stringResource(R.string.participant_management_leave_dialog_title)) },
-            text = { Text(stringResource(R.string.participant_management_leave_dialog_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = viewModel::confirmLeave,
-                    modifier = Modifier.testTag("participant-management-leave-confirm")
-                ) {
-                    Text(
-                        stringResource(R.string.participant_management_leave_confirm),
-                        color = AppColors.Danger.Red600
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissLeave) {
-                    Text(stringResource(R.string.appointment_manage_dialog_cancel))
-                }
-            }
+        // 참여자용 나가기 팝업 시안은 따로 없어서, Figma(APT-004-06)로 만든 공용 확인 팝업을 쓴다.
+        ManageConfirmDialog(
+            title = stringResource(R.string.participant_management_leave_dialog_title),
+            message = stringResource(R.string.participant_management_leave_dialog_message),
+            confirmText = stringResource(R.string.participant_management_leave_confirm),
+            onDismiss = viewModel::dismissLeave,
+            onConfirm = viewModel::confirmLeave,
+            dialogTag = "participant-management-leave-dialog",
+            cancelTag = "participant-management-leave-cancel",
+            confirmTag = "participant-management-leave-confirm"
         )
     }
 }

@@ -56,6 +56,9 @@ data class ParticipantAppointmentManagementUiState(
     val dateSummary: String? = null,
     val placeSummary: String? = null,
     val members: List<ParticipantRoomMemberUiState> = emptyList(),
+    /** "3일 · 7시간 선택 완료"처럼 내가 낸 일정 요약. 아직 불러오지 못했으면 null. */
     val myAvailabilitySummary: String? = null,
-    val isNotificationsEnabled: Boolean = true
+    val isNotificationsEnabled: Boolean = true,
+    /** 약속이 확정됐는지. 확정 전에는 멤버를 "참석 예정/미응답"으로 보여 준다. */
+    val isConfirmed: Boolean = false
 )

@@ -6,10 +6,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -151,7 +153,7 @@ class ParticipantAppointmentRoomScreenTest {
                         appointmentName = "저녁 모임",
                         scheduleStatusLabel = "확정 전",
                         members = listOf(ParticipantRoomMemberUiState("me", "나", isCurrentUser = true)),
-                        myAvailabilitySummary = "토요일 오후",
+                        myAvailabilitySummary = "3일 · 7시간 선택 완료",
                         isNotificationsEnabled = true
                     ),
                     onBackClick = {}, onEditAvailabilityClick = {},
@@ -162,11 +164,74 @@ class ParticipantAppointmentRoomScreenTest {
         }
 
         composeRule.onNodeWithText("내 참여 설정").assertExists()
-        composeRule.onNodeWithText("희망 날짜·시간 수정").assertHasClickAction()
+        composeRule.onNodeWithText("내 날짜·시간 선택 수정").assertHasClickAction()
         composeRule.onNodeWithText("약속방 나가기").performClick()
         composeRule.runOnIdle { assertEquals(1, leaveCount) }
         composeRule.onNodeWithTag("participant-room-notifications").performClick()
         composeRule.runOnIdle { assertEquals(false, changedNotificationState) }
+    }
+
+    @Test
+    fun managementScreenShowsFigmaSectionsAndMemberStatuses() {
+        var editCount = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                ParticipantAppointmentManagementScreen(
+                    state = ParticipantAppointmentManagementUiState(
+                        appointmentName = "중간고사 카공 모임",
+                        scheduleStatusLabel = "확정 전",
+                        members = listOf(
+                            ParticipantRoomMemberUiState("m1", "태양", hasResponded = true),
+                            ParticipantRoomMemberUiState("m2", "하은", hasResponded = false),
+                            ParticipantRoomMemberUiState("me", "나", isCurrentUser = true, hasResponded = true)
+                        ),
+                        myAvailabilitySummary = "3일 · 7시간 선택 완료"
+                    ),
+                    onBackClick = {}, onEditAvailabilityClick = { editCount++ },
+                    onNotificationsEnabledChange = {}, onLeaveAppointmentClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("약속 정보").assertExists()
+        composeRule.onNodeWithText("참여자").assertExists()
+        composeRule.onNodeWithText("약속 이름").assertExists()
+        composeRule.onNodeWithText("중간고사 카공 모임").assertExists()
+        composeRule.onAllNodesWithText("확정 전").assertCountEquals(2)
+        composeRule.onNodeWithText("약속 정보는 방장만 변경할 수 있어요.").assertExists()
+        composeRule.onNodeWithText("초대 및 참여 현황").assertExists()
+        composeRule.onNodeWithText("함께하는 멤버").assertExists()
+        composeRule.onNodeWithText("3명").assertExists()
+        composeRule.onAllNodesWithText("참석 예정").assertCountEquals(2)
+        composeRule.onNodeWithText("미응답").assertExists()
+        composeRule.onNodeWithText("위 현황은 사전 참석 응답이에요.").assertExists()
+        composeRule.onNodeWithText("3일 · 7시간 선택 완료").assertExists()
+        composeRule.onNodeWithText("일정 변경·멤버 소식 받기").assertExists()
+        composeRule.onNodeWithText("다른 멤버의 약속방은 유지돼요.").assertExists()
+
+        composeRule.onNodeWithText("내 날짜·시간 선택 수정").performClick()
+        composeRule.runOnIdle { assertEquals(1, editCount) }
+    }
+
+    @Test
+    fun managementScreenShowsAttendanceLabelsAfterConfirmation() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                ParticipantAppointmentManagementScreen(
+                    state = ParticipantAppointmentManagementUiState(
+                        appointmentName = "확정된 모임",
+                        scheduleStatusLabel = "확정",
+                        members = listOf(ParticipantRoomMemberUiState("m1", "태양", "참석", hasResponded = true)),
+                        isConfirmed = true
+                    ),
+                    onBackClick = {}, onEditAvailabilityClick = {},
+                    onNotificationsEnabledChange = {}, onLeaveAppointmentClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("참석").assertExists()
+        composeRule.onNodeWithText("위 현황은 사전 참석 응답이에요.").assertDoesNotExist()
     }
 
     @Test
