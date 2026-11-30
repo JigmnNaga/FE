@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,8 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,11 +35,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -53,12 +50,26 @@ import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
+/** Figma 프로필 색상 팔레트 (순서 고정). */
+private val profileColorList = listOf(
+    Color(0xFF566149),
+    Color(0xFFAEB9A3),
+    Color(0xFFDCE8B7),
+    Color(0xFFF0DFA9),
+    Color(0xFFF2CEB9),
+    Color(0xFFD8B4C0),
+    Color(0xFFB8B5E4)
+)
+
+private const val MAX_NICKNAME_LENGTH = 10
+
 @Composable
 fun ProfileEditScreen(
     state: ProfileEditUiState,
     onBackClick: () -> Unit,
     onNicknameChange: (String) -> Unit,
     onSaveClick: () -> Unit,
+    onColorSelect: (Int) -> Unit = {},
     onSelectFromLibrary: () -> Unit = {},
     onTakePhoto: () -> Unit = {},
     onDeletePhoto: () -> Unit = {},
@@ -86,19 +97,25 @@ fun ProfileEditScreen(
                 ProfileImageSection(
                     profileInitial = state.profileInitial,
                     profileImageUrl = state.displayImageUrl,
+                    selectedColorIndex = state.selectedProfileColor,
                     onPhotoChangeClick = { showPhotoSheet = true },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
-                Spacer(modifier = Modifier.height(24.dp))
-                NicknameInputSection(
-                    nickname = state.nickname,
-                    onNicknameChange = onNicknameChange
-                )
-                Spacer(modifier = Modifier.height(18.dp))
-                ProfileInfoSection(
-                    joinDate = state.joinDate,
-                    totalAppointments = state.totalAppointments
-                )
+                Spacer(modifier = Modifier.height(50.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(30.dp)) {
+                    NicknameInputSection(
+                        nickname = state.nickname,
+                        onNicknameChange = onNicknameChange
+                    )
+                    ProfileColorSection(
+                        selectedIndex = state.selectedProfileColor,
+                        onColorSelect = onColorSelect
+                    )
+                    ProfileInfoSection(
+                        joinDate = state.joinDate,
+                        totalAppointments = state.totalAppointments
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -147,9 +164,15 @@ fun ProfileEditScreen(
 private fun ProfileImageSection(
     profileInitial: String?,
     profileImageUrl: String?,
+    selectedColorIndex: Int,
     onPhotoChangeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val avatarBackground = if (profileImageUrl == null) {
+        profileColorList.getOrElse(selectedColorIndex) { AppColors.MainGreen.Green700 }
+    } else {
+        AppColors.MainGreen.Green700
+    }
     // Figma: 프로필 사진 영역 (flex-col, gap=10, items-center, relative)
     // 카메라 배지는 이 영역의 bottom:26, right:26에 absolute 배치됨
     Box(modifier = modifier) {
@@ -160,10 +183,10 @@ private fun ProfileImageSection(
             // 아바타 원형 (별도 clip — 배지는 여기 밖에 있음)
             Box(
                 modifier = Modifier
-                    .size(88.dp)
+                    .size(90.dp)
                     .clip(CircleShape)
-                    .background(AppColors.MainGreen.Green700)
-                    .border(width = 2.dp, color = AppColors.Monotone.White, shape = CircleShape)
+                    .background(avatarBackground)
+                    .border(width = 1.dp, color = AppColors.MainGreen.Green200, shape = CircleShape)
                     .clickable(onClick = onPhotoChangeClick),
                 contentAlignment = Alignment.Center
             ) {
@@ -231,16 +254,28 @@ private fun NicknameInputSection(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = "이름",
-            color = AppColors.MainGreen.Green700,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "이름",
+                color = AppColors.MainGreen.Green700,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "${nickname.length}/$MAX_NICKNAME_LENGTH",
+                color = AppColors.Monotone.Gray600,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
         BasicTextField(
             value = nickname,
-            onValueChange = onNicknameChange,
+            onValueChange = { if (it.length <= MAX_NICKNAME_LENGTH) onNicknameChange(it) },
             textStyle = TextStyle(
                 color = AppColors.Monotone.SoftBlack,
                 fontSize = 14.sp,
@@ -268,6 +303,63 @@ private fun NicknameInputSection(
             fontSize = 11.sp,
             fontWeight = FontWeight.Normal
         )
+    }
+}
+
+// ─────────────────────────────────────────────────────────
+// 프로필 색상 선택 섹션
+// ─────────────────────────────────────────────────────────
+@Composable
+private fun ProfileColorSection(
+    selectedIndex: Int,
+    onColorSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = "프로필 색상",
+            color = AppColors.MainGreen.Green700,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppColors.Monotone.White, RoundedCornerShape(14.dp))
+                .border(1.dp, AppColors.Monotone.Gray100, RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            profileColorList.forEachIndexed { index, color ->
+                val isSelected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(color)
+                        .then(
+                            if (isSelected) Modifier.border(1.5.dp, color, RoundedCornerShape(18.dp))
+                            else Modifier
+                        )
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) { onColorSelect(index) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            painter = painterResource(R.drawable.check),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

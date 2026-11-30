@@ -79,6 +79,10 @@ class MypageRepositoryImpl @Inject constructor(
         return updateProfile(ProfileUpdateRequestDto(nickname = nickname))
     }
 
+    override suspend fun updateProfileFields(nickname: String?, profileColor: String?): ProfileUpdateResult {
+        return updateProfile(ProfileUpdateRequestDto(nickname = nickname, profileColor = profileColor))
+    }
+
     override suspend fun getProfileImageUploadUrl(
         contentType: String,
         contentLength: Long

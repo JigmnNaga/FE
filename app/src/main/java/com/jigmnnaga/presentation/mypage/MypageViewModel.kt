@@ -12,6 +12,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private val mypageProfileColorNameToIndex = mapOf(
+    "OLIVE" to 0,
+    "SAGE" to 1,
+    "LIME" to 2,
+    "YELLOW" to 3,
+    "PEACH" to 4,
+    "MAUVE" to 5,
+    "LAVENDER" to 6
+)
+
 class MypageViewModel(
     private val repository: MypageRepository
 ) : ViewModel() {
@@ -34,6 +44,7 @@ class MypageViewModel(
             when (val result = repository.getMyProfile()) {
                 is ProfileResult.Success -> {
                     val profile = result.profile
+                    val colorIndex = mypageProfileColorNameToIndex[profile.profileColor] ?: 0
                     _uiState.update {
                         it.copy(
                             isProfileLoading = false,
@@ -41,6 +52,7 @@ class MypageViewModel(
                             email = profile.email ?: "",
                             profileImageUrl = profile.profileImageUrl,
                             profileInitial = profile.nickname.firstOrNull()?.toString(),
+                            profileColorIndex = colorIndex,
                             profileError = null,
                             loginRequired = false
                         )

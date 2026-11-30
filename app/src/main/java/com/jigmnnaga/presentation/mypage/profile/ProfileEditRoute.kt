@@ -44,6 +44,20 @@ fun ProfileEditRoute(
         }
     }
 
+    LaunchedEffect(state.saveSuccess) {
+        if (state.saveSuccess) {
+            viewModel.consumeSaveSuccess()
+            onBackClick()
+        }
+    }
+
+    LaunchedEffect(state.saveFailed) {
+        if (state.saveFailed) {
+            viewModel.consumeSaveFailed()
+            // TODO: 저장 실패 토스트 표시 (공통 토스트 컴포넌트 연동 시 추가)
+        }
+    }
+
     // 프로필 로드 실패 → 전체 화면 오류 표시
     state.loadError?.let { errorType ->
         ErrorScreen(type = errorType, onActionClick = viewModel::reload, modifier = modifier)
@@ -78,6 +92,7 @@ fun ProfileEditRoute(
         onBackClick = onBackClick,
         onNicknameChange = viewModel::onNicknameChange,
         onSaveClick = viewModel::onSaveClick,
+        onColorSelect = viewModel::onColorSelect,
         onSelectFromLibrary = { galleryLauncher.launch("image/*") },
         onTakePhoto = {
             val photoFile = File(

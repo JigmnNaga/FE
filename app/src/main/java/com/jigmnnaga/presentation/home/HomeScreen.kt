@@ -25,8 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +66,7 @@ import com.jigmnnaga.presentation.common.error.ErrorScreen
  * ViewModel 의존 없이 상태와 이벤트를 파라미터로 주고받는다.
  * API 연동 시 HomeRoute(또는 HomeViewModel)에서 state를 공급하면 된다.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -75,6 +78,8 @@ fun HomeScreen(
     onAppointmentClick: (String) -> Unit,
     onInvitationClick: () -> Unit,
     onRetry: () -> Unit,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // 데이터 없음 + 오류 → 전체 화면 오류 페이지
@@ -89,8 +94,13 @@ fun HomeScreen(
         return
     }
 
-    Column(
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
         modifier = modifier
+    ) {
+    Column(
+        modifier = Modifier
             .fillMaxSize()
             .background(AppColors.MainGreen.Green200)
     ) {
@@ -101,6 +111,7 @@ fun HomeScreen(
             onProfileClick = onProfileClick,
             profileLabel = state.profileNickname?.firstOrNull()?.toString() ?: "나",
             profileImageUrl = state.profileImageUrl,
+            profileColorIndex = state.profileColorIndex,
             modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
         )
 
@@ -181,6 +192,7 @@ fun HomeScreen(
             modifier = Modifier.navigationBarsPadding()
         )
     }
+    } // PullToRefreshBox
 }
 
 // ─────────────────────────────────────────

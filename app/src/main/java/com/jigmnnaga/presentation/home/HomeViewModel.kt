@@ -22,6 +22,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val homeProfileColorNameToIndex = mapOf(
+    "OLIVE" to 0, "SAGE" to 1, "LIME" to 2, "YELLOW" to 3,
+    "PEACH" to 4, "MAUVE" to 5, "LAVENDER" to 6
+)
+
 /**
  * 홈 화면 ViewModel.
  *
@@ -84,9 +89,13 @@ class HomeViewModel(
             val nextResult = nextDeferred.await()
             val inviteResult = inviteDeferred.await()
             val profileResult = profileDeferred.await()
-            val (profileImageUrl, profileNickname) = when (profileResult) {
-                is ProfileResult.Success -> Pair(profileResult.profile.profileImageUrl, profileResult.profile.nickname)
-                else -> Pair(_uiState.value.profileImageUrl, _uiState.value.profileNickname)
+            val (profileImageUrl, profileNickname, profileColorIndex) = when (profileResult) {
+                is ProfileResult.Success -> Triple(
+                    profileResult.profile.profileImageUrl,
+                    profileResult.profile.nickname,
+                    homeProfileColorNameToIndex[profileResult.profile.profileColor] ?: 0
+                )
+                else -> Triple(_uiState.value.profileImageUrl, _uiState.value.profileNickname, _uiState.value.profileColorIndex)
             }
 
             val today = todayDateString()
@@ -167,7 +176,8 @@ class HomeViewModel(
                     upcomingError = upcomingError,
                     pastError = pastError,
                     profileImageUrl = profileImageUrl,
-                    profileNickname = profileNickname
+                    profileNickname = profileNickname,
+                    profileColorIndex = profileColorIndex
                 )
             }
         }
@@ -176,7 +186,13 @@ class HomeViewModel(
     fun refreshProfile() {
         viewModelScope.launch(dispatcher) {
             when (val result = mypageRepository.getMyProfile()) {
-                is ProfileResult.Success -> _uiState.update { it.copy(profileImageUrl = result.profile.profileImageUrl, profileNickname = result.profile.nickname) }
+                is ProfileResult.Success -> _uiState.update {
+                    it.copy(
+                        profileImageUrl = result.profile.profileImageUrl,
+                        profileNickname = result.profile.nickname,
+                        profileColorIndex = homeProfileColorNameToIndex[result.profile.profileColor] ?: 0
+                    )
+                }
                 else -> Unit
             }
         }

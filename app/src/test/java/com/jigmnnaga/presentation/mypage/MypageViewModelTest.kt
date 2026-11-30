@@ -36,6 +36,7 @@ class MypageViewModelTest {
         override suspend fun getMyProfile(): ProfileResult = profileResult
         override suspend fun getMyStats(): StatsResult = statsResult
         override suspend fun updateNickname(nickname: String): ProfileUpdateResult = ProfileUpdateResult.Failure(retryable = false)
+        override suspend fun updateProfileFields(nickname: String?, profileColor: String?): ProfileUpdateResult = ProfileUpdateResult.Failure(retryable = false)
         override suspend fun getProfileImageUploadUrl(contentType: String, contentLength: Long): ProfileImageUploadUrlResult = ProfileImageUploadUrlResult.Failure(retryable = false)
         override suspend fun uploadToS3(uploadUrl: String, contentType: String, contentLength: Long, imageBytes: ByteArray): Boolean = false
         override suspend fun updateProfileImage(imageKey: String): ProfileUpdateResult = ProfileUpdateResult.Failure(retryable = false)
