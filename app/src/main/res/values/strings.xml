@@ -76,12 +76,12 @@
     <string name="appointment_deadline_one_week">1주일</string>
     <string name="appointment_deadline_custom">직접 선택</string>
     <string name="appointment_deadline_note">응답 기한 마지막 날의 자정 전까지 수락·거절할 수 있어요.</string>
-    <string name="appointment_deadline_helper">첫 약속 후보일이 %1$s이므로 %2$s까지 선택할 수 있어요.</string>
+    <string name="appointment_deadline_helper">응답 기한은 첫 약속 후보일(%1$s) 당일까지 선택할 수 있어요.</string>
     <string name="appointment_deadline_until">%1$s까지</string>
     <string name="appointment_deadline_custom_hint">날짜 선택</string>
     <string name="appointment_deadline_sheet_title">응답 기한 날짜 선택</string>
     <string name="appointment_deadline_sheet_range">%1$s~%2$s만 선택할 수 있어요.</string>
-    <string name="appointment_deadline_sheet_first_date">• %1$s은 첫 약속 후보일로 선택할 수 없어요.</string>
+    <string name="appointment_deadline_sheet_first_date">• 선택한 날 23:59까지 응답을 받을 수 있어요.</string>
     <string name="appointment_summary_deadline">응답 기한</string>
     <string name="appointment_invite_link_helper">참여자들은 링크에 접속해서 수락 또는 거절할 수 있어요.</string>
     <string name="appointment_create_button">약속방 생성</string>
