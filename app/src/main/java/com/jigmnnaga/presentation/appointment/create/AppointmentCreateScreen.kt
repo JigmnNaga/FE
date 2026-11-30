@@ -810,7 +810,7 @@ internal fun AppointmentDeadlineChoices(
                 deadlineDateFor(choice, today)
             }
             val enabled = choice == AppointmentDeadlineChoice.CUSTOM_DATE ||
-                firstDate == null || optionDate == null || optionDate <= firstDate
+                optionDate == null || isDeadlineDateSelectable(optionDate, today, firstDate)
             DeadlineChoiceCard(
                 title = stringResource(labelResource),
                 subtitle = optionDate?.dayLabel() ?: stringResource(R.string.appointment_deadline_custom_hint),
@@ -833,8 +833,7 @@ internal fun AppointmentDeadlineChoices(
         Text(
             text = stringResource(
                 R.string.appointment_deadline_helper,
-                firstDate.dayLabel(),
-                firstDate.plusDays(-1).dayLabel()
+                firstDate.dayLabel()
             ),
             style = MaterialTheme.typography.bodySmall,
             color = AppColors.Monotone.Gray700
@@ -872,13 +871,10 @@ internal fun AppointmentDeadlineChoices(
     }
 
     if (sheetVisible) {
-        // 응답 기한은 오늘부터 첫 후보일 전날까지만 고를 수 있다.
-        val lastSelectable = firstDate?.plusDays(-1)
+        // 응답 기한은 오늘부터 첫 후보일 당일까지 고를 수 있다. 서버가 당일 23:59:59까지 받는다.
         var pending by remember { mutableStateOf(state.customDeadline) }
         var month by remember { mutableStateOf((state.customDeadline ?: today).monthStart()) }
-        val isSelectable = { date: AppointmentDate ->
-            date >= today && (lastSelectable == null || date <= lastSelectable)
-        }
+        val isSelectable = { date: AppointmentDate -> isDeadlineDateSelectable(date, today, firstDate) }
         ModalBottomSheet(
             onDismissRequest = { sheetVisible = false },
             containerColor = AppColors.Monotone.White
@@ -922,13 +918,13 @@ internal fun AppointmentDeadlineChoices(
                     isDateEnabled = isSelectable,
                     markedDate = firstDate
                 )
-                if (firstDate != null && lastSelectable != null) {
-                    if (lastSelectable >= today) {
+                if (firstDate != null) {
+                    if (firstDate >= today) {
                         Text(
                             text = stringResource(
                                 R.string.appointment_deadline_sheet_range,
                                 today.dayLabel(),
-                                lastSelectable.dayLabel()
+                                firstDate.dayLabel()
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
@@ -936,10 +932,7 @@ internal fun AppointmentDeadlineChoices(
                         )
                     }
                     Text(
-                        text = stringResource(
-                            R.string.appointment_deadline_sheet_first_date,
-                            firstDate.dayLabel()
-                        ),
+                        text = stringResource(R.string.appointment_deadline_sheet_first_date),
                         style = MaterialTheme.typography.labelSmall,
                         color = AppColors.Monotone.Gray600
                     )
@@ -1066,15 +1059,6 @@ private fun datesBetween(start: AppointmentDate, end: AppointmentDate): List<App
         calendar.add(Calendar.DAY_OF_MONTH, 1)
     }
     return result
-}
-
-private fun AppointmentDate.plusDays(days: Int): AppointmentDate {
-    val calendar = toCalendar().apply { add(Calendar.DAY_OF_MONTH, days) }
-    return AppointmentDate(
-        calendar.get(Calendar.YEAR),
-        calendar.get(Calendar.MONTH) + 1,
-        calendar.get(Calendar.DAY_OF_MONTH)
-    )
 }
 
 private fun AppointmentDate.dayLabel(): String = "${month}월 ${day}일"

@@ -330,6 +330,44 @@ class AppointmentCreateScreenTest {
     }
 
     @Test
+    fun customDeadlineCanBeTodayWhenFirstCandidateIsToday() {
+        val today = java.util.Calendar.getInstance()
+        val year = today.get(java.util.Calendar.YEAR)
+        val month = today.get(java.util.Calendar.MONTH) + 1
+        val day = today.get(java.util.Calendar.DAY_OF_MONTH)
+        val state = mutableStateOf(
+            AppointmentCreateUiState(
+                step = AppointmentCreateStep.RESPONSE_DEADLINE,
+                appointmentName = "모임",
+                scheduleType = AppointmentScheduleType.SINGLE_DAY,
+                selectedStartDate = AppointmentDate(year, month, day),
+                selectedLocations = listOf(AppointmentLocation("강남역", "주소")),
+                displayedMonth = AppointmentDate.currentMonth()
+            )
+        )
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentCreateScreen(
+                    state = state.value,
+                    onStateChange = { state.value = it },
+                    onBack = {},
+                    onNext = {},
+                    onCreate = {},
+                    onShare = { _, _ -> },
+                    onDismissCopyConfirmation = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("appointment-deadline-one_day").assertIsNotEnabled()
+        composeRule.onNodeWithTag("appointment-next").assertIsNotEnabled()
+        composeRule.onNodeWithTag("appointment-deadline-custom_date").performClick()
+        composeRule.onNodeWithTag("appointment-date-$year-$month-$day").performClick()
+        composeRule.onNodeWithTag("appointment-deadline-sheet-confirm").performClick()
+        composeRule.onNodeWithTag("appointment-next").assertIsEnabled()
+    }
+
+    @Test
     fun inviteActionsDelegateOnlyTheProvidedInviteLink() {
         val inviteLink = "https://example.invalid/invite-preview"
         val state = AppointmentCreateUiState(
