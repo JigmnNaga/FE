@@ -1,6 +1,17 @@
 package com.jigmnnaga.domain.model
 
 /**
+ * 약속 참여자 프로필 도메인 모델.
+ * - [profileColor]: "OLIVE", "SAGE", "LIME", "YELLOW", "PEACH", "MAUVE", "LAVENDER" 중 하나 (null 가능)
+ */
+data class AppointmentParticipant(
+    val memberId: Long,
+    val nickname: String,
+    val profileImageUrl: String?,
+    val profileColor: String?
+)
+
+/**
  * 홈 화면 약속 목록 아이템.
  *
  * 날짜는 서버 문자열 그대로 보관 (minSdk 24, java.time 미사용).
@@ -20,6 +31,7 @@ data class HomeAppointment(
     val candidateStartDate: String?,
     val candidateEndDate: String?,
     val memberCount: Int,
+    val participants: List<AppointmentParticipant> = emptyList(),
     val unreadMessageCount: Int
 )
 

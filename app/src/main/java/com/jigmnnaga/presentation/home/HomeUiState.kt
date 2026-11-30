@@ -8,7 +8,9 @@ enum class ArrivalStatus { ON_TIME, LATE }
 
 data class MockParticipant(
     val initial: String,
-    val isMe: Boolean = false
+    val isMe: Boolean = false,
+    val profileImageUrl: String? = null,
+    val profileColorIndex: Int = 0
 )
 
 /**

@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.home
 
+import com.jigmnnaga.domain.model.AppointmentParticipant
 import com.jigmnnaga.domain.model.HomeAppointment
 import com.jigmnnaga.domain.model.HomeAppointmentListResult
 import com.jigmnnaga.domain.model.NextAppointmentResult
@@ -484,5 +485,124 @@ class HomeViewModelTest {
 
         assertEquals(2, vm.uiState.value.upcomingAppointments.size)
         assertEquals("새 약속 A", vm.uiState.value.upcomingAppointments.first().title)
+    }
+
+    // ── 참여자 프로필 색상 매핑 ───────────────────────────────────────────────────
+
+    @Test
+    fun `알려진 profileColor는 올바른 인덱스로 변환된다`() = runTest {
+        val colorCases = mapOf(
+            "OLIVE" to 0, "SAGE" to 1, "LIME" to 2, "YELLOW" to 3,
+            "PEACH" to 4, "MAUVE" to 5, "LAVENDER" to 6
+        )
+        colorCases.forEach { (colorName, expectedIndex) ->
+            val repo = FakeHomeRepository().apply {
+                upcomingResult = HomeAppointmentListResult.Success(
+                    listOf(
+                        HomeAppointment(
+                            appointmentId = 1L,
+                            title = "약속",
+                            canceled = false,
+                            confirmed = true,
+                            confirmedDate = "2025-10-24",
+                            confirmedTime = "15:00",
+                            confirmedLocationName = null,
+                            detailPlaceName = null,
+                            candidateStartDate = null,
+                            candidateEndDate = null,
+                            memberCount = 1,
+                            participants = listOf(
+                                AppointmentParticipant(
+                                    memberId = 1L,
+                                    nickname = "테스트",
+                                    profileImageUrl = null,
+                                    profileColor = colorName
+                                )
+                            ),
+                            unreadMessageCount = 0
+                        )
+                    )
+                )
+            }
+            val vm = viewModel(repo)
+            val participant = vm.uiState.value.upcomingAppointments.first().participants.first()
+            assertEquals(
+                "profileColor=$colorName 는 인덱스 $expectedIndex 여야 한다",
+                expectedIndex,
+                participant.profileColorIndex
+            )
+        }
+    }
+
+    @Test
+    fun `알 수 없는 profileColor는 인덱스 0(OLIVE)으로 fallback된다`() = runTest {
+        val repo = FakeHomeRepository().apply {
+            upcomingResult = HomeAppointmentListResult.Success(
+                listOf(
+                    HomeAppointment(
+                        appointmentId = 1L,
+                        title = "약속",
+                        canceled = false,
+                        confirmed = true,
+                        confirmedDate = "2025-10-24",
+                        confirmedTime = "15:00",
+                        confirmedLocationName = null,
+                        detailPlaceName = null,
+                        candidateStartDate = null,
+                        candidateEndDate = null,
+                        memberCount = 1,
+                        participants = listOf(
+                            AppointmentParticipant(
+                                memberId = 1L,
+                                nickname = "테스트",
+                                profileImageUrl = null,
+                                profileColor = "UNKNOWN_COLOR"
+                            )
+                        ),
+                        unreadMessageCount = 0
+                    )
+                )
+            )
+        }
+        val vm = viewModel(repo)
+
+        val participant = vm.uiState.value.upcomingAppointments.first().participants.first()
+        assertEquals(0, participant.profileColorIndex)
+    }
+
+    @Test
+    fun `profileColor가 null이면 인덱스 0(OLIVE)으로 fallback된다`() = runTest {
+        val repo = FakeHomeRepository().apply {
+            upcomingResult = HomeAppointmentListResult.Success(
+                listOf(
+                    HomeAppointment(
+                        appointmentId = 1L,
+                        title = "약속",
+                        canceled = false,
+                        confirmed = true,
+                        confirmedDate = "2025-10-24",
+                        confirmedTime = "15:00",
+                        confirmedLocationName = null,
+                        detailPlaceName = null,
+                        candidateStartDate = null,
+                        candidateEndDate = null,
+                        memberCount = 1,
+                        participants = listOf(
+                            AppointmentParticipant(
+                                memberId = 2L,
+                                nickname = "홍길동",
+                                profileImageUrl = null,
+                                profileColor = null
+                            )
+                        ),
+                        unreadMessageCount = 0
+                    )
+                )
+            )
+        }
+        val vm = viewModel(repo)
+
+        val participant = vm.uiState.value.upcomingAppointments.first().participants.first()
+        assertEquals(0, participant.profileColorIndex)
     }
 }
