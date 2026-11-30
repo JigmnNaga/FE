@@ -84,6 +84,8 @@ fun HomeRoute(
         onAppointmentClick = onAppointmentClick,
         onInvitationClick = onInvitationClick,
         onRetry = viewModel::refresh,
+        isRefreshing = uiState.isLoading,
+        onRefresh = viewModel::refresh,
         modifier = modifier
     )
 }

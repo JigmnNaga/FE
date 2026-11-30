@@ -15,6 +15,28 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** BE profileColor 문자열 → UI 인덱스 (0~6) 매핑. 알 수 없는 값은 0. */
+private val profileColorNameToIndex = mapOf(
+    "OLIVE" to 0,
+    "SAGE" to 1,
+    "LIME" to 2,
+    "YELLOW" to 3,
+    "PEACH" to 4,
+    "MAUVE" to 5,
+    "LAVENDER" to 6
+)
+
+/** UI 인덱스 → BE profileColor 문자열 매핑. */
+private val profileColorIndexToName = mapOf(
+    0 to "OLIVE",
+    1 to "SAGE",
+    2 to "LIME",
+    3 to "YELLOW",
+    4 to "PEACH",
+    5 to "MAUVE",
+    6 to "LAVENDER"
+)
+
 class ProfileEditViewModel(
     private val repository: MypageRepository
 ) : ViewModel() {
@@ -61,7 +83,8 @@ class ProfileEditViewModel(
         if (nickname.isBlank()) return
         val imageChanged = snapshot.pendingPreviewUri != null || snapshot.isPendingDelete
         val nicknameChanged = nickname != snapshot.originalNickname
-        if (!imageChanged && !nicknameChanged) return
+        val colorChanged = snapshot.selectedProfileColor != snapshot.originalProfileColor
+        if (!imageChanged && !nicknameChanged && !colorChanged) return
 
         viewModelScope.launch {
             if (imageChanged) {
@@ -69,12 +92,15 @@ class ProfileEditViewModel(
                          else deletePendingImage()
                 if (!ok) return@launch
             }
-            if (nicknameChanged) {
-                when (val result = repository.updateNickname(nickname)) {
+            if (nicknameChanged || colorChanged) {
+                val newNickname = if (nicknameChanged) nickname else null
+                val newColor = if (colorChanged) profileColorIndexToName[snapshot.selectedProfileColor] else null
+                when (val result = repository.updateProfileFields(nickname = newNickname, profileColor = newColor)) {
                     is ProfileUpdateResult.Success -> _uiState.update {
                         it.copy(
                             nickname = result.updatedProfile.nickname,
                             originalNickname = result.updatedProfile.nickname,
+                            originalProfileColor = it.selectedProfileColor,
                             isSaveEnabled = false,
                             saveSuccess = true
                         )
@@ -112,12 +138,22 @@ class ProfileEditViewModel(
             val result = repository.getMyProfile()
             _uiState.update { state ->
                 when (result) {
-                    is ProfileResult.Success -> state.copy(
-                        isLoading = false,
-                        nickname = result.profile.nickname,
-                        originalNickname = result.profile.nickname,
-                        profileImageUrl = result.profile.profileImageUrl
-                    )
+                    is ProfileResult.Success -> {
+                        val profile = result.profile
+                        val colorIndex = profileColorNameToIndex[profile.profileColor] ?: 0
+                        // 사용자가 로드 완료 전에 이미 색상을 변경한 경우 덮어쓰지 않는다.
+                        val finalColorIndex = if (state.originalProfileColor == state.selectedProfileColor) colorIndex
+                                             else state.selectedProfileColor
+                        state.copy(
+                            isLoading = false,
+                            nickname = profile.nickname,
+                            originalNickname = profile.nickname,
+                            profileImageUrl = profile.profileImageUrl,
+                            joinDate = profile.joinedAt?.let { formatJoinDate(it) } ?: "",
+                            selectedProfileColor = finalColorIndex,
+                            originalProfileColor = colorIndex
+                        )
+                    }
                     ProfileResult.LoginRequired -> state.copy(isLoading = false, loginRequired = true)
                     is ProfileResult.Failure -> state.copy(
                         isLoading = false,
@@ -125,6 +161,19 @@ class ProfileEditViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * BE에서 내려오는 joinedAt(yyyy-MM-dd) 형식을 UI 표시용(yyyy. MM. dd)으로 변환한다.
+     * 파싱 실패 시 원본 문자열을 그대로 반환한다.
+     */
+    private fun formatJoinDate(raw: String): String {
+        return try {
+            val parts = raw.split("-")
+            if (parts.size == 3) "${parts[0]}. ${parts[1]}. ${parts[2]}" else raw
+        } catch (e: Exception) {
+            raw
         }
     }
 

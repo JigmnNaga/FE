@@ -59,6 +59,17 @@ import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
 // Figma: 통계 숫자 색상 → Green700, 도착률 퍼센트 색상 → SubYellow Yellow600
 
+/** Figma 프로필 색상 팔레트 (순서 고정, ProfileEditScreen과 동일). */
+private val mypageProfileColorList = listOf(
+    Color(0xFF566149), // OLIVE
+    Color(0xFFAEB9A3), // SAGE
+    Color(0xFFDCE8B7), // LIME
+    Color(0xFFF0DFA9), // YELLOW
+    Color(0xFFF2CEB9), // PEACH
+    Color(0xFFD8B4C0), // MAUVE
+    Color(0xFFB8B5E4)  // LAVENDER
+)
+
 /**
  * MYP-001 마이페이지 메인 화면 순수 UI Composable.
  * ViewModel 의존 없이 상태와 이벤트 콜백을 파라미터로 주고받는다.
@@ -114,6 +125,7 @@ fun MypageScreen(
                 email = state.email,
                 profileInitial = state.profileInitial,
                 profileImageUrl = state.profileImageUrl,
+                profileColorIndex = state.profileColorIndex,
                 onEditClick = onEditProfileClick
             )
             StatsRow(
@@ -230,6 +242,7 @@ private fun ProfileRow(
     email: String,
     profileInitial: String?,
     profileImageUrl: String?,
+    profileColorIndex: Int = 0,
     onEditClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -240,7 +253,7 @@ private fun ProfileRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        ProfileAvatar(initial = profileInitial, profileImageUrl = profileImageUrl)
+        ProfileAvatar(initial = profileInitial, profileImageUrl = profileImageUrl, profileColorIndex = profileColorIndex)
 
         Column(
             modifier = Modifier.weight(1f),
@@ -294,13 +307,19 @@ private fun ProfileRow(
 private fun ProfileAvatar(
     initial: String?,
     profileImageUrl: String?,
+    profileColorIndex: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    // Figma: 76dp 원형, Green700 배경, Green200 테두리
+    val avatarBackground = if (profileImageUrl == null) {
+        mypageProfileColorList.getOrElse(profileColorIndex) { AppColors.MainGreen.Green700 }
+    } else {
+        AppColors.MainGreen.Green700
+    }
+    // Figma: 76dp 원형, 배경색은 프로필 색상(이미지 없을 때) 또는 Green700(이미지 있을 때), White 테두리
     Box(
         modifier = modifier
             .size(76.dp)
-            .background(AppColors.MainGreen.Green700, CircleShape)
+            .background(avatarBackground, CircleShape)
             .border(1.dp, AppColors.Monotone.White, CircleShape)
             .clip(CircleShape),
         contentAlignment = Alignment.Center

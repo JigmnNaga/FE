@@ -9,7 +9,9 @@ internal fun MyInfoResponseDto.toDomain(): MyProfile = MyProfile(
     memberId = memberId,
     nickname = nickname,
     email = email,
-    profileImageUrl = profileImageUrl
+    profileImageUrl = profileImageUrl,
+    profileColor = profileColor,
+    joinedAt = joinedAt
 )
 
 internal fun AppointmentStatsResponseDto.toDomain(): MyStats = MyStats(

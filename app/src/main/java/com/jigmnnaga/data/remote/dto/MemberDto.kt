@@ -12,7 +12,9 @@ data class MyInfoResponseDto(
     val memberId: Long,
     val nickname: String,
     val profileImageUrl: String? = null,
-    val email: String? = null
+    val email: String? = null,
+    val profileColor: String? = null,
+    val joinedAt: String? = null
 )
 
 /**
@@ -22,7 +24,8 @@ data class MyInfoResponseDto(
 @Serializable
 data class ProfileUpdateRequestDto(
     val nickname: String? = null,
-    val profileImageKey: String? = null
+    val profileImageKey: String? = null,
+    val profileColor: String? = null
 )
 
 /**

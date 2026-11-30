@@ -4,7 +4,9 @@ data class MyProfile(
     val memberId: Long,
     val nickname: String,
     val email: String?,
-    val profileImageUrl: String?
+    val profileImageUrl: String?,
+    val profileColor: String? = null,
+    val joinedAt: String? = null
 )
 
 data class MyStats(

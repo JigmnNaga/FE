@@ -97,6 +97,7 @@ fun ProfileEditScreen(
                 ProfileImageSection(
                     profileInitial = state.profileInitial,
                     profileImageUrl = state.displayImageUrl,
+                    selectedColorIndex = state.selectedProfileColor,
                     onPhotoChangeClick = { showPhotoSheet = true },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
@@ -163,9 +164,15 @@ fun ProfileEditScreen(
 private fun ProfileImageSection(
     profileInitial: String?,
     profileImageUrl: String?,
+    selectedColorIndex: Int,
     onPhotoChangeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val avatarBackground = if (profileImageUrl == null) {
+        profileColorList.getOrElse(selectedColorIndex) { AppColors.MainGreen.Green700 }
+    } else {
+        AppColors.MainGreen.Green700
+    }
     // Figma: 프로필 사진 영역 (flex-col, gap=10, items-center, relative)
     // 카메라 배지는 이 영역의 bottom:26, right:26에 absolute 배치됨
     Box(modifier = modifier) {
@@ -178,7 +185,7 @@ private fun ProfileImageSection(
                 modifier = Modifier
                     .size(90.dp)
                     .clip(CircleShape)
-                    .background(AppColors.MainGreen.Green700)
+                    .background(avatarBackground)
                     .border(width = 1.dp, color = AppColors.MainGreen.Green200, shape = CircleShape)
                     .clickable(onClick = onPhotoChangeClick),
                 contentAlignment = Alignment.Center

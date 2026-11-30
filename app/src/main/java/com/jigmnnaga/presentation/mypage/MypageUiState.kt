@@ -15,6 +15,8 @@ data class MypageUiState(
     val profileInitial: String? = null,
     /** 프로필 이미지 URL. null이면 이니셜 또는 기본 아이콘 표시. */
     val profileImageUrl: String? = null,
+    /** 프로필 색상 인덱스 (0=OLIVE, 1=SAGE, 2=LIME, 3=YELLOW, 4=PEACH, 5=MAUVE, 6=LAVENDER). */
+    val profileColorIndex: Int = 0,
     val totalAppointments: Int = 0,
     val onTimeCount: Int = 0,
     val lateCount: Int = 0,
