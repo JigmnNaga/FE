@@ -52,6 +52,7 @@ private val KakaoYellow = Color(0xFFFEE500)
 @Composable
 fun LoginScreen(
     onKakaoLoginClick: () -> Unit,
+    onGoogleLoginClick: () -> Unit = {},
     onTermsClick: () -> Unit = {},
     onPrivacyClick: () -> Unit = {},
     isLoading: Boolean = false,
@@ -106,7 +107,7 @@ fun LoginScreen(
                     .padding(bottom = buttonBottomPadding)
             )
         } else if (showLoginActions) {
-            // 카카오 버튼 + 약관
+            // 카카오·Google 버튼 + 약관
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -114,7 +115,7 @@ fun LoginScreen(
                     .padding(horizontal = AppDimens.Spacing20)
                     .padding(bottom = buttonBottomPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(50.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
                     onClick = onKakaoLoginClick,
@@ -145,6 +146,38 @@ fun LoginScreen(
                         )
                     }
                 }
+
+                Surface(
+                    onClick = onGoogleLoginClick,
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(AppDimens.ButtonCornerRadius),
+                    color = Color.White,
+                    shadowElevation = 1.dp
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.google),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(AppDimens.Spacing12))
+                        Text(
+                            text = "구글로 시작하기",
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            ),
+                            color = Color(0xFF1F1F1F)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(26.dp))
 
                 val termsText = buildAnnotatedString {
                     append("로그인 시 ")

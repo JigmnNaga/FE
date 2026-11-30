@@ -29,7 +29,8 @@ data object LoginRoute
 
 /**
  * 로그인 화면의 Route Composable.
- * [LoginViewModel]과 [KakaoLoginClient], [com.jigmnnaga.domain.repository.AuthRepository]를 연결하고,
+ * [LoginViewModel]과 [KakaoLoginClient], [GoogleCredentialClient],
+ * [com.jigmnnaga.domain.repository.AuthRepository]를 연결하고,
  * 플랫폼 의존 코드(Activity context, Snackbar)를 처리합니다.
  */
 @Composable
@@ -50,6 +51,7 @@ fun LoginRoute(
                     )
                     LoginViewModel(
                         kakaoLoginClient = KakaoLoginClientImpl(),
+                        googleCredentialClient = GoogleCredentialClientImpl(BuildConfig.GOOGLE_WEB_CLIENT_ID),
                         authRepository = entryPoint.authRepository()
                     )
                 }
@@ -59,6 +61,7 @@ fun LoginRoute(
 
     val uiState by viewModel.uiState.collectAsState()
     val activity = LocalContext.current as Activity
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState) {
@@ -82,6 +85,12 @@ fun LoginRoute(
                         "탈퇴한 회원입니다."
                     LoginUiState.Failure.KakaoAccountInfoMissing ->
                         "카카오 동의 항목(닉네임)이 누락되어 로그인할 수 없습니다."
+                    LoginUiState.Failure.GoogleAuthFailed ->
+                        "Google 로그인에 실패했습니다. 다시 시도해 주세요."
+                    LoginUiState.Failure.InvalidGoogleToken ->
+                        "유효하지 않은 Google 토큰입니다. 다시 로그인해 주세요."
+                    LoginUiState.Failure.NoGoogleAccount ->
+                        "기기에 Google 계정이 없습니다. Google 계정을 추가한 후 다시 시도해 주세요."
                     is LoginUiState.Failure.NetworkError ->
                         if (BuildConfig.DEBUG && state.debugInfo != null)
                             "네트워크 연결을 확인해 주세요. (${state.debugInfo})"
@@ -103,6 +112,7 @@ fun LoginRoute(
     Box(modifier = modifier.fillMaxSize()) {
         LoginScreen(
             onKakaoLoginClick = { viewModel.login(activity) },
+            onGoogleLoginClick = { viewModel.loginWithGoogle(context) },
             onTermsClick = onTermsClick,
             onPrivacyClick = onPrivacyClick,
             isLoading = uiState is LoginUiState.Loading,

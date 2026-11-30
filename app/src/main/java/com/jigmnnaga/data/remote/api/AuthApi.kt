@@ -1,6 +1,7 @@
 package com.jigmnnaga.data.remote.api
 
 import com.jigmnnaga.data.remote.dto.ApiResponse
+import com.jigmnnaga.data.remote.dto.GoogleLoginRequestDto
 import com.jigmnnaga.data.remote.dto.KakaoLoginRequestDto
 import com.jigmnnaga.data.remote.dto.LoginResponseDto
 import com.jigmnnaga.data.remote.dto.TokenReissueRequestDto
@@ -15,6 +16,11 @@ interface AuthApi {
     @POST("api/v1/auth/kakao/login")
     suspend fun kakaoLogin(
         @Body request: KakaoLoginRequestDto
+    ): Response<ApiResponse<LoginResponseDto>>
+
+    @POST("api/v1/auth/google/login")
+    suspend fun googleLogin(
+        @Body request: GoogleLoginRequestDto
     ): Response<ApiResponse<LoginResponseDto>>
 
     @POST("api/v1/auth/reissue")

@@ -26,6 +26,15 @@ sealed interface LoginUiState {
         /** 카카오 닉네임 동의 항목 누락 (KAKAO_ACCOUNT_INFO_MISSING). */
         data object KakaoAccountInfoMissing : Failure
 
+        /** Google Credential Manager 수준 로그인 실패 또는 잘못된 Credential 타입. */
+        data object GoogleAuthFailed : Failure
+
+        /** Google ID 토큰이 유효하지 않음 (GOOGLE_TOKEN_INVALID). */
+        data object InvalidGoogleToken : Failure
+
+        /** 기기에 Google 계정이 없거나 사용 가능한 Credential이 없음. */
+        data object NoGoogleAccount : Failure
+
         /**
          * 네트워크 연결 오류.
          * [debugInfo]는 개발 진단용 (예외 클래스명) — devDebug 빌드에서만 화면에 노출합니다.

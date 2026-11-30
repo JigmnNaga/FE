@@ -33,6 +33,10 @@ coil = "3.1.0"
 kakao = "2.20.6"
 kakao-map = "2.15.2"
 
+# Google Credential Manager / Google ID
+credentials = "1.5.0"
+googleid = "1.1.1"
+
 # Test
 junit = "4.13.2"
 junitVersion = "1.3.0"
@@ -92,6 +96,11 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 # Kakao
 kakao-user = { group = "com.kakao.sdk", name = "v2-user", version.ref = "kakao" }
 kakao-map = { group = "com.kakao.maps.open", name = "android", version.ref = "kakao-map" }
+
+# Google Credential Manager / Google ID
+androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
+androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
+google-identity-googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 
 # Test
 junit = { group = "junit", name = "junit", version.ref = "junit" }

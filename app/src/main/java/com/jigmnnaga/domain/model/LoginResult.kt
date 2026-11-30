@@ -13,6 +13,9 @@ sealed interface LoginResult {
     /** 카카오 닉네임 동의 항목 누락 (KAKAO_ACCOUNT_INFO_MISSING). */
     data object KakaoAccountInfoMissing : LoginResult
 
+    /** Google ID 토큰이 유효하지 않음 (GOOGLE_TOKEN_INVALID). */
+    data object InvalidGoogleToken : LoginResult
+
     /** 네트워크 연결 오류. [debugInfo]는 개발 진단용 (예외 클래스명). */
     data class NetworkError(val debugInfo: String? = null) : LoginResult
 

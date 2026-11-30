@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Blue segment -->
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M23.745,12.27C23.745,11.48 23.675,10.73 23.555,10L12,10L12,14.51L18.47,14.51C18.18,15.99 17.33,17.24 16.03,18.09L16.03,21.06L20.0,21.06C22.31,18.93 23.745,15.79 23.745,12.27Z" />
+    <!-- Green segment -->
+    <path
+        android:fillColor="#34A853"
+        android:pathData="M12,24C15.24,24 17.95,22.92 20.0,21.06L16.03,18.09C14.95,18.81 13.59,19.23 12,19.23C8.93,19.23 6.33,17.16 5.4,14.37L1.34,14.37L1.34,17.33C3.39,21.32 7.41,24 12,24Z" />
+    <!-- Yellow segment -->
+    <path
+        android:fillColor="#FBBC04"
+        android:pathData="M5.4,14.37C5.16,13.65 5.02,12.88 5.02,12C5.02,11.12 5.16,10.35 5.4,9.63L5.4,6.67L1.34,6.67C0.49,8.32 0,10.11 0,12C0,13.89 0.49,15.68 1.34,17.33Z" />
+    <!-- Red segment -->
+    <path
+        android:fillColor="#EA4335"
+        android:pathData="M12,4.77C13.73,4.77 15.28,5.36 16.5,6.54L19.86,3.18C17.95,1.19 15.24,0 12,0C7.41,0 3.39,2.68 1.34,6.67L5.4,9.63C6.33,6.84 8.93,4.77 12,4.77Z" />
+</vector>

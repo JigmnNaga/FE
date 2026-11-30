@@ -5,6 +5,7 @@ val localProperties = Properties().also { props ->
         ?.inputStream()?.use(props::load)
 }
 val kakaoNativeAppKey: String = localProperties.getProperty("kakao.native.app.key", "")
+val googleWebClientId: String = localProperties.getProperty("google.web.client.id", "")
 
 plugins {
     // Android
@@ -34,6 +35,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "KAKAO_NATIVE_APP_KEY", "\"$kakaoNativeAppKey\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         manifestPlaceholders["kakaoNativeAppKey"] = kakaoNativeAppKey
     }
 
@@ -141,6 +143,11 @@ dependencies {
     // Kakao
     implementation(libs.kakao.user)
     implementation(libs.kakao.map)
+
+    // Google Credential Manager / Google ID
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.google.identity.googleid)
 
     // Unit Test
     testImplementation(libs.junit)

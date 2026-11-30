@@ -8,6 +8,11 @@ data class KakaoLoginRequestDto(
 )
 
 @Serializable
+data class GoogleLoginRequestDto(
+    val idToken: String
+)
+
+@Serializable
 data class LoginResponseDto(
     val memberId: Long,
     val accessToken: String,

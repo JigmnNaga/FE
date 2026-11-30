@@ -5,6 +5,7 @@ import com.jigmnnaga.core.datastore.TokenManager
 import com.jigmnnaga.data.remote.api.AuthApi
 import com.jigmnnaga.data.remote.api.MemberApi
 import com.jigmnnaga.data.remote.dto.ApiErrorBody
+import com.jigmnnaga.data.remote.dto.GoogleLoginRequestDto
 import com.jigmnnaga.data.remote.dto.KakaoLoginRequestDto
 import com.jigmnnaga.data.remote.dto.TokenReissueRequestDto
 import com.jigmnnaga.domain.model.LoginResult
@@ -56,6 +57,39 @@ class AuthRepositoryImpl @Inject constructor(
             LoginResult.NetworkError(debugInfo = e.javaClass.simpleName)
         } catch (e: Exception) {
             Log.e(TAG, "예상치 못한 오류 (${e.javaClass.simpleName}): ${e.message}")
+            LoginResult.ServerError(debugInfo = e.javaClass.simpleName)
+        }
+    }
+
+    override suspend fun googleLogin(googleIdToken: String): LoginResult {
+        return try {
+            Log.d(TAG, "구글 백엔드 로그인 API 호출 시작")
+            val response = api.googleLogin(GoogleLoginRequestDto(googleIdToken))
+
+            if (response.isSuccessful) {
+                val loginData = response.body()?.data
+                if (loginData != null) {
+                    Log.d(TAG, "구글 HTTP 200 수신 (isNewMember=${loginData.isNewMember})")
+                    tokenManager.saveTokens(loginData.accessToken, loginData.refreshToken)
+                    Log.d(TAG, "구글 JWT 토큰 저장 완료")
+                    LoginResult.Success(loginData.isNewMember)
+                } else {
+                    Log.e(TAG, "구글 서버 오류: 응답 body가 null (HTTP ${response.code()})")
+                    LoginResult.ServerError(debugInfo = "빈 응답 body (HTTP ${response.code()})")
+                }
+            } else {
+                val rawErrorBody = response.errorBody()?.string()
+                val errorCode = rawErrorBody?.let(::parseErrorCode)
+                Log.e(TAG, "구글 HTTP 오류 ${response.code()}: errorCode=$errorCode")
+                mapGoogleLoginError(response.code(), errorCode)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Log.e(TAG, "구글 로그인 네트워크 오류 (${e.javaClass.simpleName}): ${e.message}")
+            LoginResult.NetworkError(debugInfo = e.javaClass.simpleName)
+        } catch (e: Exception) {
+            Log.e(TAG, "구글 로그인 예상치 못한 오류 (${e.javaClass.simpleName}): ${e.message}")
             LoginResult.ServerError(debugInfo = e.javaClass.simpleName)
         }
     }
@@ -174,5 +208,11 @@ private fun mapLoginError(httpStatus: Int, errorCode: String?): LoginResult = wh
     "KAKAO_TOKEN_INVALID" -> LoginResult.InvalidKakaoToken
     "WITHDRAWN_MEMBER" -> LoginResult.WithdrawnMember
     "KAKAO_ACCOUNT_INFO_MISSING" -> LoginResult.KakaoAccountInfoMissing
+    else -> LoginResult.ServerError(debugInfo = "HTTP $httpStatus")
+}
+
+private fun mapGoogleLoginError(httpStatus: Int, errorCode: String?): LoginResult = when (errorCode) {
+    "GOOGLE_TOKEN_INVALID" -> LoginResult.InvalidGoogleToken
+    "WITHDRAWN_MEMBER" -> LoginResult.WithdrawnMember
     else -> LoginResult.ServerError(debugInfo = "HTTP $httpStatus")
 }
