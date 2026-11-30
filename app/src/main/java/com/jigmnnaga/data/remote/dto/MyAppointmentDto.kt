@@ -23,7 +23,20 @@ data class MyAppointmentResponseDto(
     val candidateStartDate: String? = null,
     val candidateEndDate: String? = null,
     val memberCount: Int = 0,
+    val participants: List<MemberProfileDto> = emptyList(),
     val unreadMessageCount: Int = 0
+)
+
+/**
+ * 약속 참여자 프로필 DTO.
+ * - [profileColor]: OLIVE, SAGE, LIME, YELLOW, PEACH, MAUVE, LAVENDER 중 하나 (null 가능)
+ */
+@Serializable
+data class MemberProfileDto(
+    val memberId: Long,
+    val nickname: String? = null,
+    val profileImageUrl: String? = null,
+    val profileColor: String? = null
 )
 
 /**

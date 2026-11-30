@@ -204,8 +204,7 @@ class HomeViewModel(
      * 도메인 모델을 홈 화면 뷰 모델로 변환한다.
      *
      * - [today]: "yyyy-MM-dd" 형식의 오늘 날짜 문자열
-     * - 참여자 초대 이미지(participants)는 홈 목록 API에서 제공되지 않으므로 빈 목록을 사용한다.
-     *   memberCount 텍스트는 그대로 표시된다.
+     * - participants는 BE API에서 내려온 프로필 데이터를 그대로 변환한다.
      * - 도착 상태(arrivalStatus)는 REST API로 조회 불가 (WebSocket 전용)이므로 null.
      */
     private fun HomeAppointment.toMockAppointment(today: String): MockAppointment = MockAppointment(
@@ -218,7 +217,13 @@ class HomeViewModel(
             candidateEnd = candidateEndDate
         ),
         location = confirmedLocationName ?: detailPlaceName ?: "",
-        participants = emptyList(),
+        participants = participants.map { p ->
+            MockParticipant(
+                initial = p.nickname.firstOrNull()?.toString() ?: "",
+                profileImageUrl = p.profileImageUrl,
+                profileColorIndex = homeProfileColorNameToIndex[p.profileColor] ?: 0
+            )
+        },
         participantCount = memberCount,
         isToday = confirmedDate == today,
         arrivalStatus = null,
