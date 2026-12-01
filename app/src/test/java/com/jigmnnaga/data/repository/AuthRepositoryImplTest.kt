@@ -4,6 +4,7 @@ import com.jigmnnaga.core.datastore.TokenManager
 import com.jigmnnaga.data.remote.api.AuthApi
 import com.jigmnnaga.data.remote.api.MemberApi
 import com.jigmnnaga.data.remote.dto.ApiResponse
+import com.jigmnnaga.data.remote.dto.GoogleLoginRequestDto
 import com.jigmnnaga.data.remote.dto.KakaoLoginRequestDto
 import com.jigmnnaga.data.remote.dto.LoginResponseDto
 import com.jigmnnaga.data.remote.dto.ProfileImageUploadUrlRequestDto
@@ -40,6 +41,10 @@ class AuthRepositoryImplTest {
             { error("not set") }
         var lastKakaoRequest: KakaoLoginRequestDto? = null
 
+        var onGoogleLogin: suspend (GoogleLoginRequestDto) -> Response<ApiResponse<LoginResponseDto>> =
+            { error("not set") }
+        var lastGoogleRequest: GoogleLoginRequestDto? = null
+
         var onReissueTokens: suspend (TokenReissueRequestDto) -> Response<ApiResponse<TokenReissueResponseDto>> =
             { error("not set") }
         var lastReissueRequest: TokenReissueRequestDto? = null
@@ -53,6 +58,13 @@ class AuthRepositoryImplTest {
         ): Response<ApiResponse<LoginResponseDto>> {
             lastKakaoRequest = request
             return onKakaoLogin(request)
+        }
+
+        override suspend fun googleLogin(
+            request: GoogleLoginRequestDto
+        ): Response<ApiResponse<LoginResponseDto>> {
+            lastGoogleRequest = request
+            return onGoogleLogin(request)
         }
 
         override suspend fun reissueTokens(

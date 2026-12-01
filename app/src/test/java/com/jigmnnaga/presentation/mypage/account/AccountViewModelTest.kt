@@ -44,6 +44,9 @@ class AccountViewModelTest {
         override suspend fun kakaoLogin(kakaoAccessToken: String): LoginResult =
             LoginResult.Success(isNewMember = false)
 
+        override suspend fun googleLogin(googleIdToken: String): LoginResult =
+            LoginResult.Success(isNewMember = false)
+
         override suspend fun reissueTokens(): ReissueResult = ReissueResult.Success
         override suspend fun logout(): LogoutResult = logoutResult
         override suspend fun withdraw(): WithdrawResult = withdrawResult

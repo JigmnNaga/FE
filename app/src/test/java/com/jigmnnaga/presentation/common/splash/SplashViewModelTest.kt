@@ -46,6 +46,9 @@ class SplashViewModelTest {
         override suspend fun kakaoLogin(kakaoAccessToken: String): LoginResult =
             LoginResult.Success(isNewMember = false)
 
+        override suspend fun googleLogin(googleIdToken: String): LoginResult =
+            LoginResult.Success(isNewMember = false)
+
         override suspend fun reissueTokens(): ReissueResult = nextReissueResult
         override suspend fun logout(): LogoutResult = LogoutResult.Success
         override suspend fun withdraw(): WithdrawResult = WithdrawResult.Success
@@ -90,6 +93,8 @@ class SplashViewModelTest {
         }
         val repo = object : AuthRepository {
             override suspend fun kakaoLogin(kakaoAccessToken: String) =
+                LoginResult.Success(isNewMember = false)
+            override suspend fun googleLogin(googleIdToken: String) =
                 LoginResult.Success(isNewMember = false)
             override suspend fun reissueTokens(): ReissueResult {
                 reissueCalled = true

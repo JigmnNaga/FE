@@ -1,6 +1,7 @@
 package com.jigmnnaga.presentation.common.login
 
 import android.app.Activity
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.LoginResult
@@ -14,11 +15,13 @@ import kotlinx.coroutines.launch
  * 로그인 화면의 상태를 관리합니다.
  *
  * 카카오 SDK 호출은 [KakaoLoginClient]에 위임하고,
+ * Google Credential Manager 호출은 [GoogleCredentialClient]에 위임합니다.
  * 백엔드 로그인 API 호출 및 JWT 저장은 [AuthRepository]에 위임합니다.
- * Activity는 호출 시점에 파라미터로 전달받아 저장하지 않습니다.
+ * Activity/Context는 호출 시점에 파라미터로 전달받아 저장하지 않습니다.
  */
 class LoginViewModel(
     private val kakaoLoginClient: KakaoLoginClient,
+    private val googleCredentialClient: GoogleCredentialClient,
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
@@ -33,7 +36,7 @@ class LoginViewModel(
         kakaoLoginClient.login(activity) { result ->
             when (result) {
                 is KakaoLoginResult.Success -> viewModelScope.launch {
-                    callBackendLogin(result.kakaoAccessToken)
+                    callBackendKakaoLogin(result.kakaoAccessToken)
                 }
                 KakaoLoginResult.Cancelled -> _uiState.value = LoginUiState.Idle
                 KakaoLoginResult.SdkNotInitialized -> _uiState.value = LoginUiState.Failure.SdkNotInitialized
@@ -42,7 +45,22 @@ class LoginViewModel(
         }
     }
 
-    private suspend fun callBackendLogin(kakaoAccessToken: String) {
+    /** Google 로그인을 시작합니다. 이미 진행 중이면 무시합니다. */
+    fun loginWithGoogle(context: Context) {
+        if (_uiState.value is LoginUiState.Loading) return
+        _uiState.value = LoginUiState.Loading
+
+        viewModelScope.launch {
+            when (val credResult = googleCredentialClient.getGoogleIdToken(context)) {
+                is GoogleCredentialResult.Success -> callBackendGoogleLogin(credResult.idToken)
+                GoogleCredentialResult.Cancelled -> _uiState.value = LoginUiState.Idle
+                GoogleCredentialResult.NoCredentialAvailable -> _uiState.value = LoginUiState.Failure.NoGoogleAccount
+                is GoogleCredentialResult.Failure -> _uiState.value = LoginUiState.Failure.GoogleAuthFailed
+            }
+        }
+    }
+
+    private suspend fun callBackendKakaoLogin(kakaoAccessToken: String) {
         _uiState.value = when (val result = authRepository.kakaoLogin(kakaoAccessToken)) {
             is LoginResult.Success -> LoginUiState.Success
             LoginResult.InvalidKakaoToken -> LoginUiState.Failure.InvalidKakaoToken
@@ -50,6 +68,21 @@ class LoginViewModel(
             LoginResult.KakaoAccountInfoMissing -> LoginUiState.Failure.KakaoAccountInfoMissing
             is LoginResult.NetworkError -> LoginUiState.Failure.NetworkError(result.debugInfo)
             is LoginResult.ServerError -> LoginUiState.Failure.ServerError(result.debugInfo)
+            // Google 전용 결과는 카카오 흐름에서 발생하지 않으나 sealed 완전성을 위해 처리
+            LoginResult.InvalidGoogleToken -> LoginUiState.Failure.ServerError()
+        }
+    }
+
+    private suspend fun callBackendGoogleLogin(idToken: String) {
+        _uiState.value = when (val result = authRepository.googleLogin(idToken)) {
+            is LoginResult.Success -> LoginUiState.Success
+            LoginResult.InvalidGoogleToken -> LoginUiState.Failure.InvalidGoogleToken
+            LoginResult.WithdrawnMember -> LoginUiState.Failure.WithdrawnMember
+            is LoginResult.NetworkError -> LoginUiState.Failure.NetworkError(result.debugInfo)
+            is LoginResult.ServerError -> LoginUiState.Failure.ServerError(result.debugInfo)
+            // 카카오 전용 결과는 Google 흐름에서 발생하지 않으나 sealed 완전성을 위해 처리
+            LoginResult.InvalidKakaoToken -> LoginUiState.Failure.ServerError()
+            LoginResult.KakaoAccountInfoMissing -> LoginUiState.Failure.ServerError()
         }
     }
 
