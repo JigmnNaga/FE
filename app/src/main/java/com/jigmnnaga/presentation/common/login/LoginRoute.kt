@@ -90,7 +90,7 @@ fun LoginRoute(
                     LoginUiState.Failure.InvalidGoogleToken ->
                         "유효하지 않은 Google 토큰입니다. 다시 로그인해 주세요."
                     LoginUiState.Failure.NoGoogleAccount ->
-                        "기기에 Google 계정이 없습니다. Google 계정을 추가한 후 다시 시도해 주세요."
+                        "Google 로그인을 사용할 수 없습니다. 기기에 Google 계정이 등록되어 있는지 확인해 주세요."
                     is LoginUiState.Failure.NetworkError ->
                         if (BuildConfig.DEBUG && state.debugInfo != null)
                             "네트워크 연결을 확인해 주세요. (${state.debugInfo})"

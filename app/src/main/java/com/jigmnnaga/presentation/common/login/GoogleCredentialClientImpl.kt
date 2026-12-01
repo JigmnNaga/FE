@@ -4,11 +4,13 @@ import android.content.Context
 import android.util.Log
 import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
 private const val TAG = "GoogleCredentialClient"
@@ -31,17 +33,46 @@ class GoogleCredentialClientImpl(private val webClientId: String) : GoogleCreden
         }
 
         val credentialManager = CredentialManager.create(context)
+
+        // 1차 시도: GetGoogleIdOption (One Tap 방식)
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
             .setServerClientId(webClientId)
             .setAutoSelectEnabled(false)
             .build()
-        val request = GetCredentialRequest.Builder()
+        val firstRequest = GetCredentialRequest.Builder()
             .addCredentialOption(googleIdOption)
             .build()
 
         return try {
-            val result = credentialManager.getCredential(context = context, request = request)
+            val result = credentialManager.getCredential(context = context, request = firstRequest)
+            handleCredential(result.credential)
+        } catch (e: GetCredentialCancellationException) {
+            Log.d(TAG, "사용자가 Google 로그인을 취소했습니다.")
+            GoogleCredentialResult.Cancelled
+        } catch (e: NoCredentialException) {
+            // 2차 시도: GetSignInWithGoogleOption (표준 계정 선택 UI).
+            // GetGoogleIdOption은 Android OAuth 클라이언트가 미등록된 경우 NoCredentialException을 던지므로
+            // GetSignInWithGoogleOption 단독으로 폴백합니다.
+            // 주의: GetSignInWithGoogleOption은 다른 옵션과 함께 사용할 수 없습니다.
+            Log.d(TAG, "One Tap 사용 불가, 표준 Google 계정 선택 UI로 폴백합니다.")
+            fallbackToSignInWithGoogle(context, credentialManager)
+        } catch (e: GetCredentialException) {
+            Log.e(TAG, "Credential Manager 오류 (${e.javaClass.simpleName}): ${e.message}")
+            GoogleCredentialResult.Failure(e)
+        }
+    }
+
+    private suspend fun fallbackToSignInWithGoogle(
+        context: Context,
+        credentialManager: CredentialManager
+    ): GoogleCredentialResult {
+        val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
+        val fallbackRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(signInWithGoogleOption)
+            .build()
+        return try {
+            val result = credentialManager.getCredential(context = context, request = fallbackRequest)
             handleCredential(result.credential)
         } catch (e: GetCredentialCancellationException) {
             Log.d(TAG, "사용자가 Google 로그인을 취소했습니다.")
@@ -56,14 +87,23 @@ class GoogleCredentialClientImpl(private val webClientId: String) : GoogleCreden
     }
 
     private fun handleCredential(credential: Credential): GoogleCredentialResult {
-        return if (credential is GoogleIdTokenCredential) {
-            Log.d(TAG, "Google ID Token 발급 성공")
-            GoogleCredentialResult.Success(credential.idToken)
-        } else {
-            Log.e(TAG, "예상치 못한 Credential 타입: ${credential.type}")
-            GoogleCredentialResult.Failure(
-                IllegalStateException("예상치 못한 Credential 타입: ${credential.type}")
-            )
+        return when {
+            credential is GoogleIdTokenCredential -> {
+                Log.d(TAG, "Google ID Token 발급 성공 (GoogleIdTokenCredential)")
+                GoogleCredentialResult.Success(credential.idToken)
+            }
+            credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL -> {
+                Log.d(TAG, "Google ID Token 발급 성공 (CustomCredential)")
+                val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                GoogleCredentialResult.Success(googleIdTokenCredential.idToken)
+            }
+            else -> {
+                Log.e(TAG, "예상치 못한 Credential 타입: ${credential.type}")
+                GoogleCredentialResult.Failure(
+                    IllegalStateException("예상치 못한 Credential 타입: ${credential.type}")
+                )
+            }
         }
     }
 }
