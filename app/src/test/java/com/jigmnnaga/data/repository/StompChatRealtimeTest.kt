@@ -156,6 +156,30 @@ class StompChatRealtimeTest {
     }
 
     @Test
+    fun loginRequired_isTrueWhenNoTokenIsStored() = runTest {
+        val factory = FakeFactory()
+        val realtime = StompChatRealtime(
+            stomp = StompClient(
+                serverUrl = "wss://example.com/ws",
+                accessToken = { null },
+                transportFactory = factory,
+                scope = backgroundScope,
+                retryDelayMillis = { 1_000L }
+            ),
+            json = json
+        )
+        val states = mutableListOf<Boolean>()
+        backgroundScope.launch { realtime.loginRequired.toList(states) }
+        runCurrent()
+
+        realtime.connect()
+        runCurrent()
+
+        assertEquals(listOf(false, true), states)
+        assertTrue(factory.transports.isEmpty())
+    }
+
+    @Test
     fun disconnect_closesOnlyWhenLastUserLeaves() = runTest {
         val factory = FakeFactory()
         val realtime = realtime(factory)

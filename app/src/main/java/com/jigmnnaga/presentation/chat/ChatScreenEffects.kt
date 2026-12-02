@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 object NoChat {
     val state = MutableStateFlow(AppointmentChatUiState(isLoading = false))
     val notice = MutableStateFlow<ChatNotice?>(null)
+    val resentDraft = MutableStateFlow<String?>(null)
 }
 
 /** 채팅 탭이 보이고 앱이 앞에 있는 동안만 메시지를 읽음 처리하도록 [viewModel]에 알린다. */

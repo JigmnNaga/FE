@@ -54,6 +54,14 @@ class AppointmentChatViewModel(
     private val _notice = MutableStateFlow<ChatNotice?>(null)
     val notice: StateFlow<ChatNotice?> = _notice.asStateFlow()
 
+    private val _resentDraft = MutableStateFlow<String?>(null)
+
+    /** 전송에 실패했던 글을 연결이 돌아와 대신 보냈다. 화면은 입력창이 아직 그 글이면 비우고 [clearResentDraft]를 부른다. */
+    val resentDraft: StateFlow<String?> = _resentDraft.asStateFlow()
+
+    /** 전송에 실패해 입력창에 남아 있는 글. 연결이 돌아왔을 때 입력창이 그대로면 다시 보낸다. */
+    private var failedDraft: String? = null
+
     private var messages: List<ChatMessage> = emptyList()
     private var myMemberId: Long? = null
     private var nextCursor: Long? = null
@@ -72,9 +80,18 @@ class AppointmentChatViewModel(
             realtime.readEvents(appointmentId).collect { onReadEvent(it) }
         }
         viewModelScope.launch {
+            // 토큰을 갱신할 수 없으면 화면이 로그인으로 보내도록 알린다. 로그인하면 연결이 되살아나 아래에서 메시지를 다시 받는다.
+            realtime.loginRequired.distinctUntilChanged().collect { required ->
+                if (required) _notice.value = ChatNotice.LOGIN_REQUIRED
+            }
+        }
+        viewModelScope.launch {
             // 연결될 때마다(끊겼다 다시 연결될 때 포함) 그 사이 놓친 메시지를 다시 받아 온다.
             realtime.isConnected.distinctUntilChanged().collect { connected ->
-                if (connected) refreshLatest()
+                if (connected) {
+                    resendFailedDraft()
+                    refreshLatest()
+                }
             }
         }
         viewModelScope.launch { loadInitial() }
@@ -96,8 +113,32 @@ class AppointmentChatViewModel(
             return false
         }
         val sent = realtime.sendMessage(appointmentId, text)
-        if (!sent) _notice.value = ChatNotice.SEND_FAILED
+        if (sent) {
+            failedDraft = null
+        } else {
+            failedDraft = text
+            _notice.value = ChatNotice.SEND_FAILED
+        }
         return sent
+    }
+
+    /** 입력창 내용이 바뀌었다. 실패했던 글이 아니게 되면 연결이 돌아와도 자동으로 보내지 않는다. */
+    fun onDraftChanged(draft: String) {
+        if (failedDraft != null && draft.trim() != failedDraft) failedDraft = null
+    }
+
+    fun clearResentDraft() {
+        _resentDraft.value = null
+    }
+
+    private fun resendFailedDraft() {
+        val text = failedDraft ?: return
+        failedDraft = null
+        if (realtime.sendMessage(appointmentId, text)) {
+            _resentDraft.value = text
+        } else {
+            failedDraft = text
+        }
     }
 
     /** 위로 스크롤해 더 이전 메시지가 필요할 때 부른다. */

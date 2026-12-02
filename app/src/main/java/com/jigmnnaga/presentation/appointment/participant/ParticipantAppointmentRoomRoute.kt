@@ -17,8 +17,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.jigmnnaga.R
 import com.jigmnnaga.presentation.chat.AppointmentChatViewModel
+import com.jigmnnaga.presentation.chat.ChatNotice
 import com.jigmnnaga.presentation.chat.ChatReadingEffect
 import com.jigmnnaga.presentation.chat.NoChat
+import com.jigmnnaga.presentation.chat.showBrief
 import com.jigmnnaga.presentation.chat.toMessageResource
 import com.jigmnnaga.presentation.chat.toParticipantRoomMessage
 
@@ -36,12 +38,14 @@ fun ParticipantAppointmentRoomRoute(
     modifier: Modifier = Modifier,
     onConfirmationClick: () -> Unit = {},
     chatViewModel: AppointmentChatViewModel? = null,
+    onLoginRequired: () -> Unit = {},
     routeContent: (@Composable (Modifier) -> Unit)? = null
 ) {
     val roomState by viewModel.uiState.collectAsState()
     val notice by viewModel.notice.collectAsState()
     val chatState by (chatViewModel?.uiState ?: NoChat.state).collectAsState()
     val chatNotice by (chatViewModel?.notice ?: NoChat.notice).collectAsState()
+    val resentDraft by (chatViewModel?.resentDraft ?: NoChat.resentDraft).collectAsState()
     val state = if (chatViewModel == null) {
         roomState
     } else {
@@ -63,10 +67,29 @@ fun ParticipantAppointmentRoomRoute(
         }
     }
 
+    LaunchedEffect(resentDraft) {
+        // 전송에 실패했던 글을 연결이 돌아와 대신 보냈다. 입력창이 아직 그 글이면 비운다.
+        val resent = resentDraft ?: return@LaunchedEffect
+        if (state.draftMessage.trim() == resent) viewModel.onMessageChange("")
+        chatViewModel?.clearResentDraft()
+    }
+
     LaunchedEffect(chatNotice) {
-        val messageResource = chatNotice?.toMessageResource()
+        val currentNotice = chatNotice
+        if (currentNotice == ChatNotice.LOGIN_REQUIRED) {
+            // 토큰이 만료돼 채팅을 이어 갈 수 없다. 로그인 화면으로 보내고, 돌아오면 연결이 저절로 되살아난다.
+            chatViewModel?.clearNotice()
+            onLoginRequired()
+            return@LaunchedEffect
+        }
+        val messageResource = currentNotice?.toMessageResource()
         if (messageResource != null) {
-            snackbarHostState.showSnackbar(context.getString(messageResource))
+            val message = context.getString(messageResource)
+            if (currentNotice == ChatNotice.SEND_FAILED) {
+                snackbarHostState.showBrief(message)
+            } else {
+                snackbarHostState.showSnackbar(message)
+            }
             chatViewModel?.clearNotice()
         }
     }
@@ -80,7 +103,10 @@ fun ParticipantAppointmentRoomRoute(
             onManagementClick = onManagementClick,
             onTabSelected = viewModel::onTabSelected,
             onSummaryExpandedChange = viewModel::onSummaryExpandedChange,
-            onMessageChange = viewModel::onMessageChange,
+            onMessageChange = { text ->
+                viewModel.onMessageChange(text)
+                chatViewModel?.onDraftChanged(text)
+            },
             onSendMessage = {
                 if (chatViewModel == null) {
                     viewModel.onSendMessage()

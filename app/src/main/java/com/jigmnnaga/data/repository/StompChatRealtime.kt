@@ -31,6 +31,9 @@ class StompChatRealtime(
     override val isConnected: Flow<Boolean> =
         stomp.connectionState.map { it == StompConnectionState.CONNECTED }.distinctUntilChanged()
 
+    override val loginRequired: Flow<Boolean> =
+        stomp.connectionState.map { it == StompConnectionState.LOGIN_REQUIRED }.distinctUntilChanged()
+
     override fun connect() {
         synchronized(lock) { users++ }
         stomp.connect()
