@@ -86,7 +86,7 @@ fun ChatConversationContent(
             }
 
             items(state.messages, key = ChatMessageUiState::id) { message ->
-                ChatMessageRow(message)
+                ChatMessageItem(message)
             }
         }
 
@@ -96,66 +96,6 @@ fun ChatConversationContent(
             onSendClick = onSendMessage,
             modifier = Modifier.testTag("chat-conversation-input")
         )
-    }
-}
-
-@Composable
-private fun ChatMessageRow(message: ChatMessageUiState) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
-    ) {
-        if (!message.isMine && !message.isSystem) {
-            ProfileAvatar(
-                name = message.senderName,
-                profileColor = message.senderProfileColor,
-                profileImageUrl = message.senderProfileImageUrl,
-                size = 28.dp,
-                modifier = Modifier.padding(top = AppDimens.Spacing20)
-            )
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .testTag("chat-message-${message.id}"),
-            horizontalAlignment = if (message.isMine) Alignment.End else Alignment.Start
-        ) {
-            if (!message.isMine && !message.senderName.isNullOrBlank()) {
-                Text(
-                    text = message.senderName,
-                    modifier = Modifier.padding(start = AppDimens.Spacing8, bottom = AppDimens.Spacing4),
-                    color = AppColors.Monotone.Gray600,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-
-            Surface(
-                modifier = Modifier
-                    .widthIn(max = 280.dp)
-                    .semantics(mergeDescendants = true) {},
-                color = if (message.isMine) AppColors.MainGreen.Green700 else AppColors.Monotone.White,
-                shape = RoundedCornerShape(AppDimens.Spacing16)
-            ) {
-                Text(
-                    text = message.body,
-                    modifier = Modifier.padding(
-                        horizontal = AppDimens.Spacing12,
-                        vertical = AppDimens.Spacing8
-                    ),
-                    color = if (message.isMine) AppColors.Monotone.White else AppColors.Monotone.SoftBlack,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            message.timeLabel?.takeIf(String::isNotBlank)?.let { time ->
-                Text(
-                    text = time,
-                    modifier = Modifier.padding(horizontal = AppDimens.Spacing8, vertical = AppDimens.Spacing4),
-                    color = AppColors.Monotone.Gray500,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-        }
     }
 }
 

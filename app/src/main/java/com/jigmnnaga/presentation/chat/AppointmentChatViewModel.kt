@@ -256,7 +256,7 @@ class AppointmentChatViewModel(
     private fun publish() {
         val me = myMemberId
         _uiState.value = AppointmentChatUiState(
-            messages = messages.map { it.toUiState(me) },
+            messages = messages.toUiStates(me),
             isLoading = isLoading,
             isLoadingMore = isLoadingMore,
             hasMore = hasMore
@@ -288,3 +288,26 @@ internal fun ChatMessage.toUiState(myMemberId: Long?): ChatMessageUiState {
         senderProfileImageUrl = if (mine || system) null else senderProfileImageUrl
     )
 }
+
+/**
+ * 화면에 보여 줄 목록으로 바꾼다. 그날 첫 메시지에는 날짜 구분을 붙이고,
+ * 같은 사람이 같은 분에 이어서 보낸 메시지는 마지막 한 개에만 시간을 남긴다.
+ */
+internal fun List<ChatMessage>.toUiStates(myMemberId: Long?): List<ChatMessageUiState> =
+    mapIndexed { index, message ->
+        val previous = getOrNull(index - 1)
+        val next = getOrNull(index + 1)
+        val base = message.toUiState(myMemberId)
+        val newDay = chatDateKey(message.sentAt) != null &&
+            chatDateKey(message.sentAt) != chatDateKey(previous?.sentAt)
+        val sameMinuteAsNext = next != null &&
+            message.type != ChatMessageType.SYSTEM &&
+            next.type != ChatMessageType.SYSTEM &&
+            message.senderId == next.senderId &&
+            chatMinuteKey(message.sentAt) != null &&
+            chatMinuteKey(message.sentAt) == chatMinuteKey(next.sentAt)
+        base.copy(
+            dateLabel = if (newDay) formatChatDate(message.sentAt) else null,
+            timeLabel = if (sameMinuteAsNext) null else base.timeLabel
+        )
+    }

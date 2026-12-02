@@ -16,5 +16,7 @@ data class ChatMessageUiState(
     val unreadCount: Int = 0,
     val isSystem: Boolean = false,
     val senderProfileColor: String? = null,
-    val senderProfileImageUrl: String? = null
+    val senderProfileImageUrl: String? = null,
+    /** 그날 첫 메시지에만 붙는 날짜 구분 문구. */
+    val dateLabel: String? = null
 )

@@ -16,11 +16,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,6 +44,12 @@ fun ChatInputBar(
     onSendClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // 입력 중인 글자(한글 조합 포함)는 이 안에서 바로 반영한다. 바깥 상태를 한 박자 늦게 받아 쓰면
+    // 조합 중인 글자가 되돌아가면서 같은 글자가 이어 붙는다. 바깥에서 비워 주는 경우(전송 후)만 따라간다.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    LaunchedEffect(value) {
+        if (value.isEmpty() && field.text.isNotEmpty()) field = TextFieldValue("")
+    }
     val canSend = value.isNotBlank()
     val sendMessage = {
         if (canSend) onSendClick()
@@ -50,8 +63,12 @@ fun ChatInputBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = field,
+            onValueChange = { updated ->
+                val textChanged = updated.text != field.text
+                field = updated
+                if (textChanged) onValueChange(updated.text)
+            },
             modifier = Modifier
                 .weight(1f)
                 .height(AppDimens.InputHeight)
@@ -68,7 +85,7 @@ fun ChatInputBar(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    if (value.isEmpty()) {
+                    if (field.text.isEmpty()) {
                         Text(
                             text = stringResource(R.string.chat_input_hint),
                             style = MaterialTheme.typography.bodySmall,

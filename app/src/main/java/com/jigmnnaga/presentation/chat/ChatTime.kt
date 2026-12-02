@@ -16,3 +16,27 @@ fun formatChatTime(sentAt: String?): String? {
     }
     return "$period $displayHour:${minute.toString().padStart(2, '0')}"
 }
+
+private val WEEKDAYS = arrayOf("일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일")
+
+/** 서버 시각 문자열의 날짜 부분을 `2026년 12월 2일 수요일` 꼴로 바꾼다. 읽을 수 없으면 null. */
+fun formatChatDate(sentAt: String?): String? {
+    val date = sentAt?.substringBefore('T')?.takeIf { it.length == 10 } ?: return null
+    val parts = date.split('-')
+    if (parts.size != 3) return null
+    val year = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
+    val day = parts[2].toIntOrNull()?.takeIf { it in 1..31 } ?: return null
+    val calendar = java.util.Calendar.getInstance().apply {
+        clear()
+        set(year, month - 1, day)
+    }
+    val weekday = WEEKDAYS[calendar.get(java.util.Calendar.DAY_OF_WEEK) - 1]
+    return "${year}년 ${month}월 ${day}일 $weekday"
+}
+
+/** 같은 날인지 비교하는 키(`yyyy-MM-dd`). 읽을 수 없으면 null. */
+internal fun chatDateKey(sentAt: String?): String? = sentAt?.takeIf { it.length >= 10 }?.substring(0, 10)
+
+/** 같은 분인지 비교하는 키(`yyyy-MM-dd'T'HH:mm`). 읽을 수 없으면 null. */
+internal fun chatMinuteKey(sentAt: String?): String? = sentAt?.takeIf { it.length >= 16 }?.substring(0, 16)

@@ -1,5 +1,7 @@
 package com.jigmnnaga.presentation.appointment.host
 
+import com.jigmnnaga.presentation.chat.toChatMessage
+import com.jigmnnaga.presentation.chat.ChatMessageItem
 import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -127,7 +129,7 @@ fun HostAppointmentRoomScreen(
                 if (!state.isConfirmed) {
                     RoomPendingMapStatus(
                         members = state.participants.map {
-                            RoomMemberStatusUi(it.name, it.isHost, it.hasResponded)
+                            RoomMemberStatusUi(it.name, it.isHost, it.hasResponded, it.profileColor, it.profileImageUrl)
                         },
                         modifier = Modifier.weight(1f).testTag("host-room-map-status")
                     )
@@ -293,80 +295,7 @@ private fun HostChatContent(
             }
         }
         items(state.messages, key = { it.id }) { message ->
-            ChatMessageBubble(message)
-        }
-    }
-}
-
-@Composable
-private fun ChatMessageBubble(message: HostRoomMessageUiState) {
-    if (message.isSystem) {
-        Text(
-            text = message.body,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .background(AppColors.Monotone.Gray100)
-                .padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8),
-            color = AppColors.Monotone.Gray600,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center
-        )
-        return
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
-    ) {
-        if (!message.isMine) {
-            ProfileAvatar(
-                name = message.senderName,
-                profileColor = message.senderProfileColor,
-                profileImageUrl = message.senderProfileImageUrl,
-                size = 28.dp,
-                modifier = Modifier.padding(top = AppDimens.Spacing20)
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = if (message.isMine) Alignment.End else Alignment.Start
-        ) {
-            if (!message.isMine && !message.senderName.isNullOrBlank()) {
-                Text(
-                    text = message.senderName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppColors.Monotone.Gray600,
-                    modifier = Modifier.padding(start = AppDimens.Spacing8, bottom = AppDimens.Spacing4)
-                )
-            }
-            Text(
-                text = message.body,
-                modifier = Modifier
-                    .widthIn(max = 280.dp)
-                    .clip(RoundedCornerShape(AppDimens.Spacing16))
-                    .background(if (message.isMine) AppColors.MainGreen.Green700 else AppColors.Monotone.White)
-                    .padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8),
-                color = if (message.isMine) AppColors.MainGreen.Green200 else AppColors.Monotone.SoftBlack,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (message.unreadCount > 0) {
-                Text(
-                    text = message.unreadCount.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppColors.MainGreen.Green700,
-                    modifier = Modifier
-                        .padding(horizontal = AppDimens.Spacing8)
-                        .testTag("chat-unread-${message.id}")
-                )
-            }
-            message.timeLabel?.let { time ->
-                Text(
-                    text = time,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppColors.Monotone.Gray500,
-                    modifier = Modifier.padding(horizontal = AppDimens.Spacing8, vertical = AppDimens.Spacing4)
-                )
-            }
+            ChatMessageItem(message.toChatMessage())
         }
     }
 }
