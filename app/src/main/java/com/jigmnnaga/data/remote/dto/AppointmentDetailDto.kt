@@ -53,5 +53,7 @@ data class AppointmentMemberDto(
     val role: String? = null,
     val scheduleSubmitted: Boolean = false,
     val attendanceStatus: String? = null,
-    val travelMode: String? = null
+    val travelMode: String? = null,
+    val departureStatus: String? = null,
+    val arrivedAt: String? = null
 )

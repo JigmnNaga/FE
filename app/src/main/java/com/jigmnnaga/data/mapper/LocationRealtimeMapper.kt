@@ -1,6 +1,7 @@
 package com.jigmnnaga.data.mapper
 
 import com.jigmnnaga.data.remote.dto.ArrivalBroadcastDto
+import com.jigmnnaga.data.remote.dto.DepartureBroadcastDto
 import com.jigmnnaga.data.remote.dto.EtaBroadcastDto
 import com.jigmnnaga.data.remote.dto.LocationBroadcastDto
 import com.jigmnnaga.data.remote.dto.LocationSharingEndedDto
@@ -8,6 +9,7 @@ import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareEndReason
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
+import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationUpdate
@@ -33,6 +35,8 @@ internal fun EtaBroadcastDto.toDomain() = MemberEtaUpdate(
     expectedLatenessMinutes = expectedLatenessMinutes,
     isExpectedLate = isExpectedLate
 )
+
+internal fun DepartureBroadcastDto.toDomain() = MemberDeparture(memberId = memberId, departedAt = departedAt)
 
 internal fun ArrivalBroadcastDto.toDomain() = MemberArrival(memberId = memberId, arrivedAt = arrivedAt)
 

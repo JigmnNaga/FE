@@ -6,6 +6,7 @@ import com.jigmnnaga.data.mapper.locationShareErrorOf
 import com.jigmnnaga.data.mapper.toDomain
 import com.jigmnnaga.data.remote.dto.ApiErrorBody
 import com.jigmnnaga.data.remote.dto.ArrivalBroadcastDto
+import com.jigmnnaga.data.remote.dto.DepartureBroadcastDto
 import com.jigmnnaga.data.remote.dto.EtaBroadcastDto
 import com.jigmnnaga.data.remote.dto.LocationBroadcastDto
 import com.jigmnnaga.data.remote.dto.LocationSendRequestDto
@@ -13,6 +14,7 @@ import com.jigmnnaga.data.remote.dto.LocationSharingEndedDto
 import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
+import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationUpdate
 import com.jigmnnaga.domain.repository.LocationRealtime
@@ -65,6 +67,11 @@ class StompLocationRealtime(
     override fun arrivals(appointmentId: Long): Flow<MemberArrival> =
         stomp.subscribe("/sub/appointments/$appointmentId/arrival").mapNotNull { message ->
             decode<ArrivalBroadcastDto>(message.body)?.toDomain()
+        }
+
+    override fun departures(appointmentId: Long): Flow<MemberDeparture> =
+        stomp.subscribe("/sub/appointments/$appointmentId/departure").mapNotNull { message ->
+            decode<DepartureBroadcastDto>(message.body)?.toDomain()
         }
 
     override fun sharingEnds(appointmentId: Long): Flow<LocationShareEnd> =

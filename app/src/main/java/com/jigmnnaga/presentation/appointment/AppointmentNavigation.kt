@@ -645,7 +645,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         labels: AppointmentDetailLabels
     ) {
         val viewModel: ParticipantAppointmentRoomViewModel = viewModel(
-            key = "participant-room-$appointmentId",
+            key = "participant-room-$appointmentId-${detail.hashCode()}",
             factory = remember(detail) {
                 viewModelFactory {
                     initializer {
@@ -727,6 +727,16 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                     }
                 }
             )
+            // 약속 상세가 다시 불러와지면(확정 정보 변경 등) 이동 화면의 약속 정보와 멤버 상태도 새 값으로 맞춘다.
+            LaunchedEffect(detail, myMemberId) {
+                viewModel.onAppointmentInfoChanged(
+                    detail.toRouteUiState(
+                        memberSummary = labels.memberSummary(detail.joinedCount),
+                        labels = routeLabels,
+                        myMemberId = myMemberId
+                    )
+                )
+            }
             RouteRoute(viewModel = viewModel, modifier = modifier)
         } else {
             Box(modifier)

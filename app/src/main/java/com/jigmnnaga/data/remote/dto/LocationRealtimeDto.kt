@@ -33,6 +33,13 @@ data class ArrivalBroadcastDto(
     val arrivedAt: String? = null
 )
 
+/** `/sub/appointments/{id}/departure` */
+@Serializable
+data class DepartureBroadcastDto(
+    val memberId: Long,
+    val departedAt: String? = null
+)
+
 /** `/sub/appointments/{id}/location-end` */
 @Serializable
 data class LocationSharingEndedDto(

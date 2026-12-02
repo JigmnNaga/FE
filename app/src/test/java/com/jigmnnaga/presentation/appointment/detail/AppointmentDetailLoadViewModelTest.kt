@@ -1,5 +1,8 @@
 package com.jigmnnaga.presentation.appointment.detail
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
 import com.jigmnnaga.domain.model.AppointmentAttendanceStatus
 import com.jigmnnaga.domain.model.AppointmentDateSelectionType
 import com.jigmnnaga.domain.model.AppointmentDetail
@@ -145,5 +148,47 @@ class AppointmentDetailLoadViewModelTest {
 
         assertEquals(listOf(7L, 7L), repo.requestedIds)
         assertEquals(AppointmentDetailLoadState.Loaded(detail("새 이름")), vm.state.value)
+    }
+
+
+    @Test
+    fun `조용한 새로고침 신호가 오면 바뀐 상세로 바꾸되 로딩 상태를 거치지 않는다`() {
+        repo.results.add(AppointmentDetailResult.Success(detail("기존 제목")))
+        val quiet = MutableStateFlow(0)
+        val vm = AppointmentDetailLoadViewModel(7L, repo, MutableStateFlow(0), quiet)
+        val seen = mutableListOf<AppointmentDetailLoadState>()
+        val job = CoroutineScope(UnconfinedTestDispatcher()).launch { vm.state.collect { seen += it } }
+
+        repo.results.add(AppointmentDetailResult.Success(detail("새 제목")))
+        quiet.value = 1
+
+        assertEquals(AppointmentDetailLoadState.Loaded(detail("새 제목")), vm.state.value)
+        assertEquals(2, repo.requestedIds.size)
+        assertEquals(false, seen.any { it is AppointmentDetailLoadState.Loading })
+        job.cancel()
+    }
+
+    @Test
+    fun `조용한 새로고침이 실패하면 기존 상세를 그대로 둔다`() {
+        repo.results.add(AppointmentDetailResult.Success(detail("기존 제목")))
+        val quiet = MutableStateFlow(0)
+        val vm = AppointmentDetailLoadViewModel(7L, repo, MutableStateFlow(0), quiet)
+
+        repo.results.add(AppointmentDetailResult.Failure(retryable = true))
+        quiet.value = 1
+
+        assertEquals(AppointmentDetailLoadState.Loaded(detail("기존 제목")), vm.state.value)
+    }
+
+    @Test
+    fun `아직 불러오지 못한 상태에서는 조용한 새로고침 신호를 무시한다`() {
+        repo.results.add(AppointmentDetailResult.Failure(retryable = true))
+        val quiet = MutableStateFlow(0)
+        val vm = AppointmentDetailLoadViewModel(7L, repo, MutableStateFlow(0), quiet)
+
+        quiet.value = 1
+
+        assertEquals(1, repo.requestedIds.size)
+        assertEquals(AppointmentDetailLoadState.Failed(retryable = true), vm.state.value)
     }
 }

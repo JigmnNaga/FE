@@ -3,6 +3,7 @@ package com.jigmnnaga.presentation.appointment.route
 import com.jigmnnaga.domain.model.AppointmentDetail
 import com.jigmnnaga.domain.model.AppointmentMemberRole
 import com.jigmnnaga.domain.model.AppointmentTravelMode
+import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.presentation.appointment.detail.placeSummary
 
 /** 이동 경로 화면 멤버 카드에 보여 줄 문구. */
@@ -17,11 +18,14 @@ data class RouteMemberLabels(
  * 제목, 멤버 요약, 약속 시각, 약속 장소, 멤버 목록은 약속 상세 값이다. 경로 선택지와 도착 예정 시각은
  * 출발 위치를 고른 뒤 이동 API로 받아 오므로 처음에는 비어 있다.
  * 서버 응답에는 내 멤버 ID가 없을 수 있어서, [myMemberId]를 알 수 없으면 방장일 때만 방장 멤버를 "나"로 본다.
+ * 친구 카드는 약속 상세가 알려 준 출발 상태(출발 전·이동 중·도착)로 처음부터 맞게 그린다.
+ * 내 카드는 이 화면의 단계가 정하므로 항상 출발 전으로 시작한다.
  */
 internal fun AppointmentDetail.toRouteUiState(
     memberSummary: String,
     labels: RouteMemberLabels,
-    myMemberId: Long?
+    myMemberId: Long?,
+    travelLabels: RouteTravelLabels = RouteTravelLabels()
 ): RouteUiState {
     val routeMembers = members.map { member ->
         val isMe = if (myMemberId != null) {
@@ -29,14 +33,22 @@ internal fun AppointmentDetail.toRouteUiState(
         } else {
             myRole == AppointmentMemberRole.HOST && member.role == AppointmentMemberRole.HOST
         }
+        val planned = if (isMe) null else member.travelMode?.toRouteTransport()
+        val status = if (isMe) RouteMemberStatus.NOT_STARTED else member.departureStatus.toRouteStatus()
         RouteMemberUiState(
             id = member.memberId.toString(),
             name = member.nickname,
             isMe = isMe,
-            status = RouteMemberStatus.NOT_STARTED,
-            statusLabel = labels.notStarted,
-            description = if (isMe) labels.setRoute else labels.waiting,
-            plannedTransport = if (isMe) null else member.travelMode?.toRouteTransport()
+            status = status,
+            statusLabel = if (status == RouteMemberStatus.NOT_STARTED) labels.notStarted else null,
+            description = when {
+                isMe -> labels.setRoute
+                status == RouteMemberStatus.MOVING -> travelLabels.friendMovingText(planned)
+                status == RouteMemberStatus.ARRIVED -> travelLabels.friendArrived
+                else -> labels.waiting
+            },
+            transport = if (status == RouteMemberStatus.MOVING) planned else null,
+            plannedTransport = planned
         )
     }.sortedByDescending { it.isMe }
 
@@ -48,6 +60,12 @@ internal fun AppointmentDetail.toRouteUiState(
         meetingDate = confirmedDate,
         members = routeMembers
     )
+}
+
+private fun MemberDepartureStatus.toRouteStatus(): RouteMemberStatus = when (this) {
+    MemberDepartureStatus.DEPARTED -> RouteMemberStatus.MOVING
+    MemberDepartureStatus.ARRIVED -> RouteMemberStatus.ARRIVED
+    MemberDepartureStatus.BEFORE_DEPARTURE, MemberDepartureStatus.UNKNOWN -> RouteMemberStatus.NOT_STARTED
 }
 
 private fun AppointmentTravelMode.toRouteTransport(): RouteTransport? = when (this) {

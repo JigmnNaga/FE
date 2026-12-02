@@ -9,6 +9,7 @@ import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareEndReason
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
+import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationUpdate
@@ -228,5 +229,26 @@ class StompLocationRealtimeTest {
         realtime.disconnect()
         assertEquals(1, factory.transports.size)
         assertEquals(false, realtime.isConnected.first())
+    }
+
+
+    @Test
+    fun departures_decodeServerPayload() = runTest {
+        val factory = FakeFactory()
+        val realtime = realtime(factory)
+        val departures = mutableListOf<MemberDeparture>()
+        backgroundScope.launch { realtime.departures(7L).collect { departures += it } }
+        realtime.connect()
+        runCurrent()
+        factory.serverConnected()
+
+        factory.deliver("/sub/appointments/7/departure", """{"memberId":3,"departedAt":"2026-11-19T16:20:00"}""")
+        factory.deliver("/sub/appointments/7/departure", """{"memberId":4}""")
+        runCurrent()
+
+        assertEquals(
+            listOf(MemberDeparture(3L, "2026-11-19T16:20:00"), MemberDeparture(4L, null)),
+            departures
+        )
     }
 }

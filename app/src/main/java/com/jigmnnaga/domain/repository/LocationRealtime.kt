@@ -3,9 +3,11 @@ package com.jigmnnaga.domain.repository
 import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
+import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationUpdate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * 약속 참여자들의 실시간 위치 공유(STOMP). [connect]와 [disconnect]는 짝으로 부르고,
@@ -24,6 +26,9 @@ interface LocationRealtime {
     fun etas(appointmentId: Long): Flow<MemberEtaUpdate>
 
     fun arrivals(appointmentId: Long): Flow<MemberArrival>
+
+    /** 참여자의 출발 소식. 위치 전송을 기다리지 않고 출발 즉시 온다. */
+    fun departures(appointmentId: Long): Flow<MemberDeparture> = emptyFlow()
 
     fun sharingEnds(appointmentId: Long): Flow<LocationShareEnd>
 
