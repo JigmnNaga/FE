@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -170,7 +171,9 @@ private fun RoomSummaryDetailRow(icon: Int, label: String, value: String, showBa
 data class RoomMemberStatusUi(
     val name: String,
     val isCurrentUser: Boolean,
-    val hasResponded: Boolean
+    val hasResponded: Boolean,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 /**
@@ -272,20 +275,14 @@ private fun RoomMemberStatusCard(member: RoomMemberStatusUi) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(if (member.isCurrentUser) AppColors.MainGreen.Green700 else AppColors.Monotone.Gray300),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = member.name.take(1),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (member.isCurrentUser) AppColors.MainGreen.Green200 else AppColors.Monotone.Gray700
-            )
-        }
+        ProfileAvatar(
+            name = member.name,
+            size = 40.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            isMe = member.isCurrentUser,
+            inactive = !member.isCurrentUser && !member.hasResponded
+        )
         Column(Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

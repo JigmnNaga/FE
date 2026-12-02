@@ -446,7 +446,9 @@ class PlaceVoteViewModel(
                     initial = member.nickname.take(1),
                     isMe = member.memberId == myMemberId,
                     name = member.nickname,
-                    placeName = placeName
+                    placeName = placeName,
+                    profileColor = member.profileColor,
+                    profileImageUrl = member.profileImageUrl
                 )
             },
             title = formatter.progressTitle(chosen.size),

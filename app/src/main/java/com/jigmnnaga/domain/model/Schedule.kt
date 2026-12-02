@@ -34,13 +34,15 @@ data class MemberSchedule(
     val profileImageUrl: String?,
     val submitted: Boolean,
     val availabilities: List<ScheduleAvailability>,
-    val preferredLocationId: Long?
+    val preferredLocationId: Long?,
+    val profileColor: String? = null
 )
 
 data class ScheduleVoter(
     val memberId: Long,
     val nickname: String,
-    val profileImageUrl: String?
+    val profileImageUrl: String?,
+    val profileColor: String? = null
 )
 
 /** 후보 장소 하나에 대한 선택 현황. */

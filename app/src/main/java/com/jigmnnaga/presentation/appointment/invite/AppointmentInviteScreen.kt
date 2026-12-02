@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.invite
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -217,13 +218,6 @@ private fun PendingInviteContent(
 
 @Composable
 private fun InviteMemberRow(member: AppointmentInviteMember, modifier: Modifier = Modifier) {
-    val avatarColor = when (member.status) {
-        AppointmentInviteMemberStatus.HOST -> AppColors.MainGreen.Green400
-        AppointmentInviteMemberStatus.ACCEPTED -> AppColors.MainGreen.Green300
-        AppointmentInviteMemberStatus.DECLINED -> AppColors.Monotone.Gray200
-        AppointmentInviteMemberStatus.WAITING -> AppColors.MainGreen.Green900
-        AppointmentInviteMemberStatus.UNKNOWN -> AppColors.Monotone.Gray200
-    }
     val badgeBackground = when (member.status) {
         AppointmentInviteMemberStatus.HOST -> AppColors.Monotone.Gray100
         AppointmentInviteMemberStatus.ACCEPTED -> AppColors.MainGreen.Green200
@@ -246,28 +240,15 @@ private fun InviteMemberRow(member: AppointmentInviteMember, modifier: Modifier 
             .padding(horizontal = AppDimens.Spacing16, vertical = AppDimens.Spacing12),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(avatarColor)
-                .clearAndSetSemantics { },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = member.name.firstOrNull()?.toString().orEmpty(),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = if (member.status == AppointmentInviteMemberStatus.WAITING) {
-                    AppColors.MainGreen.Green200
-                } else {
-                    AppColors.Monotone.White
-                }
-            )
-        }
+        ProfileAvatar(
+            name = member.name,
+            size = 36.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            inactive = member.status == AppointmentInviteMemberStatus.DECLINED ||
+                member.status == AppointmentInviteMemberStatus.UNKNOWN,
+            modifier = Modifier.clearAndSetSemantics { }
+        )
         Text(
             text = member.name,
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),

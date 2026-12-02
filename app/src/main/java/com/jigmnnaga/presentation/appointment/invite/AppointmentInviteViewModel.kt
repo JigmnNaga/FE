@@ -181,6 +181,8 @@ class AppointmentInviteViewModel(
 
     private fun InviteParticipant.toUiMember() = AppointmentInviteMember(
         name = nickname,
+        profileColor = profileColor,
+        profileImageUrl = profileImageUrl,
         status = when {
             role == InviteParticipantRole.HOST -> AppointmentInviteMemberStatus.HOST
             else -> when (status) {

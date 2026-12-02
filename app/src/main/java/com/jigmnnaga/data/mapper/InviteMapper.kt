@@ -25,6 +25,7 @@ internal fun InviteParticipantDto.toDomain(): InviteParticipant = InviteParticip
     memberId = memberId,
     nickname = nickname,
     profileImageUrl = profileImageUrl,
+    profileColor = profileColor,
     role = role?.toParticipantRole() ?: InviteParticipantRole.OTHER,
     status = status?.toParticipationStatus() ?: InviteParticipationStatus.OTHER
 )

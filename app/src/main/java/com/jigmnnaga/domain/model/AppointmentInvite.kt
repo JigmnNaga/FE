@@ -19,7 +19,8 @@ data class InviteParticipant(
     val nickname: String,
     val profileImageUrl: String?,
     val role: InviteParticipantRole,
-    val status: InviteParticipationStatus
+    val status: InviteParticipationStatus,
+    val profileColor: String? = null
 )
 
 enum class InviteParticipantRole {

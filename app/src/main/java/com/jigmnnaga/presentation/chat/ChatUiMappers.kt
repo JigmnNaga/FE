@@ -21,7 +21,9 @@ fun ChatMessageUiState.toHostRoomMessage() = HostRoomMessageUiState(
     timeLabel = timeLabel,
     isMine = isMine,
     unreadCount = unreadCount,
-    isSystem = isSystem
+    isSystem = isSystem,
+    senderProfileColor = senderProfileColor,
+    senderProfileImageUrl = senderProfileImageUrl
 )
 
 fun ChatMessageUiState.toParticipantRoomMessage() = ParticipantRoomMessageUiState(
@@ -31,5 +33,7 @@ fun ChatMessageUiState.toParticipantRoomMessage() = ParticipantRoomMessageUiStat
     timeLabel = timeLabel,
     isMine = isMine,
     unreadCount = unreadCount,
-    isSystem = isSystem
+    isSystem = isSystem,
+    senderProfileColor = senderProfileColor,
+    senderProfileImageUrl = senderProfileImageUrl
 )

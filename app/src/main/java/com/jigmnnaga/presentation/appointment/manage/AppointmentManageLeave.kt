@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.manage
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -172,17 +173,12 @@ private fun DelegateBody(state: AppointmentManageUiState, onSelectNewHost: (Long
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
             ) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(AppColors.MainGreen.Green400),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = member.nickname.take(1),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.MainGreen.Green900
-                    )
-                }
+                ProfileAvatar(
+                    name = member.nickname,
+                    size = 40.dp,
+                    profileColor = member.profileColor,
+                    profileImageUrl = member.profileImageUrl
+                )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = member.nickname,
@@ -252,10 +248,16 @@ private fun AutoBody(state: AppointmentManageUiState) {
         )
         ParticipantLine(
             initial = stringResource(R.string.appointment_leave_me_initial),
-            name = stringResource(R.string.appointment_leave_me_host)
+            name = stringResource(R.string.appointment_leave_me_host),
+            isMe = true
         )
         state.leaveCandidates.forEach { member ->
-            ParticipantLine(initial = member.nickname.take(1), name = member.nickname)
+            ParticipantLine(
+                initial = member.nickname.take(1),
+                name = member.nickname,
+                profileColor = member.profileColor,
+                profileImageUrl = member.profileImageUrl
+            )
         }
     }
     val impactTitle = if (mode == AppointmentManageLeaveMode.AUTO_DELEGATE) {
@@ -279,23 +281,25 @@ private fun AutoBody(state: AppointmentManageUiState) {
 }
 
 @Composable
-private fun ParticipantLine(initial: String, name: String) {
+private fun ParticipantLine(
+    initial: String,
+    name: String,
+    profileColor: String? = null,
+    profileImageUrl: String? = null,
+    isMe: Boolean = false
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            modifier = Modifier.size(32.dp).clip(CircleShape).background(AppColors.MainGreen.Green900),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = initial,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.Monotone.White
-            )
-        }
+        ProfileAvatar(
+            name = initial,
+            size = 32.dp,
+            profileColor = profileColor,
+            profileImageUrl = profileImageUrl,
+            isMe = isMe
+        )
         Text(
             text = name,
             modifier = Modifier.weight(1f),

@@ -57,6 +57,7 @@ private fun AppointmentMemberDto.toDomain(): AppointmentMember = AppointmentMemb
     memberId = memberId,
     nickname = nickname,
     profileImageUrl = profileImageUrl,
+    profileColor = profileColor,
     role = role.toEnum(AppointmentMemberRole.OTHER),
     scheduleSubmitted = scheduleSubmitted,
     attendanceStatus = attendanceStatus.toEnum(AppointmentAttendanceStatus.PENDING),

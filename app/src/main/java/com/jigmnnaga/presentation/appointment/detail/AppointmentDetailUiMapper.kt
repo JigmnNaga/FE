@@ -167,7 +167,9 @@ internal fun AppointmentDetail.toHostRoomUiState(labels: AppointmentDetailLabels
             name = it.nickname,
             statusLabel = memberStatusLabel(it, labels),
             isHost = it.role == AppointmentMemberRole.HOST,
-            hasResponded = it.scheduleSubmitted
+            hasResponded = it.scheduleSubmitted,
+            profileColor = it.profileColor,
+            profileImageUrl = it.profileImageUrl
         )
     }
 )
@@ -195,7 +197,9 @@ internal fun AppointmentDetail.toParticipantRoomUiState(labels: AppointmentDetai
                 name = it.nickname,
                 statusLabel = memberStatusLabel(it, labels),
                 isCurrentUser = isCurrentUser(it),
-                hasResponded = it.scheduleSubmitted
+                hasResponded = it.scheduleSubmitted,
+                profileColor = it.profileColor,
+                profileImageUrl = it.profileImageUrl
             )
         }
     )
@@ -239,7 +243,9 @@ internal fun AppointmentDetail.toExistingAddUiState(labels: AppointmentDetailLab
                 name = it.nickname,
                 statusLabel = attendanceLabel(it.attendanceStatus, labels),
                 isMe = isMe,
-                isSelectable = !isMe
+                isSelectable = !isMe,
+                profileColor = it.profileColor,
+                profileImageUrl = it.profileImageUrl
             )
         }
     )
@@ -250,6 +256,8 @@ internal fun AppointmentDetail.toMemberResponses(): List<MemberResponseUiState> 
         id = it.memberId.toString(),
         name = it.nickname,
         status = if (it.scheduleSubmitted) MemberResponseStatus.COMPLETED else MemberResponseStatus.PENDING,
-        isMe = isCurrentUser(it)
+        isMe = isCurrentUser(it),
+        profileColor = it.profileColor,
+        profileImageUrl = it.profileImageUrl
     )
 }

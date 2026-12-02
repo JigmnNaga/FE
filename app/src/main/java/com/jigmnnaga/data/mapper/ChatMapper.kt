@@ -15,7 +15,9 @@ fun ChatMessageDto.toDomain() = ChatMessage(
     senderNickname = senderNickname,
     content = content,
     sentAt = sentAt,
-    unreadCount = unreadCount
+    unreadCount = unreadCount,
+    senderProfileImageUrl = senderProfileImageUrl,
+    senderProfileColor = senderProfileColor
 )
 
 fun ChatPageDto.toDomain() = ChatPage(

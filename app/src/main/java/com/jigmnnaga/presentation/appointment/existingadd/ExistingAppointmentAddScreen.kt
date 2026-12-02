@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.existingadd
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -355,25 +356,14 @@ private fun MemberRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(
-                    if (member.isMe) AppColors.MainGreen.Green700 else AppColors.Monotone.Gray300,
-                    CircleShape
-                )
-                .border(2.4.dp, AppColors.MainGreen.Green200, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = member.name.take(1),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = if (member.isMe) AppColors.MainGreen.Green200 else AppColors.Monotone.Gray700
-            )
-        }
+        ProfileAvatar(
+            name = member.name,
+            size = 40.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            isMe = member.isMe,
+            modifier = Modifier.border(2.4.dp, AppColors.MainGreen.Green200, CircleShape)
+        )
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.Center

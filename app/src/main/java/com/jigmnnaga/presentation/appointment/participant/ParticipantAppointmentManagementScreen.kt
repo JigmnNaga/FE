@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.participant
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -213,16 +214,6 @@ private fun MembersSection(state: ParticipantAppointmentManagementUiState) {
 
 @Composable
 private fun MemberItem(member: ParticipantRoomMemberUiState, isConfirmed: Boolean) {
-    val background = when {
-        member.isCurrentUser -> AppColors.MainGreen.Green700
-        member.hasResponded -> AppColors.MainGreen.Green400
-        else -> AppColors.Monotone.Gray300
-    }
-    val initialColor = if (!member.isCurrentUser && !member.hasResponded) {
-        AppColors.Monotone.Gray700
-    } else {
-        AppColors.Monotone.White
-    }
     val status = if (isConfirmed) {
         member.statusLabel
     } else if (member.hasResponded) {
@@ -234,20 +225,14 @@ private fun MemberItem(member: ParticipantRoomMemberUiState, isConfirmed: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(background),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = member.name.firstOrNull()?.toString().orEmpty(),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 20.sp),
-                color = initialColor,
-                textAlign = TextAlign.Center
-            )
-        }
+        ProfileAvatar(
+            name = member.name,
+            size = 32.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            isMe = member.isCurrentUser,
+            inactive = !member.isCurrentUser && !member.hasResponded
+        )
         Column(
             modifier = Modifier.widthIn(max = 120.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)

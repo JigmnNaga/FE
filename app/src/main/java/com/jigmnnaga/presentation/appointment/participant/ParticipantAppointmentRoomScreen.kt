@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.participant
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -275,31 +276,48 @@ private fun ParticipantChatList(
                 )
                 return@items
             }
-            Column(horizontalAlignment = if (message.isMine) Alignment.End else Alignment.Start) {
-                message.senderName?.takeIf(String::isNotBlank)?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = AppColors.Monotone.Gray500)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
+            ) {
+                if (!message.isMine) {
+                    ProfileAvatar(
+                        name = message.senderName,
+                        profileColor = message.senderProfileColor,
+                        profileImageUrl = message.senderProfileImageUrl,
+                        size = 28.dp,
+                        modifier = Modifier.padding(top = AppDimens.Spacing20)
+                    )
                 }
-                Surface(
-                    color = if (message.isMine) AppColors.MainGreen.Green700 else AppColors.Monotone.White,
-                    shape = RoundedCornerShape(AppDimens.Spacing16)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = if (message.isMine) Alignment.End else Alignment.Start
                 ) {
-                    Text(
-                        text = message.body,
-                        modifier = Modifier.width(280.dp).padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8),
-                        color = if (message.isMine) AppColors.Monotone.White else AppColors.Monotone.SoftBlack,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                if (message.unreadCount > 0) {
-                    Text(
-                        text = message.unreadCount.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppColors.MainGreen.Green700,
-                        modifier = Modifier.testTag("chat-unread-${message.id}")
-                    )
-                }
-                message.timeLabel?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = AppColors.Monotone.Gray400)
+                    message.senderName?.takeIf(String::isNotBlank)?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = AppColors.Monotone.Gray500)
+                    }
+                    Surface(
+                        color = if (message.isMine) AppColors.MainGreen.Green700 else AppColors.Monotone.White,
+                        shape = RoundedCornerShape(AppDimens.Spacing16)
+                    ) {
+                        Text(
+                            text = message.body,
+                            modifier = Modifier.width(280.dp).padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8),
+                            color = if (message.isMine) AppColors.Monotone.White else AppColors.Monotone.SoftBlack,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (message.unreadCount > 0) {
+                        Text(
+                            text = message.unreadCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppColors.MainGreen.Green700,
+                            modifier = Modifier.testTag("chat-unread-${message.id}")
+                        )
+                    }
+                    message.timeLabel?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = AppColors.Monotone.Gray400)
+                    }
                 }
             }
         }
@@ -315,7 +333,9 @@ private fun ParticipantMapStatus(
 ) {
     if (state.appointmentStatus == ParticipantAppointmentStatus.AWAITING_CONFIRMATION) {
         RoomPendingMapStatus(
-            members = state.members.map { RoomMemberStatusUi(it.name, it.isCurrentUser, it.hasResponded) },
+            members = state.members.map {
+                RoomMemberStatusUi(it.name, it.isCurrentUser, it.hasResponded, it.profileColor, it.profileImageUrl)
+            },
             modifier = modifier
         )
         return
@@ -398,17 +418,13 @@ private fun MemberRow(member: ParticipantRoomMemberUiState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
     ) {
-        Box(
-            modifier = Modifier.size(32.dp).clip(CircleShape)
-                .background(if (member.isCurrentUser) AppColors.MainGreen.Green700 else AppColors.MainGreen.Green400),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = member.name.firstOrNull()?.toString().orEmpty(),
-                color = AppColors.Monotone.White,
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
+        ProfileAvatar(
+            name = member.name,
+            size = 32.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            isMe = member.isCurrentUser
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 member.name,

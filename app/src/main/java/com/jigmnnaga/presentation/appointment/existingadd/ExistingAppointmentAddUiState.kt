@@ -24,7 +24,9 @@ data class ExistingAppointmentMemberUiState(
     val trailingCaption: String? = null,
     /** 본인이면 아바타를 진한 초록색으로 표시한다. */
     val isMe: Boolean = false,
-    val isSelectable: Boolean = true
+    val isSelectable: Boolean = true,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 data class ExistingAppointmentAddUiState(

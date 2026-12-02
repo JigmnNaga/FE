@@ -60,7 +60,9 @@ data class RouteMemberUiState(
     val plannedTransport: RouteTransport? = null,
     /** 실시간 위치 공유로 받은 마지막 위치. 받은 적이 없으면 null이다. */
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 /** 약속 이동 단계(ROU-001-03)에서만 쓰는 값. */

@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -355,12 +356,13 @@ private fun OverviewMemberCard(member: RouteMemberUiState, onClick: (() -> Unit)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Avatar(
-            letter = member.name.take(1),
-            size = 40,
-            background = if (member.isMe) AppColors.MainGreen.Green700 else AppColors.MainGreen.Green400,
-            textColor = AppColors.MainGreen.Green200,
-            ring = true
+        ProfileAvatar(
+            name = member.name,
+            size = 40.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            isMe = member.isMe,
+            modifier = Modifier.border(2.4.dp, AppColors.MainGreen.Green200, CircleShape)
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -891,11 +893,12 @@ private fun MyRouteCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Avatar(
-                letter = member.name.take(1),
-                size = 38,
-                background = AppColors.MainGreen.Green900,
-                textColor = Color.White
+            ProfileAvatar(
+                name = member.name,
+                size = 38.dp,
+                profileColor = member.profileColor,
+                profileImageUrl = member.profileImageUrl,
+                isMe = true
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -958,11 +961,11 @@ private fun FriendCard(member: RouteMemberUiState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Avatar(
-            letter = member.name.take(1),
-            size = 38,
-            background = AppColors.MainGreen.Green400,
-            textColor = AppColors.MainGreen.Green900
+        ProfileAvatar(
+            name = member.name,
+            size = 38.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(

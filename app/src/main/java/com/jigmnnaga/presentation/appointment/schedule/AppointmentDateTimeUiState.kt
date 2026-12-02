@@ -111,7 +111,9 @@ data class MemberResponseUiState(
     val id: String,
     val name: String,
     val status: MemberResponseStatus,
-    val isMe: Boolean = false
+    val isMe: Boolean = false,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 ) {
     val initial: String get() = name.take(1)
 }

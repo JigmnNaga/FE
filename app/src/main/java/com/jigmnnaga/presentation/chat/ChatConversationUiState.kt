@@ -14,5 +14,7 @@ data class ChatMessageUiState(
     val senderName: String? = null,
     val timeLabel: String? = null,
     val unreadCount: Int = 0,
-    val isSystem: Boolean = false
+    val isSystem: Boolean = false,
+    val senderProfileColor: String? = null,
+    val senderProfileImageUrl: String? = null
 )

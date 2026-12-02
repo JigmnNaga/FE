@@ -6,7 +6,9 @@ data class HostRoomParticipantUiState(
     val name: String,
     val statusLabel: String? = null,
     val isHost: Boolean = false,
-    val hasResponded: Boolean = false
+    val hasResponded: Boolean = false,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 /** A chat row supplied by the host-room feature. No sample messages are created by the screen. */
@@ -17,7 +19,9 @@ data class HostRoomMessageUiState(
     val timeLabel: String? = null,
     val isMine: Boolean = false,
     val unreadCount: Int = 0,
-    val isSystem: Boolean = false
+    val isSystem: Boolean = false,
+    val senderProfileColor: String? = null,
+    val senderProfileImageUrl: String? = null
 )
 
 enum class HostAppointmentRoomTab {
