@@ -61,6 +61,8 @@ class AppointmentChatViewModelTest {
     private class FakeRealtime : ChatRealtime {
         val connected = MutableStateFlow(false)
         override val isConnected: Flow<Boolean> = connected
+        val loginRequiredState = MutableStateFlow(false)
+        override val loginRequired: Flow<Boolean> = loginRequiredState
         val incoming = MutableSharedFlow<ChatMessage>(extraBufferCapacity = 16)
         val reads = MutableSharedFlow<ChatReadEvent>(extraBufferCapacity = 16)
         var connectCalls = 0
@@ -378,6 +380,73 @@ class AppointmentChatViewModelTest {
         assertFalse(viewModel.sendMessage("안녕"))
 
         assertEquals(ChatNotice.SEND_FAILED, viewModel.notice.value)
+    }
+
+    @Test
+    fun failedDraft_isResentWhenConnectionReturns() = runTest(dispatcher) {
+        realtime.acceptSend = false
+        val viewModel = newViewModel()
+        runCurrent()
+        assertFalse(viewModel.sendMessage("안녕"))
+
+        realtime.acceptSend = true
+        realtime.connected.value = true
+        runCurrent()
+
+        assertEquals(listOf("안녕"), realtime.sentMessages)
+        assertEquals("안녕", viewModel.resentDraft.value)
+
+        viewModel.clearResentDraft()
+        realtime.connected.value = false
+        runCurrent()
+        realtime.connected.value = true
+        runCurrent()
+        assertEquals(listOf("안녕"), realtime.sentMessages)
+        assertNull(viewModel.resentDraft.value)
+    }
+
+    @Test
+    fun failedDraft_isNotResentAfterDraftChanged() = runTest(dispatcher) {
+        realtime.acceptSend = false
+        val viewModel = newViewModel()
+        runCurrent()
+        assertFalse(viewModel.sendMessage("안녕"))
+
+        viewModel.onDraftChanged("안녕하세요")
+        realtime.acceptSend = true
+        realtime.connected.value = true
+        runCurrent()
+
+        assertTrue(realtime.sentMessages.isEmpty())
+        assertNull(viewModel.resentDraft.value)
+    }
+
+    @Test
+    fun failedDraft_isNotResentAfterManualSendSucceeds() = runTest(dispatcher) {
+        realtime.acceptSend = false
+        val viewModel = newViewModel()
+        runCurrent()
+        assertFalse(viewModel.sendMessage("안녕"))
+
+        realtime.acceptSend = true
+        assertTrue(viewModel.sendMessage("안녕"))
+        realtime.connected.value = true
+        runCurrent()
+
+        assertEquals(listOf("안녕"), realtime.sentMessages)
+        assertNull(viewModel.resentDraft.value)
+    }
+
+    @Test
+    fun loginRequiredFromRealtime_notifiesLoginRequired() = runTest(dispatcher) {
+        val viewModel = newViewModel()
+        runCurrent()
+        assertNull(viewModel.notice.value)
+
+        realtime.loginRequiredState.value = true
+        runCurrent()
+
+        assertEquals(ChatNotice.LOGIN_REQUIRED, viewModel.notice.value)
     }
 
     @Test

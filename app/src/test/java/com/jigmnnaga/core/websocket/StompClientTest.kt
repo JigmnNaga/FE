@@ -381,4 +381,288 @@ class StompClientTest {
         assertEquals(30_000L, defaultRetryDelayMillis(5))
         assertEquals(30_000L, defaultRetryDelayMillis(50))
     }
+
+    private fun TestScope.authClient(
+        factory: FakeFactory,
+        token: () -> String?,
+        expired: (String) -> Boolean = { false },
+        maxAuthRetries: Int = 2,
+        tokens: kotlinx.coroutines.flow.Flow<String?>? = null,
+        refresh: suspend () -> StompTokenRefresh
+    ) = StompClient(
+        serverUrl = "wss://example.com/ws",
+        accessToken = { token() },
+        transportFactory = factory,
+        scope = backgroundScope,
+        retryDelayMillis = { attempt -> 1_000L * (attempt + 1) },
+        accessTokens = tokens,
+        isAccessTokenExpired = expired,
+        refreshAccessToken = refresh,
+        maxAuthRetries = maxAuthRetries
+    )
+
+    private fun expiredAccessTokenError() = StompFrame(
+        StompFrame.ERROR,
+        mapOf("message" to "만료된 액세스 토큰입니다."),
+        "{\"success\":false,\"code\":\"EXPIRED_ACCESS_TOKEN\",\"message\":\"만료된 액세스 토큰입니다.\"}"
+    )
+
+    @Test
+    fun expiredToken_isRefreshedBeforeConnecting() = runTest {
+        val factory = FakeFactory()
+        var stored = "old"
+        var refreshCalls = 0
+        val client = authClient(factory, token = { stored }, expired = { it == "old" }) {
+            refreshCalls++
+            stored = "new"
+            StompTokenRefresh.REFRESHED
+        }
+
+        client.connect()
+        runCurrent()
+
+        assertEquals(1, refreshCalls)
+        assertEquals(1, factory.transports.size)
+        factory.opened()
+        assertEquals("Bearer new", factory.transports[0].sent.single().headers["Authorization"])
+    }
+
+    @Test
+    fun validToken_isNotRefreshed() = runTest {
+        val factory = FakeFactory()
+        var refreshCalls = 0
+        val client = authClient(factory, token = { "token-1" }) {
+            refreshCalls++
+            StompTokenRefresh.REFRESHED
+        }
+
+        client.connect()
+        runCurrent()
+
+        assertEquals(0, refreshCalls)
+        assertEquals(1, factory.transports.size)
+    }
+
+    @Test
+    fun refreshNeedsLogin_reportsLoginRequiredWithoutOpening() = runTest {
+        val factory = FakeFactory()
+        val client = authClient(factory, token = { "old" }, expired = { true }) {
+            StompTokenRefresh.LOGIN_REQUIRED
+        }
+
+        client.connect()
+        runCurrent()
+
+        assertEquals(StompConnectionState.LOGIN_REQUIRED, client.connectionState.value)
+        assertTrue(factory.transports.isEmpty())
+    }
+
+    @Test
+    fun refreshFailure_retriesWithBackoff() = runTest {
+        val factory = FakeFactory()
+        var stored = "old"
+        val results = mutableListOf(StompTokenRefresh.FAILED, StompTokenRefresh.REFRESHED)
+        var refreshCalls = 0
+        val client = authClient(factory, token = { stored }, expired = { it == "old" }) {
+            refreshCalls++
+            results.removeAt(0).also { if (it == StompTokenRefresh.REFRESHED) stored = "new" }
+        }
+
+        client.connect()
+        runCurrent()
+        assertEquals(1, refreshCalls)
+        assertEquals(StompConnectionState.DISCONNECTED, client.connectionState.value)
+        assertTrue(factory.transports.isEmpty())
+
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        assertEquals(2, refreshCalls)
+        assertEquals(1, factory.transports.size)
+    }
+
+    @Test
+    fun expiredAccessTokenError_refreshesAndReconnectsImmediately() = runTest {
+        val factory = FakeFactory()
+        var stored = "token-1"
+        var refreshCalls = 0
+        val client = authClient(factory, token = { stored }) {
+            refreshCalls++
+            stored = "token-2"
+            StompTokenRefresh.REFRESHED
+        }
+        client.connect()
+        runCurrent()
+        factory.opened()
+
+        factory.serverSays(expiredAccessTokenError())
+        runCurrent()
+
+        assertTrue(factory.transports[0].closed)
+        assertEquals(1, refreshCalls)
+        assertEquals(2, factory.transports.size)
+        factory.opened(1)
+        assertEquals("Bearer token-2", factory.transports[1].sent.single().headers["Authorization"])
+        factory.serverSays(StompFrame(StompFrame.CONNECTED), index = 1)
+        assertEquals(StompConnectionState.CONNECTED, client.connectionState.value)
+    }
+
+    @Test
+    fun repeatedExpiredAccessTokenErrors_stopAfterLimitAndRequireLogin() = runTest {
+        val factory = FakeFactory()
+        var refreshCalls = 0
+        val client = authClient(factory, token = { "token-$refreshCalls" }, maxAuthRetries = 2) {
+            refreshCalls++
+            StompTokenRefresh.REFRESHED
+        }
+        client.connect()
+        runCurrent()
+        factory.opened()
+
+        factory.serverSays(expiredAccessTokenError())
+        runCurrent()
+        factory.opened()
+        factory.serverSays(expiredAccessTokenError())
+        runCurrent()
+        factory.opened()
+        factory.serverSays(expiredAccessTokenError())
+        runCurrent()
+
+        assertEquals(2, refreshCalls)
+        assertEquals(3, factory.transports.size)
+        assertEquals(StompConnectionState.LOGIN_REQUIRED, client.connectionState.value)
+
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(3, factory.transports.size)
+    }
+
+    @Test
+    fun successfulConnection_resetsAuthRetryCount() = runTest {
+        val factory = FakeFactory()
+        var refreshCalls = 0
+        val client = authClient(factory, token = { "token-$refreshCalls" }, maxAuthRetries = 1) {
+            refreshCalls++
+            StompTokenRefresh.REFRESHED
+        }
+        client.connect()
+        runCurrent()
+        factory.opened()
+        factory.serverSays(expiredAccessTokenError())
+        runCurrent()
+        factory.connectedServer()
+
+        factory.serverSays(expiredAccessTokenError())
+        runCurrent()
+
+        assertEquals(2, refreshCalls)
+        assertEquals(3, factory.transports.size)
+        assertEquals(StompConnectionState.CONNECTING, client.connectionState.value)
+    }
+
+    @Test
+    fun expiredRefreshTokenError_requiresLoginWithoutRefreshing() = runTest {
+        val factory = FakeFactory()
+        var refreshCalls = 0
+        val client = authClient(factory, token = { "token-1" }) {
+            refreshCalls++
+            StompTokenRefresh.REFRESHED
+        }
+        client.connect()
+        runCurrent()
+        factory.opened()
+
+        factory.serverSays(
+            StompFrame(
+                StompFrame.ERROR,
+                mapOf("message" to "만료된 리프레시 토큰입니다."),
+                "{\"success\":false,\"code\":\"EXPIRED_REFRESH_TOKEN\"}"
+            )
+        )
+        runCurrent()
+
+        assertEquals(0, refreshCalls)
+        assertTrue(factory.transports[0].closed)
+        assertEquals(StompConnectionState.LOGIN_REQUIRED, client.connectionState.value)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(1, factory.transports.size)
+    }
+
+    @Test
+    fun otherErrors_reconnectWithBackoffAndDoNotRefresh() = runTest {
+        val factory = FakeFactory()
+        var refreshCalls = 0
+        val client = authClient(factory, token = { "token-1" }) {
+            refreshCalls++
+            StompTokenRefresh.REFRESHED
+        }
+        client.connect()
+        runCurrent()
+        factory.opened()
+
+        factory.serverSays(StompFrame(StompFrame.ERROR, mapOf("message" to "boom")))
+        runCurrent()
+        assertEquals(1, factory.transports.size)
+
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        assertEquals(0, refreshCalls)
+        assertEquals(2, factory.transports.size)
+    }
+
+    @Test
+    fun newTokenAfterLoginRequired_reconnectsAutomatically() = runTest {
+        val factory = FakeFactory()
+        val tokens = MutableStateFlow<String?>("old")
+        val client = authClient(
+            factory,
+            token = { tokens.value },
+            expired = { it == "old" },
+            tokens = tokens
+        ) { StompTokenRefresh.LOGIN_REQUIRED }
+        runCurrent()
+        client.connect()
+        runCurrent()
+        assertEquals(StompConnectionState.LOGIN_REQUIRED, client.connectionState.value)
+        assertTrue(factory.transports.isEmpty())
+
+        tokens.value = "new"
+        runCurrent()
+
+        assertEquals(1, factory.transports.size)
+        factory.opened()
+        assertEquals("Bearer new", factory.transports[0].sent.single().headers["Authorization"])
+    }
+
+    @Test
+    fun errorFrame_reportsCodeAndMessageToCallback() = runTest {
+        val factory = FakeFactory()
+        val reported = mutableListOf<Pair<String?, String?>>()
+        val client = StompClient(
+            serverUrl = "wss://example.com/ws",
+            accessToken = { "token-1" },
+            transportFactory = factory,
+            scope = backgroundScope,
+            retryDelayMillis = { 1_000L },
+            onErrorFrame = { code, message -> reported += code to message }
+        )
+        client.connect()
+        runCurrent()
+        factory.opened()
+
+        factory.serverSays(expiredAccessTokenError())
+        runCurrent()
+
+        assertEquals(listOf<Pair<String?, String?>>("EXPIRED_ACCESS_TOKEN" to "만료된 액세스 토큰입니다."), reported)
+    }
+
+    @Test
+    fun parseStompErrorCode_readsCodeFromServerBody() {
+        assertEquals("EXPIRED_ACCESS_TOKEN", parseStompErrorCode("{\"success\":false,\"code\":\"EXPIRED_ACCESS_TOKEN\"}"))
+        assertEquals(null, parseStompErrorCode("{\"success\":false}"))
+        assertEquals(null, parseStompErrorCode("not json"))
+        assertEquals(null, parseStompErrorCode(""))
+    }
 }

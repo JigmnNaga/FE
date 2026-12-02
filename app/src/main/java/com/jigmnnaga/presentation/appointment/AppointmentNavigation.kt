@@ -631,6 +631,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
             onMoreClick = { navigator.navigate(AppointmentManageDestination(appointmentId)) },
             onConfirmClick = { navigator.navigate(HostAppointmentConfirmationDestination(appointmentId)) },
             chatViewModel = rememberAppointmentChatViewModel(appointmentId),
+            onLoginRequired = { navigator.requestLogin {} },
             routeContent = { routeModifier -> RouteTabContent(appointmentId, detail, labels, routeModifier) }
         )
     }
@@ -665,6 +666,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                 navigator.navigate(AppointmentFinalConfirmationDestination(appointmentId))
             },
             chatViewModel = rememberAppointmentChatViewModel(appointmentId),
+            onLoginRequired = { navigator.requestLogin {} },
             routeContent = { routeModifier -> RouteTabContent(appointmentId, detail, labels, routeModifier) }
         )
     }

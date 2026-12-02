@@ -5,6 +5,7 @@ import com.jigmnnaga.domain.model.ChatPage
 import com.jigmnnaga.domain.model.ChatReadEvent
 import com.jigmnnaga.domain.model.ChatResult
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 interface ChatRepository {
 
@@ -22,6 +23,9 @@ interface ChatRepository {
 /** 실시간(STOMP) 채팅 연결. [connect]와 [disconnect]는 짝으로 부르고, 마지막 사용자가 끊을 때 실제로 연결을 닫는다. */
 interface ChatRealtime {
     val isConnected: Flow<Boolean>
+
+    /** 로그인 토큰을 갱신할 수 없어 다시 로그인해야 하면 true. 로그인해서 새 토큰이 저장되면 연결은 저절로 되살아난다. */
+    val loginRequired: Flow<Boolean> get() = emptyFlow()
 
     fun connect()
     fun disconnect()
