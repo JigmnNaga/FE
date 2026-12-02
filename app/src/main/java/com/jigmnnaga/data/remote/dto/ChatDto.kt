@@ -10,6 +10,7 @@ data class ChatMessageDto(
     val senderId: Long? = null,
     val senderNickname: String? = null,
     val senderProfileImageUrl: String? = null,
+    val senderProfileColor: String? = null,
     val content: String = "",
     val sentAt: String? = null,
     val unreadCount: Int? = null

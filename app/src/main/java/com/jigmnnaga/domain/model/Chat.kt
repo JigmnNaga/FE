@@ -18,7 +18,9 @@ data class ChatMessage(
     val senderNickname: String?,
     val content: String,
     val sentAt: String?,
-    val unreadCount: Int?
+    val unreadCount: Int?,
+    val senderProfileImageUrl: String? = null,
+    val senderProfileColor: String? = null
 )
 
 /** 이전 메시지 한 페이지. [messages]는 오래된 순이고, [nextCursor]를 넘기면 더 이전 메시지를 받는다. */

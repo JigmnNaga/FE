@@ -283,6 +283,8 @@ internal fun ChatMessage.toUiState(myMemberId: Long?): ChatMessageUiState {
         senderName = if (mine || system) null else senderNickname,
         timeLabel = formatChatTime(sentAt),
         unreadCount = unreadCount ?: 0,
-        isSystem = system
+        isSystem = system,
+        senderProfileColor = if (mine || system) null else senderProfileColor,
+        senderProfileImageUrl = if (mine || system) null else senderProfileImageUrl
     )
 }
