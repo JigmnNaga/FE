@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.manage
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
@@ -446,19 +447,13 @@ private fun MemberRow(member: ManageMember, canKick: Boolean, onKick: () -> Unit
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
     ) {
-        Surface(
-            modifier = Modifier.size(40.dp),
-            shape = CircleShape,
-            color = if (member.isHost) AppColors.MainGreen.Green900 else AppColors.MainGreen.Green700
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = member.nickname.take(1),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = AppColors.Monotone.White
-                )
-            }
-        }
+        ProfileAvatar(
+            name = member.nickname,
+            size = 40.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            isMe = member.isHost
+        )
         Text(
             text = member.nickname,
             modifier = Modifier.weight(1f, fill = false),
@@ -673,21 +668,13 @@ private fun ResponseGroup(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .background(
-                            if (responded) AppColors.MainGreen.Green400 else AppColors.Monotone.Gray300,
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = member.nickname.take(1),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (responded) AppColors.Monotone.White else AppColors.Monotone.Gray700
-                    )
-                }
+                ProfileAvatar(
+                    name = member.nickname,
+                    size = 32.dp,
+                    profileColor = member.profileColor,
+                    profileImageUrl = member.profileImageUrl,
+                    inactive = !responded
+                )
                 Text(
                     text = member.nickname,
                     style = MaterialTheme.typography.labelLarge,

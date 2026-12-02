@@ -6,7 +6,9 @@ data class HostRoomParticipantUiState(
     val name: String,
     val statusLabel: String? = null,
     val isHost: Boolean = false,
-    val hasResponded: Boolean = false
+    val hasResponded: Boolean = false,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 /** A chat row supplied by the host-room feature. No sample messages are created by the screen. */

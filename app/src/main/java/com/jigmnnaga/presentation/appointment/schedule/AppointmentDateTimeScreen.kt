@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.schedule
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -411,25 +412,15 @@ private fun MemberAvatar(
     member: MemberResponseUiState,
     modifier: Modifier = Modifier
 ) {
-    val background = when {
-        member.isMe -> AppColors.MainGreen.Green900
-        member.status == MemberResponseStatus.COMPLETED -> AppColors.MainGreen.Green400
-        else -> AppColors.Monotone.Gray300
-    }
-    Box(
-        modifier = modifier
-            .size(32.dp)
-            .clip(CircleShape)
-            .background(background)
-            .border(2.dp, AppColors.Monotone.White, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = member.initial,
-            style = MaterialTheme.typography.labelSmall,
-            color = AppColors.Monotone.White
-        )
-    }
+    ProfileAvatar(
+        name = member.name,
+        size = 32.dp,
+        profileColor = member.profileColor,
+        profileImageUrl = member.profileImageUrl,
+        isMe = member.isMe,
+        inactive = !member.isMe && member.status == MemberResponseStatus.PENDING,
+        modifier = modifier.border(2.dp, AppColors.Monotone.White, CircleShape)
+    )
 }
 
 @Composable

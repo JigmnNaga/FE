@@ -39,6 +39,7 @@ private fun MemberScheduleDto.toDomain() = MemberSchedule(
     memberId = memberId,
     nickname = nickname,
     profileImageUrl = profileImageUrl,
+    profileColor = profileColor,
     submitted = submitted,
     availabilities = availabilities.map { it.toDomain() },
     preferredLocationId = preferredLocationId
@@ -54,4 +55,4 @@ private fun LocationVoteDto.toDomain() = LocationVote(
     voters = voters.map { it.toDomain() }
 )
 
-private fun ScheduleVoterDto.toDomain() = ScheduleVoter(memberId, nickname, profileImageUrl)
+private fun ScheduleVoterDto.toDomain() = ScheduleVoter(memberId, nickname, profileImageUrl, profileColor)

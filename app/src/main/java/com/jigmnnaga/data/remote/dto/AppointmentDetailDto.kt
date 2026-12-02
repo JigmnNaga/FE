@@ -50,6 +50,7 @@ data class AppointmentMemberDto(
     val memberId: Long,
     val nickname: String,
     val profileImageUrl: String? = null,
+    val profileColor: String? = null,
     val role: String? = null,
     val scheduleSubmitted: Boolean = false,
     val attendanceStatus: String? = null,

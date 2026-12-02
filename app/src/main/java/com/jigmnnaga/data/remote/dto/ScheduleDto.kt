@@ -38,6 +38,7 @@ data class MemberScheduleDto(
     val memberId: Long,
     val nickname: String,
     val profileImageUrl: String? = null,
+    val profileColor: String? = null,
     val submitted: Boolean = false,
     val availabilities: List<AvailabilityDto> = emptyList(),
     val preferredLocationId: Long? = null
@@ -58,5 +59,6 @@ data class LocationVoteDto(
 data class ScheduleVoterDto(
     val memberId: Long,
     val nickname: String,
-    val profileImageUrl: String? = null
+    val profileImageUrl: String? = null,
+    val profileColor: String? = null
 )

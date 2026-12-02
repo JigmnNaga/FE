@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.placevote
 
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,7 +76,9 @@ data class PlaceVoteProgressMemberUiModel(
     /** 펼친 현황에 보여 줄 멤버 이름. */
     val name: String = initial,
     /** 이 멤버가 고른 장소 이름. 아직 고르지 않았으면 null. */
-    val placeName: String? = null
+    val placeName: String? = null,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 /** 참여자 화면 상단의 선택 현황 카드. 값은 모두 호출 측에서 계산해 전달합니다. */
@@ -455,23 +458,15 @@ private fun PlaceVoteProgressCard(
 
 @Composable
 private fun PlaceVoteMemberAvatar(member: PlaceVoteProgressMemberUiModel) {
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .background(
-                if (member.isMe) AppColors.MainGreen.Green700 else AppColors.MainGreen.Green400,
-                CircleShape
-            )
-            .border(1.7.dp, AppColors.Monotone.White, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = member.initial,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (member.isMe) AppColors.SubYellow.Yellow200 else AppColors.MainGreen.Green200,
-            maxLines = 1
-        )
-    }
+    ProfileAvatar(
+        name = member.name,
+        size = 28.dp,
+        profileColor = member.profileColor,
+        profileImageUrl = member.profileImageUrl,
+        isMe = member.isMe,
+        inactive = member.placeName == null && !member.isMe,
+        modifier = Modifier.border(1.7.dp, AppColors.Monotone.White, CircleShape)
+    )
 }
 
 @Composable

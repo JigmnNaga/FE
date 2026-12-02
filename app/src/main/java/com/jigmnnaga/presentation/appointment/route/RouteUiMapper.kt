@@ -41,6 +41,8 @@ internal fun AppointmentDetail.toRouteUiState(
             isMe = isMe,
             status = status,
             statusLabel = if (status == RouteMemberStatus.NOT_STARTED) labels.notStarted else null,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
             description = when {
                 isMe -> labels.setRoute
                 status == RouteMemberStatus.MOVING -> travelLabels.friendMovingText(planned)

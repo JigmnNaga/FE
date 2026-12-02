@@ -19,7 +19,9 @@ data class AppointmentInviteUiState(
 
 data class AppointmentInviteMember(
     val name: String,
-    val status: AppointmentInviteMemberStatus
+    val status: AppointmentInviteMemberStatus,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 enum class AppointmentInviteMemberStatus {

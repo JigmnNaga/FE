@@ -58,7 +58,9 @@ data class ManageMember(
     val nickname: String,
     val isHost: Boolean,
     /** 날짜·시간을 골라 저장했는지. 응답 현황 카드에 쓴다. */
-    val scheduleSubmitted: Boolean = false
+    val scheduleSubmitted: Boolean = false,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 /**

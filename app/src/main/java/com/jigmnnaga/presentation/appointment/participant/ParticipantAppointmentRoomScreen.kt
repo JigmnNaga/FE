@@ -333,7 +333,9 @@ private fun ParticipantMapStatus(
 ) {
     if (state.appointmentStatus == ParticipantAppointmentStatus.AWAITING_CONFIRMATION) {
         RoomPendingMapStatus(
-            members = state.members.map { RoomMemberStatusUi(it.name, it.isCurrentUser, it.hasResponded) },
+            members = state.members.map {
+                RoomMemberStatusUi(it.name, it.isCurrentUser, it.hasResponded, it.profileColor, it.profileImageUrl)
+            },
             modifier = modifier
         )
         return
@@ -416,17 +418,13 @@ private fun MemberRow(member: ParticipantRoomMemberUiState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
     ) {
-        Box(
-            modifier = Modifier.size(32.dp).clip(CircleShape)
-                .background(if (member.isCurrentUser) AppColors.MainGreen.Green700 else AppColors.MainGreen.Green400),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = member.name.firstOrNull()?.toString().orEmpty(),
-                color = AppColors.Monotone.White,
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
+        ProfileAvatar(
+            name = member.name,
+            size = 32.dp,
+            profileColor = member.profileColor,
+            profileImageUrl = member.profileImageUrl,
+            isMe = member.isCurrentUser
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 member.name,

@@ -337,7 +337,9 @@ class AppointmentDateTimeViewModel(
                 } else {
                     MemberResponseStatus.PENDING
                 },
-                isMe = current.firstOrNull { it.id == id }?.isMe ?: false
+                isMe = current.firstOrNull { it.id == id }?.isMe ?: false,
+                profileColor = member.profileColor,
+                profileImageUrl = member.profileImageUrl
             )
         }
         if (responses.isNotEmpty()) updateMemberResponses(responses)

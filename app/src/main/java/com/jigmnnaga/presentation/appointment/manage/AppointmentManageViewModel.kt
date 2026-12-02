@@ -524,5 +524,7 @@ private fun AppointmentMember.toManageMember() = ManageMember(
     memberId = memberId,
     nickname = nickname,
     isHost = role == AppointmentMemberRole.HOST,
-    scheduleSubmitted = scheduleSubmitted
+    scheduleSubmitted = scheduleSubmitted,
+    profileColor = profileColor,
+    profileImageUrl = profileImageUrl
 )

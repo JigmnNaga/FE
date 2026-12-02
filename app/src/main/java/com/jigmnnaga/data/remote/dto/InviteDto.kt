@@ -22,6 +22,7 @@ data class InviteParticipantDto(
     val memberId: Long,
     val nickname: String,
     val profileImageUrl: String? = null,
+    val profileColor: String? = null,
     val role: String? = null,
     val status: String? = null
 )

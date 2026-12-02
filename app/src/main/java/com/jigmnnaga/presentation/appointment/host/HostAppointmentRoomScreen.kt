@@ -493,19 +493,12 @@ private fun ParticipantRow(participant: HostRoomParticipantUiState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(AppColors.MainGreen.Green400),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                participant.name.take(1),
-                style = MaterialTheme.typography.labelMedium,
-                color = AppColors.MainGreen.Green900
-            )
-        }
+        ProfileAvatar(
+            name = participant.name,
+            size = 32.dp,
+            profileColor = participant.profileColor,
+            profileImageUrl = participant.profileImageUrl
+        )
         Text(
             participant.name,
             style = MaterialTheme.typography.bodyMedium,

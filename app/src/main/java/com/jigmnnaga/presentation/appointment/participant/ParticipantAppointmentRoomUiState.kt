@@ -16,7 +16,9 @@ data class ParticipantRoomMemberUiState(
     val name: String,
     val statusLabel: String? = null,
     val isCurrentUser: Boolean = false,
-    val hasResponded: Boolean = false
+    val hasResponded: Boolean = false,
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
 
 data class ParticipantRoomMessageUiState(
