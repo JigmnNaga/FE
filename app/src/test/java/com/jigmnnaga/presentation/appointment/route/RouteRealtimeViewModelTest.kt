@@ -4,6 +4,7 @@ import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareEndReason
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
+import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationUpdate
@@ -41,6 +42,7 @@ class RouteRealtimeViewModelTest {
         val locations = MutableSharedFlow<MemberLocationUpdate>(extraBufferCapacity = 16)
         val etas = MutableSharedFlow<MemberEtaUpdate>(extraBufferCapacity = 16)
         val arrivals = MutableSharedFlow<MemberArrival>(extraBufferCapacity = 16)
+        val departures = MutableSharedFlow<MemberDeparture>(extraBufferCapacity = 16)
         val ends = MutableSharedFlow<LocationShareEnd>(extraBufferCapacity = 16)
         val errors = MutableSharedFlow<LocationShareError>(extraBufferCapacity = 16)
         val sent = mutableListOf<Triple<Long, Double, Double>>()
@@ -50,6 +52,7 @@ class RouteRealtimeViewModelTest {
         override fun locations(appointmentId: Long) = locations
         override fun etas(appointmentId: Long) = etas
         override fun arrivals(appointmentId: Long) = arrivals
+        override fun departures(appointmentId: Long) = departures
         override fun sharingEnds(appointmentId: Long) = ends
         override fun errors() = errors
         override fun sendLocation(appointmentId: Long, latitude: Double, longitude: Double): Boolean {
@@ -404,5 +407,98 @@ class RouteRealtimeViewModelTest {
 
         assertFalse(vm.uiState.value.needsLocationPermission)
         assertFalse(vm.uiState.value.locationPermissionGranted)
+    }
+
+
+    @Test
+    fun `친구의 출발 소식을 받으면 위치를 기다리지 않고 이동수단과 함께 이동 중으로 바꾼다`() {
+        val state = RouteSampleData.overview.let { overview ->
+            overview.copy(
+                members = overview.members.map {
+                    if (it.id == "2") it.copy(plannedTransport = RouteTransport.SUBWAY) else it
+                }
+            )
+        }
+        val vm = vm(state)
+
+        realtime.departures.tryEmit(MemberDeparture(2L, "2026-11-20T16:10:00"))
+        dispatcher.scheduler.runCurrent()
+
+        val friend = vm.friend("2")
+        assertEquals(RouteMemberStatus.MOVING, friend.status)
+        assertNull(friend.statusLabel)
+        assertEquals("지하철로 이동 중", friend.description)
+        assertEquals(RouteTransport.SUBWAY, friend.transport)
+        assertNull(friend.latitude)
+        assertEquals(RouteMemberStatus.NOT_STARTED, vm.friend("3").status)
+    }
+
+    @Test
+    fun `이미 도착한 친구의 출발 소식은 상태를 되돌리지 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+
+        realtime.arrivals.tryEmit(MemberArrival(2L, "2026-11-20T16:50:00"))
+        realtime.departures.tryEmit(MemberDeparture(2L, "2026-11-20T16:10:00"))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(RouteMemberStatus.ARRIVED, vm.friend("2").status)
+    }
+
+    @Test
+    fun `내 출발 소식은 친구 카드를 바꾸지 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+        val before = vm.uiState.value.members
+
+        realtime.departures.tryEmit(MemberDeparture(1L, "2026-11-20T16:10:00"))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(before, vm.uiState.value.members)
+    }
+
+    @Test
+    fun `약속 정보가 바뀌면 제목과 장소는 새 값으로 바꾸고 실시간으로 받은 친구 상태는 지킨다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.arrivals.tryEmit(MemberArrival(2L, "2026-11-20T16:50:00"))
+        dispatcher.scheduler.runCurrent()
+
+        val latest = RouteSampleData.overview.copy(
+            appointmentTitle = "기말고사 카공 모임",
+            destinationName = "홍대입구역",
+            meetingTimeLabel = "오후 6:00"
+        )
+        vm.onAppointmentInfoChanged(latest)
+
+        val state = vm.uiState.value
+        assertEquals("기말고사 카공 모임", state.appointmentTitle)
+        assertEquals("홍대입구역", state.destinationName)
+        assertEquals("오후 6:00", state.meetingTimeLabel)
+        assertEquals(RouteMemberStatus.ARRIVED, vm.friend("2").status)
+    }
+
+    @Test
+    fun `약속 정보가 바뀌어도 내 단계와 내 카드는 그대로다`() {
+        val vm = vm()
+        val before = vm.uiState.value
+
+        vm.onAppointmentInfoChanged(RouteSampleData.overview.copy(destinationName = "홍대입구역"))
+
+        val state = vm.uiState.value
+        assertEquals(before.stage, state.stage)
+        assertEquals(before.selectedTransport, state.selectedTransport)
+        assertEquals(before.members.first { it.isMe }, state.members.first { it.isMe })
+        assertEquals("홍대입구역", state.destinationName)
+    }
+
+    @Test
+    fun `새로 받은 약속 상세에서 친구가 더 앞선 상태이면 그 상태를 따른다`() {
+        val vm = vm(RouteSampleData.overview)
+        val moved = RouteSampleData.overview.members.map {
+            if (it.id == "3") it.copy(status = RouteMemberStatus.MOVING, statusLabel = null, description = "이동 중") else it
+        }
+
+        vm.onAppointmentInfoChanged(RouteSampleData.overview.copy(members = moved))
+
+        assertEquals(RouteMemberStatus.MOVING, vm.friend("3").status)
+        assertEquals("이동 중", vm.friend("3").description)
     }
 }

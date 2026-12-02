@@ -10,6 +10,7 @@ import com.jigmnnaga.domain.model.ChatResult
 import com.jigmnnaga.domain.repository.ChatRealtime
 import com.jigmnnaga.domain.repository.ChatRepository
 import com.jigmnnaga.domain.repository.MyMemberIdProvider
+import com.jigmnnaga.presentation.appointment.AppointmentRefreshSignal
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +46,9 @@ class AppointmentChatViewModel(
     private val repository: ChatRepository,
     private val realtime: ChatRealtime,
     private val memberIdProvider: MyMemberIdProvider,
-    private val pageSize: Int = ChatRepository.DEFAULT_PAGE_SIZE
+    private val pageSize: Int = ChatRepository.DEFAULT_PAGE_SIZE,
+    /** 시스템 메시지(예: 확정 정보 변경 안내)가 새로 왔을 때. 약속 상세를 조용히 다시 받아 오게 한다. */
+    private val onSystemMessage: () -> Unit = AppointmentRefreshSignal::notifyChangedQuietly
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AppointmentChatUiState())
@@ -209,7 +212,9 @@ class AppointmentChatViewModel(
     }
 
     private fun onMessageReceived(message: ChatMessage) {
+        val isNew = messages.none { it.id == message.id }
         messages = mergeMessages(messages, listOf(message))
+        if (isNew && message.type == ChatMessageType.SYSTEM) onSystemMessage()
         publish()
         markLatestAsRead()
     }

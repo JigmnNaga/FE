@@ -40,7 +40,11 @@ data class AppointmentMember(
     val role: AppointmentMemberRole,
     val scheduleSubmitted: Boolean,
     val attendanceStatus: AppointmentAttendanceStatus,
-    val travelMode: AppointmentTravelMode?
+    val travelMode: AppointmentTravelMode?,
+    /** 서버가 알려 준 출발 상태. 알려 주지 않으면 [MemberDepartureStatus.UNKNOWN]이다. */
+    val departureStatus: MemberDepartureStatus = MemberDepartureStatus.UNKNOWN,
+    /** 도착한 시각(`yyyy-MM-dd'T'HH:mm:ss`). 도착하지 않았으면 null이다. */
+    val arrivedAt: String? = null
 )
 
 /**

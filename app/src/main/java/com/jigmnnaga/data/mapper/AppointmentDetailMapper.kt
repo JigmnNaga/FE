@@ -12,6 +12,7 @@ import com.jigmnnaga.domain.model.AppointmentLocation
 import com.jigmnnaga.domain.model.AppointmentMember
 import com.jigmnnaga.domain.model.AppointmentMemberRole
 import com.jigmnnaga.domain.model.AppointmentTravelMode
+import com.jigmnnaga.domain.model.MemberDepartureStatus
 
 internal fun AppointmentDetailDto.toDomain(): AppointmentDetail = AppointmentDetail(
     appointmentId = appointmentId,
@@ -59,7 +60,9 @@ private fun AppointmentMemberDto.toDomain(): AppointmentMember = AppointmentMemb
     role = role.toEnum(AppointmentMemberRole.OTHER),
     scheduleSubmitted = scheduleSubmitted,
     attendanceStatus = attendanceStatus.toEnum(AppointmentAttendanceStatus.PENDING),
-    travelMode = travelMode?.toEnum(AppointmentTravelMode.OTHER)
+    travelMode = travelMode?.toEnum(AppointmentTravelMode.OTHER),
+    departureStatus = departureStatus.toEnum(MemberDepartureStatus.UNKNOWN),
+    arrivedAt = arrivedAt
 )
 
 /** 대소문자를 가리지 않고 이름이 같은 값을 찾고, 값이 없거나 모르는 값이면 [fallback]을 돌려준다. */

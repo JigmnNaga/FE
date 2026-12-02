@@ -28,13 +28,15 @@ sealed interface AppointmentDetailLoadState {
 class AppointmentDetailLoadViewModel(
     private val appointmentId: Long,
     private val repository: AppointmentDetailRepository,
-    private val refreshSignal: StateFlow<Int> = AppointmentRefreshSignal.version
+    private val refreshSignal: StateFlow<Int> = AppointmentRefreshSignal.version,
+    private val quietRefreshSignal: StateFlow<Int> = AppointmentRefreshSignal.quietVersion
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<AppointmentDetailLoadState>(AppointmentDetailLoadState.Loading)
     val state: StateFlow<AppointmentDetailLoadState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
+    private var quietJob: Job? = null
 
     init {
         load()
@@ -46,6 +48,29 @@ class AppointmentDetailLoadViewModel(
                     seenVersion = version
                     load()
                 }
+            }
+        }
+        // 다른 사람이 확정 정보를 바꿨다는 소식이 오면 화면은 그대로 두고 바뀐 경우에만 새 값으로 바꾼다.
+        var seenQuietVersion = quietRefreshSignal.value
+        viewModelScope.launch {
+            quietRefreshSignal.collect { version ->
+                if (version != seenQuietVersion) {
+                    seenQuietVersion = version
+                    refreshQuietly()
+                }
+            }
+        }
+    }
+
+    /** 로딩 화면 없이 약속 상세를 다시 받아, 이미 불러온 값과 다를 때만 바꾼다. 불러오는 중이거나 실패하면 아무것도 하지 않는다. */
+    private fun refreshQuietly() {
+        if (_state.value !is AppointmentDetailLoadState.Loaded) return
+        quietJob?.cancel()
+        quietJob = viewModelScope.launch {
+            val result = repository.getAppointmentDetail(appointmentId)
+            val current = _state.value as? AppointmentDetailLoadState.Loaded ?: return@launch
+            if (result is AppointmentDetailResult.Success && result.value != current.detail) {
+                _state.value = AppointmentDetailLoadState.Loaded(result.value)
             }
         }
     }

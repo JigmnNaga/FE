@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
+import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationResult
@@ -88,6 +89,34 @@ class RouteViewModel(
         _uiState.update { state ->
             val open = state.meetingDate.isNullOrBlank() || state.meetingDate == today
             if (state.departureOpen == open) state else state.copy(departureOpen = open)
+        }
+    }
+
+    /**
+     * 약속 상세가 다시 불러와졌다(확정 정보 변경, 멤버 출발 상태 등). 화면 단계와 내 이동 상태, 받아 둔 위치는 그대로 두고
+     * 약속 정보(제목·장소·시각·멤버)만 새 값으로 바꾼다. 장소나 시각이 바뀌었으면 이동수단 후보도 새로 불러온다.
+     * 이미 이동 중이면 후보를 다시 불러오지 않는다.
+     */
+    fun onAppointmentInfoChanged(latest: RouteUiState) {
+        val previous = _uiState.value
+        val meetingChanged = previous.destinationName != latest.destinationName ||
+            previous.meetingTimeLabel != latest.meetingTimeLabel ||
+            previous.meetingDate != latest.meetingDate
+        _uiState.update { state ->
+            state.copy(
+                appointmentTitle = latest.appointmentTitle,
+                memberSummary = latest.memberSummary,
+                destinationName = latest.destinationName,
+                meetingTimeLabel = latest.meetingTimeLabel,
+                meetingDate = latest.meetingDate,
+                members = mergeMembers(state.members, latest.members)
+            )
+        }
+        refreshDepartureOpen()
+        if (meetingChanged) {
+            val state = _uiState.value
+            val start = state.startLocation
+            if (start != null && state.stage != RouteStage.MOVING) loadTravelOptions(start)
         }
     }
 
@@ -219,6 +248,7 @@ class RouteViewModel(
         collectRealtime(realtime.locations(appointmentId), ::onLocationUpdate)
         collectRealtime(realtime.etas(appointmentId), ::onEtaUpdate)
         collectRealtime(realtime.arrivals(appointmentId), ::onArrivalUpdate)
+        collectRealtime(realtime.departures(appointmentId), ::onDepartureUpdate)
         collectRealtime(realtime.sharingEnds(appointmentId), ::onSharingEnd)
         collectRealtime(realtime.errors(), ::onShareError)
     }
@@ -305,6 +335,16 @@ class RouteViewModel(
         } else {
             _uiState.update { state ->
                 state.updateFriend(update.memberId.toString()) { it.asArrived(travelLabels) }
+            }
+        }
+    }
+
+    /** 친구가 출발했다는 소식. 위치를 기다리지 않고 바로 이동 중으로 바꾼다. 이미 이동 중이거나 도착한 친구는 그대로 둔다. */
+    private fun onDepartureUpdate(update: MemberDeparture) {
+        if (isMe(update.memberId)) return
+        _uiState.update { state ->
+            state.updateFriend(update.memberId.toString()) { member ->
+                if (member.status == RouteMemberStatus.NOT_STARTED) member.asMoving(travelLabels) else member
             }
         }
     }
@@ -542,6 +582,23 @@ private fun SearchedPlace.toStartLocation(): RouteStartLocation? {
         latitude = lat,
         longitude = lng
     )
+}
+
+/**
+ * 새로 받은 약속 상세의 멤버 목록을 현재 화면의 멤버 카드에 합친다. 내 카드와, 이미 더 앞선 상태(이동 중·도착)인 친구 카드는
+ * 실시간으로 받은 값을 지키고 이름·이동수단만 새로 맞춘다. 새 멤버는 추가하고 나간 멤버는 뺀다.
+ */
+private fun mergeMembers(
+    current: List<RouteMemberUiState>,
+    latest: List<RouteMemberUiState>
+): List<RouteMemberUiState> = latest.map { fresh ->
+    val old = current.firstOrNull { it.id == fresh.id } ?: return@map fresh
+    when {
+        old.isMe -> old.copy(name = fresh.name)
+        old.status.ordinal >= fresh.status.ordinal ->
+            old.copy(name = fresh.name, plannedTransport = fresh.plannedTransport)
+        else -> fresh.copy(latitude = old.latitude, longitude = old.longitude)
+    }
 }
 
 /** 친구가 이동을 시작했다. 약속 상세가 알려 준 이동수단이 있으면 함께 보여 준다. */

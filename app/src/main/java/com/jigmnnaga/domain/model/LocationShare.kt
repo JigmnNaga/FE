@@ -22,6 +22,12 @@ data class MemberEtaUpdate(
     val isExpectedLate: Boolean? = null
 )
 
+/** 멤버가 출발했다. 서버가 출발을 받아들이는 즉시 보낸다. */
+data class MemberDeparture(
+    val memberId: Long,
+    val departedAt: String? = null
+)
+
 /** 멤버가 약속 장소에 도착했다. */
 data class MemberArrival(
     val memberId: Long,

@@ -492,4 +492,30 @@ class AppointmentChatViewModelTest {
         runCurrent()
         assertEquals(50L, repository.loadCalls.last().first)
     }
+
+
+    @Test
+    fun systemMessageArrivingLive_requestsQuietDetailRefreshOnlyOnce() = runTest(dispatcher) {
+        repository.queued += page(1L)
+        var refreshes = 0
+        val viewModel = AppointmentChatViewModel(
+            appointmentId = 9L,
+            repository = repository,
+            realtime = realtime,
+            memberIdProvider = MyMemberIdProvider { me },
+            pageSize = 30,
+            onSystemMessage = { refreshes++ }
+        )
+        runCurrent()
+
+        realtime.incoming.tryEmit(msg(5, sender = null, unread = null, type = ChatMessageType.SYSTEM))
+        runCurrent()
+        assertEquals(1, refreshes)
+
+        realtime.incoming.tryEmit(msg(5, sender = null, unread = null, type = ChatMessageType.SYSTEM))
+        realtime.incoming.tryEmit(msg(6))
+        runCurrent()
+        assertEquals(1, refreshes)
+        assertEquals(3, viewModel.uiState.value.messages.size)
+    }
 }

@@ -1,5 +1,7 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import com.jigmnnaga.domain.model.MemberDepartureStatus
+import com.jigmnnaga.domain.model.AppointmentTravelMode
 import com.jigmnnaga.domain.model.AppointmentAttendanceStatus
 import com.jigmnnaga.domain.model.AppointmentDateSelectionType
 import com.jigmnnaga.domain.model.AppointmentDetail
@@ -112,5 +114,64 @@ class RouteUiMapperTest {
         val state = detail().toRouteUiState("3명", labels, myMemberId = 1L)
 
         assertEquals("2026-11-20", state.meetingDate)
+    }
+
+
+    private fun withStatuses(vararg statuses: Pair<Long, MemberDepartureStatus>): AppointmentDetail {
+        val base = detail()
+        val byId = statuses.toMap()
+        return base.copy(
+            members = base.members.map {
+                it.copy(
+                    departureStatus = byId[it.memberId] ?: MemberDepartureStatus.BEFORE_DEPARTURE,
+                    travelMode = if (it.memberId == 2L) AppointmentTravelMode.SUBWAY else null
+                )
+            }
+        )
+    }
+
+    @Test
+    fun `출발한 친구는 이동 중으로 이동수단과 함께 그린다`() {
+        val state = withStatuses(2L to MemberDepartureStatus.DEPARTED)
+            .toRouteUiState("3명", labels, myMemberId = 1L)
+
+        val friend = state.members.single { it.id == "2" }
+        assertEquals(RouteMemberStatus.MOVING, friend.status)
+        assertEquals(null, friend.statusLabel)
+        assertEquals("지하철로 이동 중", friend.description)
+        assertEquals(RouteTransport.SUBWAY, friend.transport)
+        assertEquals(RouteMemberStatus.NOT_STARTED, state.members.single { it.id == "3" }.status)
+    }
+
+    @Test
+    fun `도착한 친구는 도착 완료로 그린다`() {
+        val state = withStatuses(3L to MemberDepartureStatus.ARRIVED)
+            .toRouteUiState("3명", labels, myMemberId = 1L)
+
+        val friend = state.members.single { it.id == "3" }
+        assertEquals(RouteMemberStatus.ARRIVED, friend.status)
+        assertEquals("도착 완료", friend.description)
+        assertEquals(null, friend.statusLabel)
+    }
+
+    @Test
+    fun `출발 상태를 모르는 친구는 출발 전으로 둔다`() {
+        val state = withStatuses(2L to MemberDepartureStatus.UNKNOWN)
+            .toRouteUiState("3명", labels, myMemberId = 1L)
+
+        val friend = state.members.single { it.id == "2" }
+        assertEquals(RouteMemberStatus.NOT_STARTED, friend.status)
+        assertEquals("미출발", friend.statusLabel)
+        assertEquals("아직 출발 전이에요", friend.description)
+    }
+
+    @Test
+    fun `내 카드는 서버의 출발 상태와 상관없이 출발 전으로 시작한다`() {
+        val state = withStatuses(1L to MemberDepartureStatus.DEPARTED)
+            .toRouteUiState("3명", labels, myMemberId = 1L)
+
+        val me = state.members.single { it.isMe }
+        assertEquals(RouteMemberStatus.NOT_STARTED, me.status)
+        assertEquals("이동 경로를 설정해주세요.", me.description)
     }
 }
