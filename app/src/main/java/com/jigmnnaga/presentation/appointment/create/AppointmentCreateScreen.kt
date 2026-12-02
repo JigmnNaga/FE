@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.create
 
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -1276,18 +1277,12 @@ private fun SuccessMark(
             .background(background),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(22.dp)) {
-            val path = Path().apply {
-                moveTo(size.width * 0.18f, size.height * 0.52f)
-                lineTo(size.width * 0.42f, size.height * 0.75f)
-                lineTo(size.width * 0.84f, size.height * 0.25f)
-            }
-            drawPath(
-                path = path,
-                color = checkColor,
-                style = Stroke(width = 2.dp.toPx())
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.check),
+            contentDescription = null,
+            modifier = Modifier.size(26.dp),
+            colorFilter = ColorFilter.tint(checkColor)
+        )
     }
 }
 
@@ -1458,8 +1453,8 @@ private fun AppointmentCalendar(
                     enabled = canGoPrevious,
                     width = 32.dp,
                     height = 32.dp,
-                    text = "‹",
-                    textSize = 22.sp,
+                    icon = painterResource(R.drawable.chevron_left),
+                    iconSize = 18.dp,
                     backgroundColor = AppColors.MainGreen.Green200,
                     contentColor = AppColors.MainGreen.Green900
                 )
@@ -1473,8 +1468,8 @@ private fun AppointmentCalendar(
                     onClick = { onMonthChange(displayedMonth.shiftMonth(1)) },
                     width = 32.dp,
                     height = 32.dp,
-                    text = "›",
-                    textSize = 22.sp,
+                    icon = painterResource(R.drawable.details),
+                    iconSize = 18.dp,
                     backgroundColor = AppColors.MainGreen.Green200,
                     contentColor = AppColors.MainGreen.Green900
                 )

@@ -420,9 +420,16 @@ private fun StatsRow(
                 label = "제때 도착",
                 count = onTimeCount
             )
-            // 지각: Canvas 원형 X (22dp)
+            // 지각: late_arrival (22dp, DE late_arrival)
             StatItem(
-                icon = { CircleXIcon() },
+                icon = {
+                    Image(
+                        painter = painterResource(R.drawable.late_arrival),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        colorFilter = ColorFilter.tint(AppColors.Monotone.SoftBlack)
+                    )
+                },
                 label = "지각",
                 count = lateCount
             )
@@ -541,44 +548,6 @@ private fun StatItem(
                 lineHeight = 33.sp
             ),
             color = AppColors.MainGreen.Green700
-        )
-    }
-}
-
-/** 지각 아이콘: Canvas로 그린 원형 + X 마크 (22dp, Figma late_arrival 대응). */
-@Composable
-private fun CircleXIcon(
-    modifier: Modifier = Modifier,
-    color: Color = AppColors.Monotone.SoftBlack
-) {
-    Canvas(modifier = modifier.size(22.dp)) {
-        val strokeWidthPx = 1.5.dp.toPx()
-        val radius = size.minDimension / 2f - strokeWidthPx / 2f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-
-        // 원형 테두리
-        drawCircle(
-            color = color,
-            radius = radius,
-            style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
-        )
-
-        // X 마크 (두 대각선)
-        val xOffset = radius * 0.33f
-        drawLine(
-            color = color,
-            start = Offset(cx - xOffset, cy - xOffset),
-            end = Offset(cx + xOffset, cy + xOffset),
-            strokeWidth = strokeWidthPx,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(cx + xOffset, cy - xOffset),
-            end = Offset(cx - xOffset, cy + xOffset),
-            strokeWidth = strokeWidthPx,
-            cap = StrokeCap.Round
         )
     }
 }

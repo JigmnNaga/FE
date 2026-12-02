@@ -1,5 +1,7 @@
 package com.jigmnnaga.presentation.mypage.location
 
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -265,10 +267,11 @@ private fun AddButton(enabled: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "+",
-            style = MaterialTheme.typography.titleMedium.sized(20, 27, FontWeight.Bold),
-            color = color
+        Image(
+            painter = painterResource(R.drawable.plus),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            colorFilter = ColorFilter.tint(color)
         )
         Text(
             text = stringResource(R.string.default_location_add),

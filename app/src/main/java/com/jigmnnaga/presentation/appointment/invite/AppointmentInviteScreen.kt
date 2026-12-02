@@ -1,5 +1,8 @@
 package com.jigmnnaga.presentation.appointment.invite
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Image
 import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -335,24 +338,12 @@ private fun ResultMark(accepted: Boolean) {
             .testTag(if (accepted) "invite-accepted-mark" else "invite-declined-mark"),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(30.dp)) {
-            val path = Path()
-            if (accepted) {
-                path.moveTo(size.width * 0.16f, size.height * 0.52f)
-                path.lineTo(size.width * 0.41f, size.height * 0.76f)
-                path.lineTo(size.width * 0.84f, size.height * 0.25f)
-            } else {
-                path.moveTo(size.width * 0.24f, size.height * 0.24f)
-                path.lineTo(size.width * 0.76f, size.height * 0.76f)
-                path.moveTo(size.width * 0.76f, size.height * 0.24f)
-                path.lineTo(size.width * 0.24f, size.height * 0.76f)
-            }
-            drawPath(
-                path = path,
-                color = if (accepted) AppColors.MainGreen.Green900 else AppColors.Danger.Red600,
-                style = Stroke(width = 2.5.dp.toPx())
-            )
-        }
+        Image(
+            painter = painterResource(if (accepted) R.drawable.check else R.drawable.close),
+            contentDescription = null,
+            modifier = Modifier.size(34.dp),
+            colorFilter = ColorFilter.tint(if (accepted) AppColors.MainGreen.Green900 else AppColors.Danger.Red600)
+        )
     }
 }
 
