@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.schedule
 
+import androidx.compose.ui.graphics.ColorFilter
 import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -908,18 +909,12 @@ private fun CompletionContent(state: AppointmentDateTimeUiState, modifier: Modif
             modifier = Modifier.size(56.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(24.dp)) {
-                    val check = Path().apply {
-                        moveTo(size.width * 0.2f, size.height * 0.52f)
-                        lineTo(size.width * 0.43f, size.height * 0.74f)
-                        lineTo(size.width * 0.82f, size.height * 0.28f)
-                    }
-                    drawPath(
-                        path = check,
-                        color = AppColors.MainGreen.Green700,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
+                Image(
+                    painter = painterResource(R.drawable.check),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    colorFilter = ColorFilter.tint(AppColors.MainGreen.Green700)
+                )
             }
         }
         Spacer(Modifier.height(AppDimens.Spacing16))

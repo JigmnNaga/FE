@@ -792,7 +792,7 @@ private fun ManageRow(
                     color = AppColors.MainGreen.Green700
                 )
             }
-            Box { Text(text = "›", style = MaterialTheme.typography.titleMedium, color = AppColors.Monotone.Gray500) }
+            Image(painter = painterResource(R.drawable.details), contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }

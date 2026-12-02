@@ -267,7 +267,7 @@ private fun PersonalSettingsSection(
         SectionHeading(text = stringResource(R.string.participant_room_my_settings))
         ManagementCard {
             SettingRow(
-                icon = R.drawable.check_circle,
+                icon = R.drawable.participation_confirm,
                 title = stringResource(R.string.participant_room_edit_availability),
                 subtitle = state.myAvailabilitySummary.orEmpty(),
                 showChevron = true,
@@ -385,9 +385,9 @@ private fun SettingRow(
         trailing?.invoke()
         if (showChevron) {
             Image(
-                painter = painterResource(R.drawable.chevron_right),
+                painter = painterResource(R.drawable.details),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
     }
