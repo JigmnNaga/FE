@@ -34,7 +34,8 @@ class NotificationScreenTest {
         onBackClick: () -> Unit = {},
         onTabSelect: (NotificationTab) -> Unit = {},
         onInviteConfirmClick: (Long) -> Unit = {},
-        onActivityClick: (Long) -> Unit = {}
+        onActivityClick: (Long) -> Unit = {},
+        onInviteCodeClick: () -> Unit = {}
     ) {
         composeRule.setContent {
             JigmnnagaTheme {
@@ -43,7 +44,8 @@ class NotificationScreenTest {
                     onBackClick = onBackClick,
                     onTabSelect = onTabSelect,
                     onInviteConfirmClick = onInviteConfirmClick,
-                    onActivityClick = onActivityClick
+                    onActivityClick = onActivityClick,
+                    onInviteCodeClick = onInviteCodeClick
                 )
             }
         }
@@ -57,6 +59,32 @@ class NotificationScreenTest {
         composeRule.onNodeWithText("미확인").assertIsDisplayed()
         composeRule.onNodeWithTag("notification-invite-confirm-1").assertIsDisplayed()
         composeRule.onNodeWithText("이미 처리된 초대예요").assertIsDisplayed()
+    }
+
+    @Test
+    fun inviteTabShowsInviteCodeEntryCardEvenWhenEmpty() {
+        show(NotificationUiState())
+
+        composeRule.onNodeWithTag("notification-invite-code-card").assertIsDisplayed()
+        composeRule.onNodeWithText("초대 코드가 있나요?").assertIsDisplayed()
+        composeRule.onNodeWithText("받은 코드로 바로 약속에 참여할 수 있어요").assertIsDisplayed()
+    }
+
+    @Test
+    fun inviteCodeButtonForwardsClick() {
+        var clicked = 0
+        show(NotificationUiState(invites = invites), onInviteCodeClick = { clicked++ })
+
+        composeRule.onNodeWithTag("notification-invite-code-button").performClick()
+
+        assertEquals(1, clicked)
+    }
+
+    @Test
+    fun activityTabHidesInviteCodeEntryCard() {
+        show(NotificationUiState(selectedTab = NotificationTab.ACTIVITY, activities = activities))
+
+        composeRule.onNodeWithTag("notification-invite-code-card").assertDoesNotExist()
     }
 
     @Test

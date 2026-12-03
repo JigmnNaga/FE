@@ -75,6 +75,8 @@ import com.jigmnnaga.presentation.appointment.hostconfirmation.HostConfirmationU
 import com.jigmnnaga.presentation.appointment.hostconfirmation.formatConfirmedDateTime
 import com.jigmnnaga.presentation.appointment.hostconfirmation.HostConfirmationViewModel
 import com.jigmnnaga.presentation.appointment.invite.AppointmentInviteRoute
+import com.jigmnnaga.presentation.appointment.invitecode.InviteCodeInputRoute
+import com.jigmnnaga.presentation.appointment.invitecode.InviteCodeInputViewModel
 import com.jigmnnaga.presentation.appointment.manage.AppointmentManageRoute
 import com.jigmnnaga.presentation.appointment.manage.AppointmentManageViewModel
 import com.jigmnnaga.presentation.appointment.invite.AppointmentInviteViewModel
@@ -118,6 +120,10 @@ data class AppointmentCreateFromPreviousDestination(
 /** 초대 수락 화면(APT-002). 초대 링크의 코드를 인자로 받는다. */
 @Serializable
 data class AppointmentInviteDestination(val inviteCode: String)
+
+/** 초대 코드 직접 입력 화면(APT-002-04). 알림 > 초대 탭에서 들어오며, 유효한 코드면 초대 화면으로 넘어간다. */
+@Serializable
+data object InviteCodeInputDestination
 
 /**
  * 약속방. 약속 ID를 인자로 받고, 내 역할에 따라 방장 약속방(APT-004)이나 참여자 약속방(APT-005)을 보여 준다.
@@ -192,6 +198,28 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                     )
                 },
                 onReturnHome = { navigator.navigateToHome() }
+            )
+        }
+
+        builder.composable<InviteCodeInputDestination> {
+            val applicationContext = LocalContext.current.applicationContext
+            val viewModel: InviteCodeInputViewModel = viewModel(
+                factory = remember { inviteCodeInputViewModelFactory(applicationContext) }
+            )
+            InviteCodeInputRoute(
+                viewModel = viewModel,
+                onBack = { navigator.navigateBack() },
+                // 코드가 확인되면 기존 초대 화면으로 넘기고, 입력 화면은 백스택에서 뺀다.
+                onOpenInvite = { inviteCode ->
+                    navigator.navigate(
+                        destination = AppointmentInviteDestination(inviteCode),
+                        options = AppNavigationOptions(
+                            popUpTo = InviteCodeInputDestination,
+                            inclusive = true
+                        )
+                    )
+                },
+                onLoginRequired = { resume -> navigator.requestLogin(resume) }
             )
         }
 
@@ -810,6 +838,13 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                 navigator.navigate(AppointmentRoomDestination(appointmentId))
             }
         )
+    }
+
+    private fun inviteCodeInputViewModelFactory(context: Context) = viewModelFactory {
+        initializer {
+            val entryPoint = EntryPointAccessors.fromApplication(context, InviteEntryPoint::class.java)
+            InviteCodeInputViewModel(entryPoint.appointmentInviteRepository())
+        }
     }
 
     private fun inviteViewModelFactory(context: Context) = viewModelFactory {
