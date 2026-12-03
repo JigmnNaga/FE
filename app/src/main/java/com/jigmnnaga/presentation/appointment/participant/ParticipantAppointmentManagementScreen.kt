@@ -57,7 +57,8 @@ fun ParticipantAppointmentManagementScreen(
     onEditAvailabilityClick: () -> Unit,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     onLeaveAppointmentClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onConfirmationClick: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -84,7 +85,7 @@ fun ParticipantAppointmentManagementScreen(
         ) {
             AppointmentInfoSection(state)
             MembersSection(state)
-            PersonalSettingsSection(state, onEditAvailabilityClick, onNotificationsEnabledChange)
+            PersonalSettingsSection(state, onEditAvailabilityClick, onConfirmationClick, onNotificationsEnabledChange)
             LeaveCard(onLeaveAppointmentClick)
         }
     }
@@ -261,6 +262,7 @@ private fun MemberItem(member: ParticipantRoomMemberUiState, isConfirmed: Boolea
 private fun PersonalSettingsSection(
     state: ParticipantAppointmentManagementUiState,
     onEditAvailabilityClick: () -> Unit,
+    onConfirmationClick: () -> Unit,
     onNotificationsEnabledChange: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)) {
@@ -275,6 +277,19 @@ private fun PersonalSettingsSection(
                 modifier = Modifier.testTag("participant-room-edit-availability")
             )
             CardDivider()
+            // 약속이 확정된 뒤에만 보인다. 누르면 약속 최종 확인 화면(APT-005-05)에서 참석 여부를 고른다.
+            if (state.isConfirmed) {
+                SettingRow(
+                    icon = R.drawable.members,
+                    title = stringResource(R.string.participant_management_item_confirmation),
+                    subtitle = state.myConfirmationSummary
+                        ?: stringResource(R.string.participant_management_item_confirmation_pending),
+                    showChevron = true,
+                    onClick = onConfirmationClick,
+                    modifier = Modifier.testTag("participant-room-confirmation")
+                )
+                CardDivider()
+            }
             SettingRow(
                 icon = R.drawable.bell,
                 title = stringResource(R.string.participant_room_notifications),

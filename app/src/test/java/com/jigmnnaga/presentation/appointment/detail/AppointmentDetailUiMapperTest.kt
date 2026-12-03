@@ -244,6 +244,36 @@ class AppointmentDetailUiMapperTest {
     }
 
     @Test
+    fun `확정 확인 화면에 참여자 응답 현황이 담긴다`() {
+        val state = detail(confirmed = true).toFinalConfirmationUiState(labels)
+
+        assertEquals(setOf("나", "태양", "하은"), state.members.map { it.name }.toSet())
+        assertEquals(
+            mapOf("나" to true, "태양" to true, "하은" to false),
+            state.members.associate { it.name to it.hasResponded }
+        )
+        assertEquals(listOf("나"), state.members.filter { it.isCurrentUser }.map { it.name })
+    }
+
+    @Test
+    fun `참여자 약속방 관리에 내 참석 응답이 참여 의사 확정 요약으로 담긴다`() {
+        assertEquals(
+            "참석",
+            detail(confirmed = true, myAttendance = AppointmentAttendanceStatus.ATTENDING)
+                .toParticipantManagementUiState(labels).myConfirmationSummary
+        )
+        assertEquals(
+            "불참",
+            detail(confirmed = true, myAttendance = AppointmentAttendanceStatus.NOT_ATTENDING)
+                .toParticipantManagementUiState(labels).myConfirmationSummary
+        )
+        assertNull(
+            detail(confirmed = true, myAttendance = AppointmentAttendanceStatus.PENDING)
+                .toParticipantManagementUiState(labels).myConfirmationSummary
+        )
+    }
+
+    @Test
     fun `확정 정보가 없으면 자리표시 문구가 들어가고 응답 전이면 선택이 비어 있다`() {
         val state = detail(confirmedDate = null, confirmedTime = null).toFinalConfirmationUiState(labels)
 

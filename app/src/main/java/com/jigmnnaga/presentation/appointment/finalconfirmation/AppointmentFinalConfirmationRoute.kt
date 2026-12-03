@@ -44,7 +44,7 @@ fun AppointmentFinalConfirmationRoute(
             }
             AppointmentFinalConfirmationNotice.LOGIN_REQUIRED -> {
                 viewModel.clearNotice()
-                onLoginRequired(viewModel::onConfirm)
+                onLoginRequired(viewModel::resumeAfterLogin)
                 null
             }
             AppointmentFinalConfirmationNotice.NOT_PARTICIPANT -> R.string.final_confirmation_not_participant
@@ -64,8 +64,7 @@ fun AppointmentFinalConfirmationRoute(
     val actions = remember(viewModel, onExit) {
         AppointmentFinalConfirmationActions(
             onBack = onExit,
-            onAttendanceChoiceChange = viewModel::onAttendanceChoiceChange,
-            onConfirm = viewModel::onConfirm
+            onRespond = viewModel::onRespond
         )
     }
 

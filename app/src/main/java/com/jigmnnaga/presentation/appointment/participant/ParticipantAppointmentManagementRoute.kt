@@ -23,6 +23,7 @@ import com.jigmnnaga.presentation.appointment.manage.ManageConfirmDialog
  * 참여자 약속방 관리 화면(APT-005-02·06)과 [ParticipantAppointmentManagementViewModel]을 연결한다.
  *
  * @param onEditAvailabilityClick 희망 날짜·시간 수정 화면으로 이동한다.
+ * @param onConfirmationClick 약속 최종 확인 화면으로 이동한다. 약속이 확정된 뒤에만 눌린다.
  * @param onLeft 약속방을 나간 뒤 호출한다. 나간 약속방으로 돌아갈 수 없으므로 홈 등으로 보낸다.
  * @param onLoginRequired 로그인이 필요할 때 호출한다. 로그인에 성공하면 실행할 일을 인자로 넘긴다.
  */
@@ -33,7 +34,8 @@ fun ParticipantAppointmentManagementRoute(
     onEditAvailabilityClick: () -> Unit,
     onLeft: () -> Unit,
     onLoginRequired: (resume: () -> Unit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onConfirmationClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val notice by viewModel.notice.collectAsState()
@@ -68,6 +70,7 @@ fun ParticipantAppointmentManagementRoute(
             state = state.management,
             onBackClick = onBackClick,
             onEditAvailabilityClick = onEditAvailabilityClick,
+            onConfirmationClick = onConfirmationClick,
             onNotificationsEnabledChange = viewModel::onNotificationsEnabledChange,
             onLeaveAppointmentClick = viewModel::requestLeave
         )
