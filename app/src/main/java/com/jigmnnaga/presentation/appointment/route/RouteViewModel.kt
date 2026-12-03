@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
  * @param movingTickMillis 이동 중 남은 시간을 다시 계산하는 간격
  * @param locationRealtime 실시간 위치 공유 연결
  * @param locationUpdates 이동 중 내 위치 변화
+ * @param addressResolver 현재 위치 좌표를 주소로 바꾸는 도구. 없거나 실패하면 주소 없이 "현재 위치"만 보여 준다.
  * @param locationSendIntervalMillis 내 위치를 서버에 보내는 최소 간격(서버는 1초 안의 반복 전송을 거절한다)
  */
 class RouteViewModel(
@@ -60,7 +61,8 @@ class RouteViewModel(
     private val movingTickMillis: Long = DEFAULT_MOVING_TICK_MILLIS,
     private val locationRealtime: LocationRealtime? = null,
     private val locationUpdates: CurrentLocationUpdates? = null,
-    private val locationSendIntervalMillis: Long = DEFAULT_LOCATION_SEND_MILLIS
+    private val locationSendIntervalMillis: Long = DEFAULT_LOCATION_SEND_MILLIS,
+    private val addressResolver: CurrentAddressResolver? = null
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(initialState)
     val uiState: StateFlow<RouteUiState> = _uiState.asStateFlow()
@@ -286,6 +288,11 @@ class RouteViewModel(
         if (granted && ended && state.stage == RouteStage.MOVING && state.moving?.hasArrived == false) {
             startLocationSharing()
         }
+        // 설정 화면에서 돌아왔을 때: 선택 화면이 열려 있고 위치를 못 가져온 상태면 자동으로 다시 조회한다.
+        val picker = state.startPicker
+        if (granted && picker.isOpen && picker.current == null && picker.currentStatus in RetryableCurrentStatuses) {
+            requestCurrentLocation()
+        }
     }
 
     private fun stopLocationSharing() {
@@ -481,7 +488,10 @@ class RouteViewModel(
         currentLocationJob = viewModelScope.launch {
             val coordinates = provider.current()
             if (coordinates == null) {
-                setCurrentStatus(RouteCurrentLocationStatus.FAILED)
+                setCurrentStatus(
+                    if (provider.isLocationEnabled()) RouteCurrentLocationStatus.FAILED
+                    else RouteCurrentLocationStatus.LOCATION_OFF
+                )
             } else {
                 val current = RouteStartLocation(
                     id = CURRENT_LOCATION_ID,
@@ -496,6 +506,30 @@ class RouteViewModel(
                             current = current,
                             currentStatus = RouteCurrentLocationStatus.IDLE,
                             selected = if (state.startPicker.isOpen) current else state.startPicker.selected
+                        )
+                    )
+                }
+                resolveCurrentAddress(coordinates)
+            }
+        }
+    }
+
+    /** 현재 위치 좌표의 주소를 찾아 카드 보조 문구로 채운다. 못 찾으면 그대로 둔다. */
+    private fun resolveCurrentAddress(coordinates: RouteCoordinates) {
+        val resolver = addressResolver ?: return
+        viewModelScope.launch {
+            val address = resolver.resolve(coordinates.latitude, coordinates.longitude) ?: return@launch
+            _uiState.update { state ->
+                val picker = state.startPicker
+                val current = picker.current
+                if (current == null || current.latitude != coordinates.latitude || current.longitude != coordinates.longitude) {
+                    state
+                } else {
+                    val withAddress = current.copy(detail = address)
+                    state.copy(
+                        startPicker = picker.copy(
+                            current = withAddress,
+                            selected = if (picker.selected?.id == current.id) withAddress else picker.selected
                         )
                     )
                 }
@@ -553,6 +587,11 @@ class RouteViewModel(
         const val DEFAULT_MOVING_TICK_MILLIS = 30_000L
         const val DEFAULT_LOCATION_SEND_MILLIS = 5_000L
         const val CURRENT_LOCATION_ID = "current"
+        val RetryableCurrentStatuses = setOf(
+            RouteCurrentLocationStatus.FAILED,
+            RouteCurrentLocationStatus.LOCATION_OFF,
+            RouteCurrentLocationStatus.PERMISSION_DENIED
+        )
         const val BASIC_LOCATION_ID_PREFIX = "basic-"
     }
 }

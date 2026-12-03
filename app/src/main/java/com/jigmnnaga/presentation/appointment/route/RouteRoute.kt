@@ -86,6 +86,8 @@ fun RouteRoute(
                 state = state.startPicker,
                 onBackClick = viewModel::onCloseStartPicker,
                 onSelect = viewModel::onSelectStartCandidate,
+                onOpenLocationSettings = { context.openLocationSettings() },
+                onOpenAppSettings = { context.openAppSettings() },
                 onCurrentLocationClick = {
                     if (context.hasLocationPermission()) {
                         viewModel.onCurrentLocationClick()

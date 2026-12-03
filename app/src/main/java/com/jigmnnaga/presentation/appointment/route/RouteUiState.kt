@@ -99,8 +99,8 @@ data class RouteStartLocation(
     val hasCoordinates: Boolean get() = latitude != null && longitude != null
 }
 
-/** 현재 위치를 가져오는 중이거나 실패한 이유. */
-enum class RouteCurrentLocationStatus { IDLE, LOADING, FAILED, PERMISSION_DENIED }
+/** 현재 위치를 가져오는 중이거나 실패한 이유. FAILED는 시간 초과 등, LOCATION_OFF는 기기 위치 서비스 꺼짐. */
+enum class RouteCurrentLocationStatus { IDLE, LOADING, FAILED, LOCATION_OFF, PERMISSION_DENIED }
 
 /** 장소 검색 진행 상태. */
 enum class RouteSearchStatus { IDLE, LOADING, EMPTY, FAILED }

@@ -52,6 +52,7 @@ import com.jigmnnaga.presentation.appointment.detail.toHostRoomUiState
 import com.jigmnnaga.presentation.appointment.detail.toMemberResponses
 import com.jigmnnaga.presentation.appointment.detail.toParticipantManagementUiState
 import com.jigmnnaga.presentation.appointment.detail.toParticipantRoomUiState
+import com.jigmnnaga.presentation.appointment.route.AndroidCurrentAddressResolver
 import com.jigmnnaga.presentation.appointment.route.AndroidCurrentLocationProvider
 import com.jigmnnaga.presentation.appointment.route.AndroidCurrentLocationUpdates
 import com.jigmnnaga.presentation.appointment.route.RouteRoute
@@ -713,6 +714,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                                     .fromApplication(applicationContext, PlaceSearchEntryPoint::class.java)
                                     .placeSearchRepository(),
                                 currentLocationProvider = AndroidCurrentLocationProvider(applicationContext),
+                                addressResolver = AndroidCurrentAddressResolver(applicationContext),
                                 currentLocationName = currentLocationName,
                                 appointmentId = appointmentId,
                                 travelRepository = EntryPointAccessors

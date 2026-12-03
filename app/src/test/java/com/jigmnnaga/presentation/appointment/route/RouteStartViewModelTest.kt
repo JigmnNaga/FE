@@ -77,13 +77,17 @@ class RouteStartViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun vm() = RouteViewModel(
+    private fun vm(
+        provider: CurrentLocationProvider = CurrentLocationProvider { coordinates },
+        resolver: CurrentAddressResolver? = null
+    ) = RouteViewModel(
         initialState = RouteSampleData.selecting,
         memberLocationRepository = locations,
         placeSearchRepository = search,
-        currentLocationProvider = { coordinates },
+        currentLocationProvider = provider,
         currentLocationName = "현재 위치",
-        searchDebounceMillis = 300L
+        searchDebounceMillis = 300L,
+        addressResolver = resolver
     )
 
     private fun TestScope.finishSearch() {
@@ -192,6 +196,85 @@ class RouteStartViewModelTest {
         val picker = vm.uiState.value.startPicker
         assertEquals(RouteCurrentLocationStatus.FAILED, picker.currentStatus)
         assertNull(picker.selected)
+    }
+
+    @Test
+    fun `현재 위치를 가져오면 주소를 찾아 보조 문구로 채운다`() = runTest(dispatcher) {
+        val vm = vm(resolver = CurrentAddressResolver { _, _ -> "서울 서초구 서운로 178" })
+        vm.onOpenStartPicker()
+        vm.requestCurrentLocation()
+        runCurrent()
+
+        val picker = vm.uiState.value.startPicker
+        assertEquals("서울 서초구 서운로 178", picker.current?.detail)
+        assertEquals("서울 서초구 서운로 178", picker.selected?.detail)
+        assertTrue(picker.canConfirm)
+    }
+
+    @Test
+    fun `주소를 찾지 못해도 현재 위치는 그대로 고를 수 있다`() = runTest(dispatcher) {
+        val vm = vm(resolver = CurrentAddressResolver { _, _ -> null })
+        vm.onOpenStartPicker()
+        vm.requestCurrentLocation()
+        runCurrent()
+
+        val picker = vm.uiState.value.startPicker
+        assertNull(picker.current?.detail)
+        assertTrue(picker.canConfirm)
+    }
+
+    @Test
+    fun `위치 서비스가 꺼져 있으면 꺼짐 상태로 표시한다`() = runTest(dispatcher) {
+        val vm = vm(provider = object : CurrentLocationProvider {
+            override suspend fun current(): RouteCoordinates? = null
+            override fun isLocationEnabled() = false
+        })
+        vm.onOpenStartPicker()
+        vm.requestCurrentLocation()
+        runCurrent()
+
+        assertEquals(RouteCurrentLocationStatus.LOCATION_OFF, vm.uiState.value.startPicker.currentStatus)
+    }
+
+    @Test
+    fun `실패 상태에서 설정을 바꾸고 돌아오면 자동으로 다시 조회한다`() = runTest(dispatcher) {
+        coordinates = null
+        val vm = vm()
+        vm.onOpenStartPicker()
+        vm.requestCurrentLocation()
+        runCurrent()
+        assertEquals(RouteCurrentLocationStatus.FAILED, vm.uiState.value.startPicker.currentStatus)
+
+        coordinates = RouteCoordinates(37.4979, 127.0276)
+        vm.onLocationPermissionChecked(true)
+        runCurrent()
+
+        val picker = vm.uiState.value.startPicker
+        assertEquals(RouteCurrentLocationStatus.IDLE, picker.currentStatus)
+        assertEquals("current", picker.selected?.id)
+    }
+
+    @Test
+    fun `권한 거부 상태에서 권한을 허용하고 돌아오면 자동으로 다시 조회한다`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.onOpenStartPicker()
+        vm.onCurrentLocationPermissionDenied()
+
+        vm.onLocationPermissionChecked(true)
+        runCurrent()
+
+        assertEquals("current", vm.uiState.value.startPicker.selected?.id)
+    }
+
+    @Test
+    fun `아직 조회한 적 없으면 돌아와도 자동 조회하지 않는다`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.onOpenStartPicker()
+        vm.onLocationPermissionChecked(true)
+        runCurrent()
+
+        assertEquals(RouteCurrentLocationStatus.IDLE, vm.uiState.value.startPicker.currentStatus)
+        assertNull(vm.uiState.value.startPicker.current)
     }
 
     @Test

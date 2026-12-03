@@ -40,7 +40,9 @@ class RouteStartPickerScreenTest {
     private fun setPicker(
         initial: RouteStartPickerUiState,
         onConfirm: () -> Unit = {},
-        onCurrent: () -> Unit = {}
+        onCurrent: () -> Unit = {},
+        onLocationSettings: () -> Unit = {},
+        onAppSettings: () -> Unit = {}
     ) {
         val state = mutableStateOf(initial)
         composeRule.setContent {
@@ -51,7 +53,9 @@ class RouteStartPickerScreenTest {
                     onSelect = { state.value = state.value.copy(selected = it) },
                     onCurrentLocationClick = onCurrent,
                     onQueryChange = { state.value = state.value.copy(query = it) },
-                    onConfirm = onConfirm
+                    onConfirm = onConfirm,
+                    onOpenLocationSettings = onLocationSettings,
+                    onOpenAppSettings = onAppSettings
                 )
             }
         }
@@ -99,5 +103,46 @@ class RouteStartPickerScreenTest {
         composeRule.onNodeWithText("위치 권한을 허용하면 현재 위치에서 출발할 수 있어요.").assertExists()
         composeRule.onNodeWithTag("route-start-option-current").performClick()
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun failedStateShowsRetryAndLocationSettingsButtons() {
+        var retries = 0
+        var settings = 0
+        setPicker(
+            RouteStartPickerUiState(isOpen = true, currentStatus = RouteCurrentLocationStatus.FAILED),
+            onCurrent = { retries++ },
+            onLocationSettings = { settings++ }
+        )
+        composeRule.onNodeWithTag("route-start-current-retry").performClick()
+        composeRule.onNodeWithTag("route-start-current-location-settings").performClick()
+        assertEquals(1, retries)
+        assertEquals(1, settings)
+    }
+
+    @Test
+    fun locationOffStateShowsGuideAndButtons() {
+        setPicker(RouteStartPickerUiState(isOpen = true, currentStatus = RouteCurrentLocationStatus.LOCATION_OFF))
+        composeRule.onNodeWithText("위치 서비스가 꺼져 있어요. 위치 설정을 켜 주세요.").assertExists()
+        composeRule.onNodeWithTag("route-start-current-retry").assertExists()
+        composeRule.onNodeWithTag("route-start-current-location-settings").assertExists()
+    }
+
+    @Test
+    fun deniedStateAllowButtonOpensAppSettings() {
+        var appSettings = 0
+        setPicker(
+            RouteStartPickerUiState(isOpen = true, currentStatus = RouteCurrentLocationStatus.PERMISSION_DENIED),
+            onAppSettings = { appSettings++ }
+        )
+        composeRule.onNodeWithTag("route-start-current-allow").performClick()
+        assertEquals(1, appSettings)
+    }
+
+    @Test
+    fun loadingStateHasNoActionButtons() {
+        setPicker(RouteStartPickerUiState(isOpen = true, currentStatus = RouteCurrentLocationStatus.LOADING))
+        composeRule.onNodeWithText("현재 위치를 확인하고 있어요.").assertExists()
+        composeRule.onNodeWithTag("route-start-current-retry").assertDoesNotExist()
     }
 }
