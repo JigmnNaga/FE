@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,7 +62,9 @@ fun RouteStartPickerScreen(
     onCurrentLocationClick: () -> Unit,
     onQueryChange: (String) -> Unit,
     onConfirm: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenLocationSettings: () -> Unit = {},
+    onOpenAppSettings: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -80,7 +84,7 @@ fun RouteStartPickerScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             BasicLocationsSection(state, onSelect)
-            CurrentLocationSection(state, onCurrentLocationClick)
+            CurrentLocationSection(state, onCurrentLocationClick, onOpenLocationSettings, onOpenAppSettings)
             SearchSection(state, onSelect, onQueryChange)
         }
         AppButton(
@@ -137,21 +141,73 @@ private fun BasicLocationsSection(state: RouteStartPickerUiState, onSelect: (Rou
 }
 
 @Composable
-private fun CurrentLocationSection(state: RouteStartPickerUiState, onCurrentLocationClick: () -> Unit) {
+private fun CurrentLocationSection(
+    state: RouteStartPickerUiState,
+    onCurrentLocationClick: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
+    onOpenAppSettings: () -> Unit
+) {
     SectionTitle(stringResource(R.string.route_start_current_title))
     val current = state.current
+    val status = state.currentStatus
     LocationCard(
         title = current?.name ?: stringResource(R.string.route_start_current_title),
         detail = when (state.currentStatus) {
             RouteCurrentLocationStatus.LOADING -> stringResource(R.string.route_start_current_loading)
             RouteCurrentLocationStatus.FAILED -> stringResource(R.string.route_start_current_failed)
+            RouteCurrentLocationStatus.LOCATION_OFF -> stringResource(R.string.route_start_current_location_off)
             RouteCurrentLocationStatus.PERMISSION_DENIED -> stringResource(R.string.route_start_current_denied)
-            RouteCurrentLocationStatus.IDLE -> null
+            RouteCurrentLocationStatus.IDLE -> current?.detail
         },
         selected = current != null && state.isSelected(current.id),
         onClick = onCurrentLocationClick,
-        modifier = Modifier.testTag("route-start-option-current")
+        modifier = Modifier.testTag("route-start-option-current"),
+        loading = status == RouteCurrentLocationStatus.LOADING,
+        actions = {
+            when (status) {
+                RouteCurrentLocationStatus.FAILED, RouteCurrentLocationStatus.LOCATION_OFF -> {
+                    CardActionButton(
+                        text = stringResource(R.string.route_start_current_retry),
+                        filled = true,
+                        onClick = onCurrentLocationClick,
+                        modifier = Modifier.testTag("route-start-current-retry")
+                    )
+                    CardActionButton(
+                        text = stringResource(R.string.route_start_current_open_settings),
+                        filled = false,
+                        onClick = onOpenLocationSettings,
+                        modifier = Modifier.testTag("route-start-current-location-settings")
+                    )
+                }
+                RouteCurrentLocationStatus.PERMISSION_DENIED -> CardActionButton(
+                    text = stringResource(R.string.route_start_current_allow),
+                    filled = true,
+                    onClick = onOpenAppSettings,
+                    modifier = Modifier.testTag("route-start-current-allow")
+                )
+                else -> Unit
+            }
+        }
     )
+}
+
+/** 카드 안 작은 동작 버튼. 채움은 주 동작, 외곽선은 보조 동작. */
+@Composable
+private fun CardActionButton(text: String, filled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier
+            .then(if (filled) Modifier.background(AppColors.MainGreen.Green700, shape) else Modifier.border(1.dp, AppColors.MainGreen.Green700, shape))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.sized(13, 18, FontWeight.Bold),
+            color = if (filled) AppColors.MainGreen.Green200 else AppColors.MainGreen.Green700
+        )
+    }
 }
 
 @Composable
@@ -215,7 +271,9 @@ internal fun LocationCard(
     detail: String?,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loading: Boolean = false,
+    actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     val border = if (selected) {
         Modifier.border(2.dp, AppColors.MainGreen.Green700, StartCardShape)
@@ -259,10 +317,25 @@ internal fun LocationCard(
                     text = detail,
                     style = MaterialTheme.typography.labelSmall.sized(11, 16),
                     color = AppColors.Monotone.Gray600,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (actions != null) {
+                Row(
+                    modifier = Modifier.padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    content = actions
+                )
+            }
+        }
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = AppColors.MainGreen.Green700,
+                trackColor = AppColors.Monotone.Gray100,
+                strokeWidth = 2.5.dp
+            )
         }
     }
 }
