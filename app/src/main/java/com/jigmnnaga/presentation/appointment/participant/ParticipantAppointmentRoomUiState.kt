@@ -65,5 +65,7 @@ data class ParticipantAppointmentManagementUiState(
     val myAvailabilitySummary: String? = null,
     val isNotificationsEnabled: Boolean = true,
     /** 약속이 확정됐는지. 확정 전에는 멤버를 "참석 예정/미응답"으로 보여 준다. */
-    val isConfirmed: Boolean = false
+    val isConfirmed: Boolean = false,
+    /** 내 참석 응답("참석"/"불참"). 아직 응답하지 않았으면 null이라 "참석 여부를 선택해 주세요"를 보여 준다. */
+    val myConfirmationSummary: String? = null
 )

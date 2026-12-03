@@ -29,8 +29,8 @@ enum class AppointmentFinalConfirmationNotice {
 }
 
 /**
- * 확정된 약속을 확인하는 화면의 참석 여부 선택과 확인 버튼 활성 조건을 관리한다.
- * 확인을 누르면 선택한 참석 여부를 서버에 보내고 결과를 [notice]로 알린다.
+ * 확정된 약속을 확인하는 화면의 참석 응답을 관리한다.
+ * `참석할게요`나 `참석이 어려워요`를 누르면 곧바로 그 응답을 서버에 보내고 결과를 [notice]로 알린다.
  * 확정된 약속 정보는 호출하는 쪽이 [initialState]로 넘긴다.
  */
 class AppointmentFinalConfirmationViewModel(
@@ -41,34 +41,38 @@ class AppointmentFinalConfirmationViewModel(
     private val onResponded: () -> Unit = AppointmentRefreshSignal::notifyChanged
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(initialState.withConfirmEligibility())
+    private val _uiState = MutableStateFlow(initialState.copy(isSubmitting = false))
     val uiState: StateFlow<AppointmentFinalConfirmationUiState> = _uiState.asStateFlow()
 
     private val _notice = MutableStateFlow<AppointmentFinalConfirmationNotice?>(null)
     val notice: StateFlow<AppointmentFinalConfirmationNotice?> = _notice.asStateFlow()
 
-    /** 참석 여부를 고른다. 처리 중에는 바꾸지 않는다. */
-    fun onAttendanceChoiceChange(choice: AppointmentAttendanceChoice) {
-        if (_uiState.value.isSubmitting) return
-        _uiState.value = _uiState.value.copy(attendanceChoice = choice).withConfirmEligibility()
-    }
+    /** 로그인이 필요해서 보내지 못한 응답. 로그인 뒤 [resumeAfterLogin]이 이어서 보낸다. */
+    private var pendingChoice: AppointmentAttendanceChoice? = null
 
-    /** 확인할 수 있을 때만 선택한 참석 여부를 서버로 보낸다. 실패해도 선택값은 유지한다. */
-    fun onConfirm() {
+    /** 선택한 응답을 서버에 보낸다. 처리 중이면 무시한다. 실패하면 이전 응답으로 되돌린다. */
+    fun onRespond(choice: AppointmentAttendanceChoice) {
         val current = _uiState.value
-        if (!current.canConfirm) return
-        val answer = when (current.attendanceChoice) {
+        if (current.isSubmitting) return
+        val answer = when (choice) {
             AppointmentAttendanceChoice.ATTENDING -> AttendanceAnswer.ATTENDING
             AppointmentAttendanceChoice.NOT_ATTENDING -> AttendanceAnswer.NOT_ATTENDING
-            null -> return
         }
-        _uiState.value = current.copy(isSubmitting = true).withConfirmEligibility()
+        pendingChoice = null
+        _uiState.value = current.copy(attendanceChoice = choice, isSubmitting = true)
         viewModelScope.launch {
             val result = attendanceRepository.respond(appointmentId, answer)
             if (result is AttendanceResult.Success) onResponded()
-            _uiState.value = _uiState.value.copy(isSubmitting = false).withConfirmEligibility()
+            val saved = if (result is AttendanceResult.Success) choice else current.attendanceChoice
+            if (result is AttendanceResult.LoginRequired) pendingChoice = choice
+            _uiState.value = _uiState.value.copy(attendanceChoice = saved, isSubmitting = false)
             _notice.value = result.toNotice()
         }
+    }
+
+    /** 로그인에 성공한 뒤 보내지 못했던 응답을 다시 보낸다. */
+    fun resumeAfterLogin() {
+        pendingChoice?.let(::onRespond)
     }
 
     fun clearNotice() {
@@ -89,10 +93,4 @@ class AppointmentFinalConfirmationViewModel(
             if (retryable) AppointmentFinalConfirmationNotice.FAILURE_RETRYABLE
             else AppointmentFinalConfirmationNotice.FAILURE
     }
-
-    /** 참석 여부를 골랐고 처리 중이 아닐 때만 확인할 수 있다. */
-    private fun AppointmentFinalConfirmationUiState.withConfirmEligibility():
-        AppointmentFinalConfirmationUiState = copy(
-        canConfirm = attendanceChoice != null && !isSubmitting
-    )
 }

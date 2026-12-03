@@ -9,8 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,44 +28,79 @@ class AppointmentFinalConfirmationScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun showsExternallySuppliedAppointmentAndAttendanceSelection() {
-        val state = mutableStateOf(sampleState())
+    fun showsAppointmentMembersAndPendingResponse() {
         composeRule.setContent {
             JigmnnagaTheme {
-                AppointmentFinalConfirmationScreen(
-                    state = state.value,
-                    actions = actions(
-                        onAttendanceChoiceChange = { state.value = state.value.copy(attendanceChoice = it) }
-                    )
-                )
+                AppointmentFinalConfirmationScreen(state = sampleState(), actions = actions())
             }
         }
 
         composeRule.onNodeWithText("약속 최종 확인").assertIsDisplayed()
+        composeRule.onNodeWithText("일정 확정").assertIsDisplayed()
         composeRule.onNodeWithText("가을 저녁 모임").assertIsDisplayed()
         composeRule.onNodeWithText("9월 4일 (월)").assertIsDisplayed()
         composeRule.onNodeWithText("오후 5:00").assertIsDisplayed()
         composeRule.onNodeWithText("서울역 근처 장소").assertIsDisplayed()
-        composeRule.onNodeWithTag("attendance-attending").performClick().assertIsSelected()
+        composeRule.onNodeWithText("1번 출구 앞").assertIsDisplayed()
+        composeRule.onNodeWithTag("final-confirmation-members").assertIsDisplayed()
+        composeRule.onNodeWithText("태양").assertIsDisplayed()
+        composeRule.onNodeWithText("참석할 수 있나요?").assertIsDisplayed()
+        composeRule.onNodeWithTag("final-confirmation-my-response").assertIsDisplayed()
+        composeRule.onNodeWithText("내 응답 대기").assertIsDisplayed()
+        composeRule.onNodeWithText("참석 여부는 사전 응답이며 실제 도착·지각 기록과 별도로 관리돼요.").assertIsDisplayed()
     }
 
     @Test
-    fun confirmButtonFollowsExternalEnabledStateAndInvokesCallback() {
-        var confirms = 0
-        val state = mutableStateOf(sampleState().copy(canConfirm = false))
+    fun showsMyResponseBadgeFromCurrentChoice() {
         composeRule.setContent {
             JigmnnagaTheme {
                 AppointmentFinalConfirmationScreen(
-                    state = state.value,
-                    actions = actions(onConfirm = { confirms++ })
+                    state = sampleState().copy(attendanceChoice = AppointmentAttendanceChoice.ATTENDING),
+                    actions = actions()
+                )
+            }
+        }
+        composeRule.onNodeWithTag("final-confirmation-my-response").assertIsDisplayed()
+        composeRule.onNodeWithText("참석").assertIsDisplayed()
+    }
+
+    @Test
+    fun attendAndDeclineButtonsReportTheirChoice() {
+        val choices = mutableListOf<AppointmentAttendanceChoice>()
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentFinalConfirmationScreen(
+                    state = sampleState(),
+                    actions = actions(onRespond = { choices += it })
                 )
             }
         }
 
-        composeRule.onNodeWithTag("final-confirmation-confirm").assertIsNotEnabled()
-        composeRule.runOnIdle { state.value = state.value.copy(canConfirm = true) }
-        composeRule.onNodeWithTag("final-confirmation-confirm").assertIsEnabled().performClick()
-        composeRule.runOnIdle { assertEquals(1, confirms) }
+        composeRule.onNodeWithTag("final-confirmation-attend").performClick()
+        composeRule.onNodeWithTag("final-confirmation-decline").performClick()
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(AppointmentAttendanceChoice.ATTENDING, AppointmentAttendanceChoice.NOT_ATTENDING),
+                choices
+            )
+        }
+    }
+
+    @Test
+    fun buttonsAreDisabledWhileSubmitting() {
+        var responses = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentFinalConfirmationScreen(
+                    state = sampleState().copy(isSubmitting = true),
+                    actions = actions(onRespond = { responses++ })
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("final-confirmation-attend").assertIsNotEnabled()
+        composeRule.onNodeWithTag("final-confirmation-decline").performClick()
+        composeRule.runOnIdle { assertEquals(0, responses) }
     }
 
     @Test
@@ -93,9 +126,9 @@ class AppointmentFinalConfirmationScreenTest {
         listOf(1f, 1.3f, 1.5f).forEach { scale ->
             composeRule.runOnIdle { fontScale.floatValue = scale }
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("final-confirmation-confirm").assertIsDisplayed()
+            composeRule.onNodeWithTag("final-confirmation-attend").assertIsDisplayed()
+            composeRule.onNodeWithTag("final-confirmation-decline").assertIsDisplayed()
         }
-        composeRule.onNodeWithText("참석").assertExists()
     }
 
     private fun sampleState() = AppointmentFinalConfirmationUiState(
@@ -104,16 +137,14 @@ class AppointmentFinalConfirmationScreenTest {
         timeLabel = "오후 5:00",
         placeName = "서울역 근처 장소",
         detailLocation = "1번 출구 앞",
-        attendanceChoice = AppointmentAttendanceChoice.NOT_ATTENDING,
-        canConfirm = true
+        members = listOf(
+            AppointmentFinalConfirmationMemberUiState("태양", hasResponded = true),
+            AppointmentFinalConfirmationMemberUiState("하린"),
+            AppointmentFinalConfirmationMemberUiState("나", isCurrentUser = true)
+        )
     )
 
     private fun actions(
-        onAttendanceChoiceChange: (AppointmentAttendanceChoice) -> Unit = {},
-        onConfirm: () -> Unit = {}
-    ) = AppointmentFinalConfirmationActions(
-        onBack = {},
-        onAttendanceChoiceChange = onAttendanceChoiceChange,
-        onConfirm = onConfirm
-    )
+        onRespond: (AppointmentAttendanceChoice) -> Unit = {}
+    ) = AppointmentFinalConfirmationActions(onBack = {}, onRespond = onRespond)
 }

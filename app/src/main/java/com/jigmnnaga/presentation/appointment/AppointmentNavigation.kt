@@ -376,6 +376,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                     viewModel = viewModel,
                     onBackClick = { navigator.navigateBack() },
                     onEditAvailabilityClick = { navigator.navigate(AppointmentDateTimeDestination(appointmentId)) },
+                    onConfirmationClick = { navigator.navigate(AppointmentFinalConfirmationDestination(appointmentId)) },
                     onLeft = { navigator.navigateToHome() },
                     onLoginRequired = { resume -> navigator.requestLogin(resume) }
                 )

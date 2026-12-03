@@ -184,6 +184,8 @@
     <string name="participant_room_leave">약속방 나가기</string>
     <string name="participant_room_leave_description">다른 멤버의 약속방은 유지돼요.</string>
     <string name="participant_management_before_confirm">확정 전</string>
+    <string name="participant_management_item_confirmation">참여 의사 확정</string>
+    <string name="participant_management_item_confirmation_pending">참석 여부를 선택해 주세요</string>
     <string name="participant_management_item_name">약속 이름</string>
     <string name="participant_management_item_date">날짜·시간</string>
     <string name="participant_management_item_place">장소</string>
@@ -341,10 +343,14 @@
 <string name="final_confirmation_time">시간</string>
 <string name="final_confirmation_place">장소</string>
 <string name="final_confirmation_detail_location">세부 위치</string>
-<string name="final_confirmation_attendance_question">참석할 수 있어요?</string>
+<string name="final_confirmation_attendance_question">참석할 수 있나요?</string>
+<string name="final_confirmation_chip">일정 확정</string>
+<string name="final_confirmation_my_response_pending">내 응답 대기</string>
+<string name="final_confirmation_note">참석 여부는 사전 응답이며 실제 도착·지각 기록과 별도로 관리돼요.</string>
+<string name="final_confirmation_attend">참석할게요</string>
+<string name="final_confirmation_decline">참석이 어려워요</string>
 <string name="final_confirmation_attending">참석</string>
 <string name="final_confirmation_not_attending">불참</string>
-<string name="final_confirmation_confirm">확인할게요</string>
 <string name="final_confirmation_not_participant">이 약속의 참여자가 아니에요</string>
 <string name="final_confirmation_canceled">취소된 약속이에요</string>
 <string name="final_confirmation_not_confirmed">아직 일정과 장소가 확정되지 않았어요</string>

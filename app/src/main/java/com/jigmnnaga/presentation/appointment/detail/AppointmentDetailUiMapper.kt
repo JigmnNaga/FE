@@ -9,6 +9,7 @@ import com.jigmnnaga.presentation.appointment.existingadd.ExistingAppointmentAdd
 import com.jigmnnaga.presentation.appointment.existingadd.ExistingAppointmentAddUiState
 import com.jigmnnaga.presentation.appointment.existingadd.ExistingAppointmentMemberUiState
 import com.jigmnnaga.presentation.appointment.finalconfirmation.AppointmentAttendanceChoice
+import com.jigmnnaga.presentation.appointment.finalconfirmation.AppointmentFinalConfirmationMemberUiState
 import com.jigmnnaga.presentation.appointment.finalconfirmation.AppointmentFinalConfirmationUiState
 import com.jigmnnaga.presentation.appointment.host.HostAppointmentRoomUiState
 import com.jigmnnaga.presentation.appointment.host.HostRoomParticipantUiState
@@ -212,7 +213,12 @@ internal fun AppointmentDetail.toParticipantManagementUiState(labels: Appointmen
         placeSummary = placeSummary(),
         members = toParticipantRoomUiState(labels).members,
         isNotificationsEnabled = myNotificationEnabled,
-        isConfirmed = confirmed
+        isConfirmed = confirmed,
+        myConfirmationSummary = when (myAttendanceStatus) {
+            AppointmentAttendanceStatus.ATTENDING -> labels.attending
+            AppointmentAttendanceStatus.NOT_ATTENDING -> labels.notAttending
+            else -> null
+        }
     )
 
 internal fun AppointmentDetail.toFinalConfirmationUiState(labels: AppointmentDetailLabels) =
@@ -222,6 +228,16 @@ internal fun AppointmentDetail.toFinalConfirmationUiState(labels: AppointmentDet
         timeLabel = formatTimeLabel(confirmedTime) ?: labels.placeholder,
         placeName = confirmedLocation?.placeName?.takeIf { it.isNotBlank() } ?: labels.placeholder,
         detailLocation = detailPlace?.placeName?.takeIf { it.isNotBlank() },
+        members = members.map {
+            AppointmentFinalConfirmationMemberUiState(
+                name = it.nickname,
+                isCurrentUser = isCurrentUser(it),
+                hasResponded = it.attendanceStatus == AppointmentAttendanceStatus.ATTENDING ||
+                    it.attendanceStatus == AppointmentAttendanceStatus.NOT_ATTENDING,
+                profileColor = it.profileColor,
+                profileImageUrl = it.profileImageUrl
+            )
+        },
         attendanceChoice = when (myAttendanceStatus) {
             AppointmentAttendanceStatus.ATTENDING -> AppointmentAttendanceChoice.ATTENDING
             AppointmentAttendanceStatus.NOT_ATTENDING -> AppointmentAttendanceChoice.NOT_ATTENDING
