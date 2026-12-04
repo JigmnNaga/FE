@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">jigmnnaga</string>
+    <string name="app_name">지금나가</string>
     <string name="bottom_navigation_home">홈</string>
     <string name="bottom_navigation_schedule">일정</string>
     <string name="add_appointment_description">약속 추가</string>
