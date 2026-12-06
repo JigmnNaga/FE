@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,13 +83,18 @@ private fun ChatBubbleRow(message: ChatMessageUiState) {
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
     ) {
         if (!message.isMine) {
-            ProfileAvatar(
-                name = message.senderName,
-                profileColor = message.senderProfileColor,
-                profileImageUrl = message.senderProfileImageUrl,
-                size = 28.dp,
-                modifier = Modifier.padding(top = AppDimens.Spacing20)
-            )
+            if (message.showSender) {
+                ProfileAvatar(
+                    name = message.senderName,
+                    profileColor = message.senderProfileColor,
+                    profileImageUrl = message.senderProfileImageUrl,
+                    size = ChatAvatarSize,
+                    modifier = Modifier.padding(top = AppDimens.Spacing20)
+                )
+            } else {
+                // 프로필을 생략해도 말풍선이 같은 줄에 맞게 자리를 비워 둔다.
+                Spacer(modifier = Modifier.width(ChatAvatarSize))
+            }
         }
         Column(
             modifier = Modifier
@@ -95,7 +102,7 @@ private fun ChatBubbleRow(message: ChatMessageUiState) {
                 .testTag("chat-message-${message.id}"),
             horizontalAlignment = if (message.isMine) Alignment.End else Alignment.Start
         ) {
-            if (!message.isMine && !message.senderName.isNullOrBlank()) {
+            if (!message.isMine && message.showSender && !message.senderName.isNullOrBlank()) {
                 Text(
                     text = message.senderName,
                     style = MaterialTheme.typography.labelSmall,
@@ -103,26 +110,24 @@ private fun ChatBubbleRow(message: ChatMessageUiState) {
                     modifier = Modifier.padding(start = AppDimens.Spacing8, bottom = AppDimens.Spacing4)
                 )
             }
-            Text(
-                text = message.body,
-                modifier = Modifier
-                    .widthIn(max = 280.dp)
-                    .semantics(mergeDescendants = true) {}
-                    .clip(RoundedCornerShape(AppDimens.Spacing16))
-                    .background(if (message.isMine) AppColors.MainGreen.Green700 else AppColors.Monotone.White)
-                    .padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8),
-                color = if (message.isMine) AppColors.MainGreen.Green200 else AppColors.Monotone.SoftBlack,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (message.unreadCount > 0) {
+            // 안 읽음 숫자는 말풍선 아래가 아니라 말풍선 옆 바깥쪽 끝에 둔다(내 메시지는 왼쪽, 상대 메시지는 오른쪽).
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing4)
+            ) {
+                if (message.isMine) ChatUnreadCount(message)
                 Text(
-                    text = message.unreadCount.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppColors.MainGreen.Green700,
+                    text = message.body,
                     modifier = Modifier
-                        .padding(horizontal = AppDimens.Spacing8)
-                        .testTag("chat-unread-${message.id}")
+                        .widthIn(max = 280.dp)
+                        .semantics(mergeDescendants = true) {}
+                        .clip(RoundedCornerShape(AppDimens.Spacing16))
+                        .background(if (message.isMine) AppColors.MainGreen.Green700 else AppColors.Monotone.White)
+                        .padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8),
+                    color = if (message.isMine) AppColors.MainGreen.Green200 else AppColors.Monotone.SoftBlack,
+                    style = MaterialTheme.typography.bodyMedium
                 )
+                if (!message.isMine) ChatUnreadCount(message)
             }
             message.timeLabel?.takeIf(String::isNotBlank)?.let { time ->
                 Text(
@@ -135,3 +140,16 @@ private fun ChatBubbleRow(message: ChatMessageUiState) {
         }
     }
 }
+
+@Composable
+private fun ChatUnreadCount(message: ChatMessageUiState) {
+    if (message.unreadCount <= 0) return
+    Text(
+        text = message.unreadCount.toString(),
+        style = MaterialTheme.typography.labelSmall,
+        color = AppColors.MainGreen.Green700,
+        modifier = Modifier.testTag("chat-unread-${message.id}")
+    )
+}
+
+private val ChatAvatarSize = 28.dp

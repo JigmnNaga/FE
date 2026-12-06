@@ -3,7 +3,9 @@ package com.jigmnnaga.presentation.chat
 import com.jigmnnaga.domain.model.ChatMessage
 import com.jigmnnaga.domain.model.ChatMessageType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatDisplayRulesTest {
@@ -89,5 +91,53 @@ class ChatDisplayRulesTest {
         ).toUiStates(myMemberId = 9)
 
         assertEquals("오전 9:30", states[0].timeLabel)
+    }
+
+    @Test
+    fun sameSenderSameMinuteShowsSenderOnlyOnFirstMessage() {
+        val states = listOf(
+            text(1, 1, "2026-12-02T09:30:05"),
+            text(2, 1, "2026-12-02T09:30:20"),
+            text(3, 1, "2026-12-02T09:30:50")
+        ).toUiStates(myMemberId = 2)
+
+        assertTrue(states[0].showSender)
+        assertFalse(states[1].showSender)
+        assertFalse(states[2].showSender)
+    }
+
+    @Test
+    fun senderShowsAgainWhenSenderMinuteOrDayChanges() {
+        val states = listOf(
+            text(1, 1, "2026-12-02T09:30:05"),
+            text(2, 2, "2026-12-02T09:30:20"),
+            text(3, 2, "2026-12-02T09:31:00"),
+            text(4, 2, "2026-12-03T09:31:10")
+        ).toUiStates(myMemberId = 9)
+
+        assertTrue(states[0].showSender)
+        assertTrue(states[1].showSender)
+        assertTrue(states[2].showSender)
+        assertTrue(states[3].showSender)
+    }
+
+    @Test
+    fun senderShowsAgainAfterSystemMessage() {
+        val states = listOf(
+            text(1, 1, "2026-12-02T09:30:05"),
+            system(2, "2026-12-02T09:30:10"),
+            text(3, 1, "2026-12-02T09:30:20")
+        ).toUiStates(myMemberId = 9)
+
+        assertTrue(states[2].showSender)
+    }
+
+    @Test
+    fun roomMessageModelsKeepShowSender() {
+        val hidden = ChatMessageUiState("m", "메시지", isMine = false, senderName = "태희", showSender = false)
+
+        assertFalse(hidden.toHostRoomMessage().toChatMessage().showSender)
+        assertFalse(hidden.toParticipantRoomMessage().toChatMessage().showSender)
+        assertTrue(hidden.copy(showSender = true).toHostRoomMessage().toChatMessage().showSender)
     }
 }

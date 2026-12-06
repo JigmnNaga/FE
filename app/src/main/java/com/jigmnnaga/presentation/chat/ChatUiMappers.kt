@@ -24,7 +24,8 @@ fun ChatMessageUiState.toHostRoomMessage() = HostRoomMessageUiState(
     isSystem = isSystem,
     senderProfileColor = senderProfileColor,
     senderProfileImageUrl = senderProfileImageUrl,
-    dateLabel = dateLabel
+    dateLabel = dateLabel,
+    showSender = showSender
 )
 
 fun ChatMessageUiState.toParticipantRoomMessage() = ParticipantRoomMessageUiState(
@@ -37,7 +38,8 @@ fun ChatMessageUiState.toParticipantRoomMessage() = ParticipantRoomMessageUiStat
     isSystem = isSystem,
     senderProfileColor = senderProfileColor,
     senderProfileImageUrl = senderProfileImageUrl,
-    dateLabel = dateLabel
+    dateLabel = dateLabel,
+    showSender = showSender
 )
 
 fun HostRoomMessageUiState.toChatMessage() = ChatMessageUiState(
@@ -50,7 +52,8 @@ fun HostRoomMessageUiState.toChatMessage() = ChatMessageUiState(
     isSystem = isSystem,
     senderProfileColor = senderProfileColor,
     senderProfileImageUrl = senderProfileImageUrl,
-    dateLabel = dateLabel
+    dateLabel = dateLabel,
+    showSender = showSender
 )
 
 fun ParticipantRoomMessageUiState.toChatMessage() = ChatMessageUiState(
@@ -63,5 +66,6 @@ fun ParticipantRoomMessageUiState.toChatMessage() = ChatMessageUiState(
     isSystem = isSystem,
     senderProfileColor = senderProfileColor,
     senderProfileImageUrl = senderProfileImageUrl,
-    dateLabel = dateLabel
+    dateLabel = dateLabel,
+    showSender = showSender
 )

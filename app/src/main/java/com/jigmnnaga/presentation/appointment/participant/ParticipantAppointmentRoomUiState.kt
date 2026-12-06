@@ -31,7 +31,8 @@ data class ParticipantRoomMessageUiState(
     val isSystem: Boolean = false,
     val senderProfileColor: String? = null,
     val senderProfileImageUrl: String? = null,
-    val dateLabel: String? = null
+    val dateLabel: String? = null,
+    val showSender: Boolean = true
 )
 
 data class ParticipantAppointmentRoomUiState(

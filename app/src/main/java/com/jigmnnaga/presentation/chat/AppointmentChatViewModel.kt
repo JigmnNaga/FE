@@ -291,7 +291,7 @@ internal fun ChatMessage.toUiState(myMemberId: Long?): ChatMessageUiState {
 
 /**
  * 화면에 보여 줄 목록으로 바꾼다. 그날 첫 메시지에는 날짜 구분을 붙이고,
- * 같은 사람이 같은 분에 이어서 보낸 메시지는 마지막 한 개에만 시간을 남긴다.
+ * 같은 사람이 같은 분에 이어서 보낸 메시지는 첫 메시지에만 프로필·이름을, 마지막 한 개에만 시간을 남긴다.
  */
 internal fun List<ChatMessage>.toUiStates(myMemberId: Long?): List<ChatMessageUiState> =
     mapIndexed { index, message ->
@@ -306,8 +306,15 @@ internal fun List<ChatMessage>.toUiStates(myMemberId: Long?): List<ChatMessageUi
             message.senderId == next.senderId &&
             chatMinuteKey(message.sentAt) != null &&
             chatMinuteKey(message.sentAt) == chatMinuteKey(next.sentAt)
+        val sameMinuteAsPrevious = previous != null && !newDay &&
+            message.type != ChatMessageType.SYSTEM &&
+            previous.type != ChatMessageType.SYSTEM &&
+            message.senderId == previous.senderId &&
+            chatMinuteKey(message.sentAt) != null &&
+            chatMinuteKey(message.sentAt) == chatMinuteKey(previous.sentAt)
         base.copy(
             dateLabel = if (newDay) formatChatDate(message.sentAt) else null,
-            timeLabel = if (sameMinuteAsNext) null else base.timeLabel
+            timeLabel = if (sameMinuteAsNext) null else base.timeLabel,
+            showSender = !sameMinuteAsPrevious
         )
     }
