@@ -72,8 +72,7 @@ fun NotificationScreen(
     onActivityClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onLoadMore: () -> Unit = {},
-    onRetryClick: () -> Unit = {},
-    onInviteCodeClick: () -> Unit = {}
+    onRetryClick: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -93,15 +92,6 @@ fun NotificationScreen(
                 .fillMaxWidth()
                 .padding(horizontal = AppDimens.Spacing20, vertical = AppDimens.Spacing16)
         )
-
-        if (state.selectedTab == NotificationTab.INVITE) {
-            InviteCodeEntryCard(
-                onClick = onInviteCodeClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppDimens.Spacing20)
-            )
-        }
 
         Box(
             modifier = Modifier
@@ -164,51 +154,6 @@ fun NotificationScreen(
                     )
                 }
             }
-        }
-    }
-}
-
-/** 초대 탭 맨 위의 "초대 코드가 있나요?" 진입 카드(APT-002-04). */
-@Composable
-private fun InviteCodeEntryCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .background(AppColors.Monotone.White, RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .testTag("notification-invite-code-card"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.notification_screen_invite_code_title),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 22.5.sp),
-                color = AppColors.Monotone.SoftBlack
-            )
-            Text(
-                text = stringResource(R.string.notification_screen_invite_code_description),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = AppColors.Monotone.Gray500,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .clip(CircleShape)
-                .background(AppColors.MainGreen.Green900)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 9.dp)
-                .testTag("notification-invite-code-button"),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(R.string.notification_screen_invite_code_action),
-                style = MaterialTheme.typography.titleSmall,
-                color = AppColors.MainGreen.Green200
-            )
         }
     }
 }

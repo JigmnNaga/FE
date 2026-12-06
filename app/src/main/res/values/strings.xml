@@ -426,9 +426,6 @@
     <string name="invite_code_error_expired">만료된 초대 코드예요. 초대한 친구에게 새 코드를 요청해 주세요.</string>
     <string name="invite_code_error_network">네트워크 연결을 확인해 주세요.</string>
     <string name="invite_code_error_failed">초대 코드를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
-    <string name="notification_screen_invite_code_title">초대 코드가 있나요?</string>
-    <string name="notification_screen_invite_code_description">받은 코드로 바로 약속에 참여할 수 있어요</string>
-    <string name="notification_screen_invite_code_action">코드 입력</string>
 
     <string name="appointment_detail_loading">약속 정보를 불러오는 중이에요</string>
     <string name="appointment_detail_failed">약속 정보를 불러오지 못했어요</string>
