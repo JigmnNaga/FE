@@ -19,14 +19,15 @@ import com.jigmnnaga.R
 
 /**
  * 약속 확정 확인 화면과 [AppointmentFinalConfirmationViewModel]을 연결한다.
- * 화면을 닫는 동작은 호출하는 쪽이 [onExit]으로, 로그인 이동은 [onLoginRequired]로 넘기고,
- * 참석 응답이 저장되면 화면을 닫고 실패 안내는 스낵바로 보여 준다.
+ * 뒤로 가기는 호출하는 쪽이 [onExit]으로, 약속방 이동은 [onGoToRoom]으로, 로그인 이동은 [onLoginRequired]로 넘긴다.
+ * 참석 응답이 저장되면 화면은 그대로 두고 응답 완료 화면으로 바뀌며, 실패 안내는 스낵바로 보여 준다.
  */
 @Composable
 fun AppointmentFinalConfirmationRoute(
     viewModel: AppointmentFinalConfirmationViewModel,
     onExit: () -> Unit,
     onLoginRequired: (resumeAfterLogin: () -> Unit) -> Unit,
+    onGoToRoom: () -> Unit = onExit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -39,7 +40,6 @@ fun AppointmentFinalConfirmationRoute(
         val messageResource = when (current) {
             AppointmentFinalConfirmationNotice.SUBMITTED -> {
                 viewModel.clearNotice()
-                onExit()
                 null
             }
             AppointmentFinalConfirmationNotice.LOGIN_REQUIRED -> {
@@ -61,10 +61,11 @@ fun AppointmentFinalConfirmationRoute(
         }
     }
 
-    val actions = remember(viewModel, onExit) {
+    val actions = remember(viewModel, onExit, onGoToRoom) {
         AppointmentFinalConfirmationActions(
             onBack = onExit,
-            onRespond = viewModel::onRespond
+            onRespond = viewModel::onRespond,
+            onGoToRoom = onGoToRoom
         )
     }
 

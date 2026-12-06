@@ -4,6 +4,7 @@ import com.jigmnnaga.domain.model.AttendanceAnswer
 import com.jigmnnaga.domain.model.AttendanceRejectReason
 import com.jigmnnaga.domain.model.AttendanceResult
 import com.jigmnnaga.domain.repository.AttendanceRepository
+import com.jigmnnaga.domain.repository.MyMemberIdProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -48,13 +49,19 @@ class AppointmentFinalConfirmationViewModelTest {
 
     private fun state(
         choice: AppointmentAttendanceChoice? = null,
-        isSubmitting: Boolean = false
+        isSubmitting: Boolean = false,
+        hasSavedResponse: Boolean = choice != null
     ) = AppointmentFinalConfirmationUiState(
         appointmentTitle = "중간고사 카공 모임",
         dateLabel = "11월 20일 (금)",
         timeLabel = "오후 7:00",
         placeName = "강남역",
+        members = listOf(
+            AppointmentFinalConfirmationMemberUiState("태양", attendance = AppointmentAttendanceChoice.ATTENDING),
+            AppointmentFinalConfirmationMemberUiState("나", isCurrentUser = true, attendance = choice)
+        ),
         attendanceChoice = choice,
+        hasSavedResponse = hasSavedResponse,
         isSubmitting = isSubmitting
     )
 
@@ -187,5 +194,59 @@ class AppointmentFinalConfirmationViewModelTest {
         vm.onRespond(AppointmentAttendanceChoice.ATTENDING)
         vm.clearNotice()
         assertNull(vm.notice.value)
+    }
+
+    @Test
+    fun `응답이 저장되면 응답 완료 상태가 되고 내 줄의 응답도 바뀐다`() {
+        val vm = viewModel()
+        assertFalse(vm.uiState.value.hasSavedResponse)
+        vm.onRespond(AppointmentAttendanceChoice.NOT_ATTENDING)
+        val saved = vm.uiState.value
+        assertTrue(saved.hasSavedResponse)
+        assertEquals(AppointmentAttendanceChoice.NOT_ATTENDING, saved.members.single { it.isCurrentUser }.attendance)
+        assertEquals(AppointmentAttendanceChoice.ATTENDING, saved.members.single { !it.isCurrentUser }.attendance)
+        assertEquals(1, saved.attendingCount)
+        assertEquals(1, saved.notAttendingCount)
+        assertEquals(0, saved.pendingCount)
+    }
+
+    @Test
+    fun `응답 변경이 실패하면 응답과 현황 목록이 이전 값으로 돌아간다`() {
+        repository.result = AttendanceResult.Failure(retryable = false)
+        val vm = viewModel(state(choice = AppointmentAttendanceChoice.ATTENDING))
+        vm.onRespond(AppointmentAttendanceChoice.NOT_ATTENDING)
+        val restored = vm.uiState.value
+        assertTrue(restored.hasSavedResponse)
+        assertEquals(AppointmentAttendanceChoice.ATTENDING, restored.attendanceChoice)
+        assertEquals(AppointmentAttendanceChoice.ATTENDING, restored.members.single { it.isCurrentUser }.attendance)
+    }
+
+    @Test
+    fun `첫 응답이 실패하면 응답 완료 상태가 되지 않는다`() {
+        repository.result = AttendanceResult.Failure(retryable = true)
+        val vm = viewModel()
+        vm.onRespond(AppointmentAttendanceChoice.ATTENDING)
+        assertFalse(vm.uiState.value.hasSavedResponse)
+        assertNull(vm.uiState.value.attendanceChoice)
+        assertNull(vm.uiState.value.members.single { it.isCurrentUser }.attendance)
+    }
+
+    @Test
+    fun `내 멤버 ID로 현황 목록에서 내 줄을 찾아 응답을 바꾼다`() {
+        val initial = state().copy(
+            members = listOf(
+                AppointmentFinalConfirmationMemberUiState("태양", memberId = 1L, attendance = AppointmentAttendanceChoice.ATTENDING),
+                AppointmentFinalConfirmationMemberUiState("선아", memberId = 2L, attendance = AppointmentAttendanceChoice.ATTENDING)
+            ),
+            attendanceChoice = AppointmentAttendanceChoice.ATTENDING,
+            hasSavedResponse = true
+        )
+        val vm = AppointmentFinalConfirmationViewModel(7L, initial, repository, {}, MyMemberIdProvider { 2L })
+        assertEquals(listOf("선아"), vm.uiState.value.members.filter { it.isCurrentUser }.map { it.name })
+
+        vm.onRespond(AppointmentAttendanceChoice.NOT_ATTENDING)
+        val members = vm.uiState.value.members
+        assertEquals(AppointmentAttendanceChoice.NOT_ATTENDING, members.single { it.name == "선아" }.attendance)
+        assertEquals(AppointmentAttendanceChoice.ATTENDING, members.single { it.name == "태양" }.attendance)
     }
 }

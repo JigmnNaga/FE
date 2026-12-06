@@ -228,22 +228,26 @@ internal fun AppointmentDetail.toFinalConfirmationUiState(labels: AppointmentDet
         timeLabel = formatTimeLabel(confirmedTime) ?: labels.placeholder,
         placeName = confirmedLocation?.placeName?.takeIf { it.isNotBlank() } ?: labels.placeholder,
         detailLocation = detailPlace?.placeName?.takeIf { it.isNotBlank() },
-        members = members.map {
+        // 참석 응답은 방장이 아닌 참여자만 한다(서버도 방장에게는 참석 응답 요청 알림을 보내지 않는다).
+        members = members.filter { it.role != AppointmentMemberRole.HOST }.map {
             AppointmentFinalConfirmationMemberUiState(
                 name = it.nickname,
                 isCurrentUser = isCurrentUser(it),
-                hasResponded = it.attendanceStatus == AppointmentAttendanceStatus.ATTENDING ||
-                    it.attendanceStatus == AppointmentAttendanceStatus.NOT_ATTENDING,
+                memberId = it.memberId,
+                attendance = it.attendanceStatus.toAttendanceChoice(),
                 profileColor = it.profileColor,
                 profileImageUrl = it.profileImageUrl
             )
         },
-        attendanceChoice = when (myAttendanceStatus) {
-            AppointmentAttendanceStatus.ATTENDING -> AppointmentAttendanceChoice.ATTENDING
-            AppointmentAttendanceStatus.NOT_ATTENDING -> AppointmentAttendanceChoice.NOT_ATTENDING
-            else -> null
-        }
+        attendanceChoice = myAttendanceStatus.toAttendanceChoice(),
+        hasSavedResponse = myAttendanceStatus.toAttendanceChoice() != null
     )
+
+private fun AppointmentAttendanceStatus?.toAttendanceChoice(): AppointmentAttendanceChoice? = when (this) {
+    AppointmentAttendanceStatus.ATTENDING -> AppointmentAttendanceChoice.ATTENDING
+    AppointmentAttendanceStatus.NOT_ATTENDING -> AppointmentAttendanceChoice.NOT_ATTENDING
+    else -> null
+}
 
 internal fun AppointmentDetail.toExistingAddUiState(labels: AppointmentDetailLabels) =
     ExistingAppointmentAddUiState(

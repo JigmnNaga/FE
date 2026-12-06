@@ -241,18 +241,29 @@ class AppointmentDetailUiMapperTest {
         assertEquals("강남역", state.placeName)
         assertEquals("카공카페", state.detailLocation)
         assertEquals(AppointmentAttendanceChoice.ATTENDING, state.attendanceChoice)
+        assertEquals(true, state.hasSavedResponse)
     }
 
     @Test
-    fun `확정 확인 화면에 참여자 응답 현황이 담긴다`() {
+    fun `내 응답이 없으면 확정 확인 화면은 응답 완료 상태가 아니다`() {
+        val state = detail(confirmed = true, myAttendance = AppointmentAttendanceStatus.PENDING)
+            .toFinalConfirmationUiState(labels)
+
+        assertEquals(null, state.attendanceChoice)
+        assertEquals(false, state.hasSavedResponse)
+    }
+
+    @Test
+    fun `확정 확인 화면 응답 현황에는 방장이 빠지고 참여자만 담긴다`() {
         val state = detail(confirmed = true).toFinalConfirmationUiState(labels)
 
-        assertEquals(setOf("나", "태양", "하은"), state.members.map { it.name }.toSet())
+        assertEquals(setOf("태양", "하은"), state.members.map { it.name }.toSet())
         assertEquals(
-            mapOf("나" to true, "태양" to true, "하은" to false),
+            mapOf("태양" to true, "하은" to false),
             state.members.associate { it.name to it.hasResponded }
         )
-        assertEquals(listOf("나"), state.members.filter { it.isCurrentUser }.map { it.name })
+        assertEquals(1, state.attendingCount + state.notAttendingCount)
+        assertEquals(1, state.pendingCount)
     }
 
     @Test
