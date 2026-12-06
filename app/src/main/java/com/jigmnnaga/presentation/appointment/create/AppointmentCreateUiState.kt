@@ -26,7 +26,8 @@ enum class AppointmentDeadlineChoice {
 
 enum class AppointmentShareAction {
     KAKAO_TALK,
-    COPY_LINK
+    COPY_LINK,
+    COPY_CODE
 }
 
 /**
@@ -115,9 +116,10 @@ data class AppointmentCreateUiState(
     val isCreating: Boolean = false,
     val submissionStatus: AppointmentCreateSubmissionStatus = AppointmentCreateSubmissionStatus.READY,
     val inviteLink: String? = null,
+    /** 약속 생성 응답의 초대 코드. 생성 완료 화면의 "초대 코드" 카드에 보여 주고 복사한다. */
+    val inviteCode: String? = null,
     /** 약속 생성 응답의 약속 ID. 초대 링크 화면의 "약속방으로 이동"이 이 ID로 약속방에 들어간다. */
-    val createdAppointmentId: Long? = null,
-    val copyConfirmationVisible: Boolean = false
+    val createdAppointmentId: Long? = null
 ) {
     /** Shared validation used by both the screen's enabled state and the ViewModel's guard. */
     fun isCurrentStepValid(): Boolean = when (step) {

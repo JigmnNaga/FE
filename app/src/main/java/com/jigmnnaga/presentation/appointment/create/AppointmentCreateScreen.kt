@@ -60,7 +60,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,7 +92,6 @@ fun AppointmentCreateScreen(
     onNext: () -> Unit,
     onCreate: (AppointmentCreateDraft) -> Unit,
     onShare: (AppointmentShareAction, String) -> Unit,
-    onDismissCopyConfirmation: () -> Unit,
     onEnterRoom: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -264,54 +262,6 @@ fun AppointmentCreateScreen(
             cancelTag = "appointment-exit-dialog-cancel",
             confirmTag = "appointment-exit-dialog-confirm"
         )
-    }
-
-    if (state.copyConfirmationVisible) {
-        LinkCopiedDialog(onDismiss = onDismissCopyConfirmation)
-    }
-}
-
-@Composable
-private fun LinkCopiedDialog(onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().testTag("appointment-copy-popup"),
-            shape = RoundedCornerShape(20.dp),
-            color = AppColors.Monotone.White
-        ) {
-            Column(
-                modifier = Modifier.padding(AppDimens.Spacing20),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
-            ) {
-                Spacer(Modifier.height(AppDimens.Spacing8))
-                SuccessMark(
-                    markSize = 48.dp,
-                    background = AppColors.MainGreen.Green200,
-                    checkColor = AppColors.MainGreen.Green900
-                )
-                Spacer(Modifier.height(AppDimens.Spacing4))
-                Text(
-                    text = stringResource(R.string.appointment_copy_confirmation_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = AppColors.Monotone.SoftBlack,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = stringResource(R.string.appointment_copy_confirmation_message),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = AppColors.Monotone.SoftBlack,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(AppDimens.Spacing12))
-                AppButton(
-                    text = stringResource(R.string.appointment_confirm),
-                    variant = ButtonVariant.DEFAULT,
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().testTag("appointment-copy-popup-confirm")
-                )
-            }
-        }
     }
 }
 
@@ -1096,70 +1046,30 @@ private fun AppointmentInvitationStep(
     AppointmentSummaryCard(state)
 
     var shareSheetVisible by remember { mutableStateOf(false) }
+    val inviteCode = state.inviteCode
     val linkIssued = !state.inviteLink.isNullOrBlank()
 
-    Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)) {
-        Text(
-            text = stringResource(R.string.appointment_invite_link_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = AppColors.Monotone.SoftBlack
+    InviteCodeCard(
+        inviteCode = inviteCode,
+        linkIssued = linkIssued,
+        onCopyCode = { inviteCode?.let { onShare(AppointmentShareAction.COPY_CODE, it) } },
+        onShareLink = { shareSheetVisible = true }
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.info),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = AppColors.Monotone.Gray500
         )
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = AppColors.Monotone.White,
-            border = BorderStroke(1.dp, AppColors.Monotone.Gray300)
-        ) {
-            Row(
-                modifier = Modifier.padding(
-                    start = AppDimens.Spacing12,
-                    end = AppDimens.Spacing8,
-                    top = AppDimens.Spacing8,
-                    bottom = AppDimens.Spacing8
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.link),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = Color.Unspecified
-                )
-                Text(
-                    text = state.inviteLink ?: stringResource(R.string.appointment_invite_link_pending),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (state.inviteLink == null) AppColors.Monotone.Gray500
-                    else AppColors.Monotone.SoftBlack,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Surface(
-                    onClick = { shareSheetVisible = true },
-                    enabled = linkIssued,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .alpha(if (linkIssued) 1f else 0.4f)
-                        .testTag("appointment-link-copy-button"),
-                    shape = CircleShape,
-                    color = AppColors.Monotone.Gray100
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(R.drawable.copy),
-                            contentDescription = stringResource(R.string.appointment_copy_button_description),
-                            modifier = Modifier.size(18.dp),
-                            tint = Color.Unspecified
-                        )
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.size(AppDimens.Spacing4))
         Text(
-            text = if (state.inviteLink == null) stringResource(R.string.appointment_link_unavailable)
-            else stringResource(R.string.appointment_invite_link_helper),
-            modifier = Modifier.fillMaxWidth(),
+            text = if (linkIssued) stringResource(R.string.appointment_invite_link_helper)
+            else stringResource(R.string.appointment_link_unavailable),
             style = MaterialTheme.typography.labelSmall,
             color = AppColors.Monotone.Gray500,
             textAlign = TextAlign.Center
@@ -1181,7 +1091,123 @@ private fun AppointmentInvitationStep(
     }
 }
 
-/** 링크 필드의 복사 버튼을 누르면 열리는 "초대 링크 공유" 바텀시트. */
+/** 생성 완료 화면의 "초대 코드" 카드(APT-001-05). 코드 복사 버튼과 "초대 링크 공유" 버튼을 담는다. */
+@Composable
+private fun InviteCodeCard(
+    inviteCode: String?,
+    linkIssued: Boolean,
+    onCopyCode: () -> Unit,
+    onShareLink: () -> Unit
+) {
+    val codeIssued = !inviteCode.isNullOrBlank()
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("appointment-invite-code-card"),
+        shape = RoundedCornerShape(16.dp),
+        color = InviteCodeCardColor
+    ) {
+        Column(
+            modifier = Modifier.padding(AppDimens.Spacing12),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing4)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.new_invitation),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = AppColors.MainGreen.Green900
+                )
+                Text(
+                    text = stringResource(R.string.appointment_invite_code_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AppColors.Monotone.SoftBlack
+                )
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.Monotone.White
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing8),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.size(36.dp))
+                    Text(
+                        text = inviteCode?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.appointment_invite_code_pending),
+                        modifier = Modifier.weight(1f).testTag("appointment-invite-code-text"),
+                        style = if (codeIssued) {
+                            MaterialTheme.typography.titleMedium.copy(letterSpacing = 2.sp)
+                        } else {
+                            MaterialTheme.typography.labelSmall
+                        },
+                        color = if (codeIssued) AppColors.MainGreen.Green700 else AppColors.Monotone.Gray500,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Surface(
+                        onClick = onCopyCode,
+                        enabled = codeIssued,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .alpha(if (codeIssued) 1f else 0.4f)
+                            .testTag("appointment-code-copy-button"),
+                        shape = CircleShape,
+                        color = AppColors.Monotone.Gray100
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.copy),
+                                contentDescription = stringResource(R.string.appointment_code_copy_description),
+                                modifier = Modifier.size(18.dp),
+                                tint = Color.Unspecified
+                            )
+                        }
+                    }
+                }
+            }
+            Surface(
+                onClick = onShareLink,
+                enabled = linkIssued,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .alpha(if (linkIssued) 1f else 0.4f)
+                    .testTag("appointment-link-share-button"),
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.Monotone.White,
+                border = BorderStroke(1.dp, AppColors.MainGreen.Green900)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.share),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = AppColors.MainGreen.Green900
+                    )
+                    Spacer(Modifier.size(AppDimens.Spacing8))
+                    Text(
+                        text = stringResource(R.string.appointment_share_link_button),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = AppColors.MainGreen.Green900
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val InviteCodeCardColor = Color(0xFFEDF1E6)
+
+/** "초대 링크 공유" 버튼을 누르면 열리는 바텀시트(링크 복사 / 카카오톡으로 공유). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InviteShareSheet(
@@ -1630,7 +1656,8 @@ private fun previewState(step: AppointmentCreateStep): AppointmentCreateUiState 
             "https://jigeumnaga.app/i/dinner-0905"
         } else {
             null
-        }
+        },
+        inviteCode = if (step == AppointmentCreateStep.INVITATION) "A7K2Q9ZZ" else null
     )
 
 private val previewLocations = listOf(
@@ -1663,8 +1690,7 @@ private fun AppointmentScheduleEmptyPreview() {
             onBack = {},
             onNext = {},
             onCreate = {},
-            onShare = { _, _ -> },
-            onDismissCopyConfirmation = {}
+            onShare = { _, _ -> }
         )
     }
 }
@@ -1690,8 +1716,7 @@ private fun AppointmentCreatePreview(step: AppointmentCreateStep) {
             onBack = {},
             onNext = {},
             onCreate = {},
-            onShare = { _, _ -> },
-            onDismissCopyConfirmation = {}
+            onShare = { _, _ -> }
         )
     }
 }

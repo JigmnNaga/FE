@@ -24,6 +24,12 @@ enum class AppointmentCreateNotice {
     INVITE_LINK_UNAVAILABLE,
     SHARE_UNAVAILABLE,
 
+    /** 초대 링크를 클립보드에 복사했다. */
+    LINK_COPIED,
+
+    /** 초대 코드를 클립보드에 복사했다. */
+    CODE_COPIED,
+
     /** 서버 호출에 로그인이 필요하다. 화면이 로그인으로 보낸 뒤 [AppointmentCreateViewModel.resumeAfterLogin]을 부른다. */
     LOGIN_REQUIRED,
     INVALID_DATES,
@@ -205,6 +211,7 @@ class AppointmentCreateViewModel(
 
     private fun onCreated(created: CreatedAppointment) {
         val link = created.inviteUrl
+        val code = created.inviteCode?.takeIf { it.isNotBlank() }
         if (link.isNullOrBlank()) {
             // 약속은 이미 만들어졌다. 다시 생성하면 중복되므로 성공 상태로 두고 안내만 보낸다.
             _uiState.value = _uiState.value.copy(
@@ -212,13 +219,13 @@ class AppointmentCreateViewModel(
                 isCreating = false,
                 submissionStatus = AppointmentCreateSubmissionStatus.SUCCEEDED,
                 inviteLink = null,
-                createdAppointmentId = created.appointmentId,
-                copyConfirmationVisible = false
+                inviteCode = code,
+                createdAppointmentId = created.appointmentId
             )
             _pendingDraft.value = null
             _notice.value = AppointmentCreateNotice.INVITE_LINK_UNAVAILABLE
         } else {
-            onInviteLinkIssued(link, created.appointmentId)
+            onInviteLinkIssued(link, created.appointmentId, code)
         }
     }
 
@@ -261,7 +268,7 @@ class AppointmentCreateViewModel(
     }
 
     /** Integration point for a real successful backend response. Blank links never show success. */
-    fun onInviteLinkIssued(inviteLink: String, appointmentId: Long? = null) {
+    fun onInviteLinkIssued(inviteLink: String, appointmentId: Long? = null, inviteCode: String? = null) {
         if (inviteLink.isBlank()) {
             _notice.value = AppointmentCreateNotice.INVITE_LINK_UNAVAILABLE
             return
@@ -271,8 +278,8 @@ class AppointmentCreateViewModel(
             isCreating = false,
             submissionStatus = AppointmentCreateSubmissionStatus.SUCCEEDED,
             inviteLink = inviteLink,
-            createdAppointmentId = appointmentId ?: _uiState.value.createdAppointmentId,
-            copyConfirmationVisible = false
+            inviteCode = inviteCode?.takeIf { it.isNotBlank() } ?: _uiState.value.inviteCode,
+            createdAppointmentId = appointmentId ?: _uiState.value.createdAppointmentId
         )
         _pendingDraft.value = null
     }
@@ -282,11 +289,16 @@ class AppointmentCreateViewModel(
             _notice.value = AppointmentCreateNotice.INVITE_LINK_UNAVAILABLE
             return
         }
-        _uiState.value = _uiState.value.copy(copyConfirmationVisible = true)
+        _notice.value = AppointmentCreateNotice.LINK_COPIED
     }
 
-    fun dismissCopyConfirmation() {
-        _uiState.value = _uiState.value.copy(copyConfirmationVisible = false)
+    /** 초대 코드 복사에 성공하면 호출한다. 코드가 없으면 복사 완료 안내 대신 공유 불가 안내를 보낸다. */
+    fun onInviteCodeCopied() {
+        _notice.value = if (_uiState.value.inviteCode.isNullOrBlank()) {
+            AppointmentCreateNotice.SHARE_UNAVAILABLE
+        } else {
+            AppointmentCreateNotice.CODE_COPIED
+        }
     }
 
     fun notifyShareUnavailable() {

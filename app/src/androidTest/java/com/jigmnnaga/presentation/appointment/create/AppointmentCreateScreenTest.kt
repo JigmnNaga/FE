@@ -43,8 +43,7 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = { nextCount++ },
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -71,8 +70,7 @@ class AppointmentCreateScreenTest {
                             onBack = {},
                             onNext = {},
                             onCreate = {},
-                            onShare = { _, _ -> },
-                            onDismissCopyConfirmation = {}
+                            onShare = { _, _ -> }
                         )
                     }
                 }
@@ -103,8 +101,7 @@ class AppointmentCreateScreenTest {
                     onPrevious = { previousCount++ },
                     onNext = { nextCount++ },
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -141,8 +138,7 @@ class AppointmentCreateScreenTest {
                     onPrevious = {},
                     onNext = {},
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -172,8 +168,7 @@ class AppointmentCreateScreenTest {
                     onPrevious = {},
                     onNext = {},
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -211,8 +206,7 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = {},
                     onCreate = { createdDraft = it },
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -244,8 +238,7 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = {},
                     onCreate = { createCallbackCount++ },
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -275,8 +268,7 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = {},
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -313,8 +305,7 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = {},
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -353,8 +344,7 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = {},
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
@@ -384,15 +374,14 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = {},
                     onCreate = {},
-                    onShare = { action, link -> actions += action to link },
-                    onDismissCopyConfirmation = {}
+                    onShare = { action, link -> actions += action to link }
                 )
             }
         }
 
-        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-link-share-button").performClick()
         composeRule.onNodeWithTag("appointment-share-sheet-copy").performClick()
-        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-link-share-button").performClick()
         composeRule.onNodeWithTag("appointment-share-sheet-kakao").performClick()
         composeRule.runOnIdle {
             assertEquals(
@@ -403,6 +392,62 @@ class AppointmentCreateScreenTest {
                 actions
             )
         }
+    }
+
+    @Test
+    fun invitationShowsInviteCodeAndCopyButtonDelegatesTheCode() {
+        val state = AppointmentCreateUiState(
+            step = AppointmentCreateStep.INVITATION,
+            appointmentName = "저녁 모임",
+            inviteLink = "https://example.invalid/invite",
+            inviteCode = "A7K2Q9ZZ"
+        )
+        val actions = mutableListOf<Pair<AppointmentShareAction, String>>()
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentCreateScreen(
+                    state = state,
+                    onStateChange = {},
+                    onBack = {},
+                    onNext = {},
+                    onCreate = {},
+                    onShare = { action, text -> actions += action to text }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("약속방이 만들어졌어요!").assertIsDisplayed()
+        composeRule.onNodeWithText("초대 코드").assertIsDisplayed()
+        composeRule.onNodeWithText("A7K2Q9ZZ").assertIsDisplayed()
+        composeRule.onNodeWithText("초대 링크 공유").assertIsDisplayed()
+        composeRule.onNodeWithText("약속방에서도 초대 링크를 다시 공유할 수 있어요.").assertIsDisplayed()
+        composeRule.onNodeWithTag("appointment-code-copy-button").performClick()
+        composeRule.runOnIdle {
+            assertEquals(listOf(AppointmentShareAction.COPY_CODE to "A7K2Q9ZZ"), actions)
+        }
+    }
+
+    @Test
+    fun codeCopyIsDisabledUntilTheServerSuppliesAnInviteCode() {
+        val state = AppointmentCreateUiState(
+            step = AppointmentCreateStep.INVITATION,
+            inviteLink = "https://example.invalid/invite"
+        )
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentCreateScreen(
+                    state = state,
+                    onStateChange = {},
+                    onBack = {},
+                    onNext = {},
+                    onCreate = {},
+                    onShare = { _, _ -> }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("appointment-code-copy-button").assertIsNotEnabled()
+        composeRule.onNodeWithText("초대 코드를 준비하고 있어요").assertIsDisplayed()
     }
 
     @Test
@@ -421,15 +466,14 @@ class AppointmentCreateScreenTest {
                     onBack = {},
                     onNext = {},
                     onCreate = {},
-                    onShare = { _, link -> sharedLinks += link },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, link -> sharedLinks += link }
                 )
             }
         }
 
-        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-link-share-button").performClick()
         composeRule.onNodeWithTag("appointment-share-sheet-kakao").performClick()
-        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-link-share-button").performClick()
         composeRule.onNodeWithTag("appointment-share-sheet-kakao").performClick()
         composeRule.runOnIdle { assertEquals(listOf(inviteLink, inviteLink), sharedLinks) }
     }
@@ -452,7 +496,6 @@ class AppointmentCreateScreenTest {
                     onNext = {},
                     onCreate = {},
                     onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {},
                     onEnterRoom = { entered += it }
                 )
             }
@@ -478,7 +521,6 @@ class AppointmentCreateScreenTest {
                     onNext = {},
                     onCreate = {},
                     onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {},
                     onEnterRoom = { entered += it }
                 )
             }
@@ -503,8 +545,7 @@ class AppointmentCreateScreenTest {
                     onPrevious = onPrevious,
                     onNext = {},
                     onCreate = {},
-                    onShare = { _, _ -> },
-                    onDismissCopyConfirmation = {}
+                    onShare = { _, _ -> }
                 )
             }
         }
