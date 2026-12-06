@@ -82,6 +82,9 @@ fun AppointmentFinalConfirmationScreen(
             AppointmentSummary(state)
             if (state.members.isNotEmpty()) MemberResponses(state.members)
             AttendanceQuestion(state.attendanceChoice)
+            // 응답을 보내면 화면이 닫히므로, 응답이 있고 전송 중이 아니면 이미 응답을 마치고 다시 들어온 것이다.
+            val respondedChoice = state.attendanceChoice
+            if (respondedChoice != null && !state.isSubmitting) AlreadyRespondedNotice(respondedChoice)
             AttendanceNote()
         }
 
@@ -261,6 +264,37 @@ private fun AttendanceQuestion(choice: AppointmentAttendanceChoice?) {
                 .background(AppColors.Monotone.Gray100)
                 .padding(horizontal = 10.dp, vertical = AppDimens.Spacing4)
                 .testTag("final-confirmation-my-response")
+        )
+    }
+}
+
+@Composable
+private fun AlreadyRespondedNotice(choice: AppointmentAttendanceChoice) {
+    val answer = when (choice) {
+        AppointmentAttendanceChoice.ATTENDING -> stringResource(R.string.final_confirmation_attending)
+        AppointmentAttendanceChoice.NOT_ATTENDING -> stringResource(R.string.final_confirmation_not_attending)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppDimens.Spacing12))
+            .background(AppColors.Monotone.White)
+            .padding(horizontal = AppDimens.Spacing12, vertical = AppDimens.Spacing12)
+            .testTag("final-confirmation-already-responded"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.check),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            colorFilter = ColorFilter.tint(AppColors.MainGreen.Green700)
+        )
+        Text(
+            text = stringResource(R.string.final_confirmation_already_responded, answer),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge,
+            color = AppColors.MainGreen.Green900
         )
     }
 }

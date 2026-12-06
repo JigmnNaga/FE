@@ -65,6 +65,40 @@ class AppointmentFinalConfirmationScreenTest {
     }
 
     @Test
+    fun showsAlreadyRespondedNoticeWithMyAnswer() {
+        val choice = mutableStateOf(AppointmentAttendanceChoice.ATTENDING)
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentFinalConfirmationScreen(
+                    state = sampleState().copy(attendanceChoice = choice.value),
+                    actions = actions()
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("final-confirmation-already-responded").assertIsDisplayed()
+        composeRule.onNodeWithText("이미 참석으로 응답을 완료했어요").assertIsDisplayed()
+        composeRule.runOnIdle { choice.value = AppointmentAttendanceChoice.NOT_ATTENDING }
+        composeRule.onNodeWithText("이미 불참으로 응답을 완료했어요").assertIsDisplayed()
+    }
+
+    @Test
+    fun hidesAlreadyRespondedNoticeBeforeResponseAndWhileSubmitting() {
+        val state = mutableStateOf(sampleState())
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentFinalConfirmationScreen(state = state.value, actions = actions())
+            }
+        }
+
+        composeRule.onNodeWithTag("final-confirmation-already-responded").assertDoesNotExist()
+        composeRule.runOnIdle {
+            state.value = sampleState().copy(attendanceChoice = AppointmentAttendanceChoice.ATTENDING, isSubmitting = true)
+        }
+        composeRule.onNodeWithTag("final-confirmation-already-responded").assertDoesNotExist()
+    }
+
+    @Test
     fun attendAndDeclineButtonsReportTheirChoice() {
         val choices = mutableListOf<AppointmentAttendanceChoice>()
         composeRule.setContent {

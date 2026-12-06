@@ -356,6 +356,7 @@
 <string name="final_confirmation_decline">참석이 어려워요</string>
 <string name="final_confirmation_attending">참석</string>
 <string name="final_confirmation_not_attending">불참</string>
+<string name="final_confirmation_already_responded">이미 %1$s으로 응답을 완료했어요</string>
 <string name="final_confirmation_not_participant">이 약속의 참여자가 아니에요</string>
 <string name="final_confirmation_canceled">취소된 약속이에요</string>
 <string name="final_confirmation_not_confirmed">아직 일정과 장소가 확정되지 않았어요</string>
