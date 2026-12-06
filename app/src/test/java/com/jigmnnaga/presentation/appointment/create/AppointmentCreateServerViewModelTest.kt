@@ -143,10 +143,70 @@ class AppointmentCreateServerViewModelTest {
         assertEquals(AppointmentCreateStep.INVITATION, state.step)
         assertEquals(AppointmentCreateSubmissionStatus.SUCCEEDED, state.submissionStatus)
         assertEquals("https://example.com/invite/abc", state.inviteLink)
+        assertEquals("abc", state.inviteCode)
         assertEquals(9L, state.createdAppointmentId)
         assertFalse(state.isCreating)
         assertNull(vm.notice.value)
         assertNull(vm.pendingDraft.value)
+    }
+
+    @Test
+    fun `초대 링크가 없어도 응답의 초대 코드는 화면 상태에 담긴다`() = runTest(dispatcher) {
+        create.result = AppointmentCreateResult.Success(CreatedAppointment(9L, "A7K2Q9ZZ", ""))
+        val vm = viewModel()
+        vm.fillValidForm()
+
+        vm.submit()
+        runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals("A7K2Q9ZZ", state.inviteCode)
+        assertNull(state.inviteLink)
+        assertEquals(AppointmentCreateNotice.INVITE_LINK_UNAVAILABLE, vm.notice.value)
+    }
+
+    @Test
+    fun `초대 코드가 비어 있으면 상태에 담지 않는다`() = runTest(dispatcher) {
+        create.result = AppointmentCreateResult.Success(CreatedAppointment(9L, " ", "https://x/abc"))
+        val vm = viewModel()
+        vm.fillValidForm()
+
+        vm.submit()
+        runCurrent()
+
+        assertNull(vm.uiState.value.inviteCode)
+    }
+
+    @Test
+    fun `초대 링크를 복사하면 복사 완료 안내를 보내고 링크가 없으면 공유 불가 안내를 보낸다`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.fillValidForm()
+        vm.submit()
+        runCurrent()
+
+        vm.onInviteCopied()
+        assertEquals(AppointmentCreateNotice.LINK_COPIED, vm.notice.value)
+
+        vm.clearNotice()
+        vm.updateUiState(vm.uiState.value.copy(inviteLink = null))
+        vm.onInviteCopied()
+        assertEquals(AppointmentCreateNotice.INVITE_LINK_UNAVAILABLE, vm.notice.value)
+    }
+
+    @Test
+    fun `초대 코드를 복사하면 복사 완료 안내를 보내고 코드가 없으면 공유 불가 안내를 보낸다`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.fillValidForm()
+        vm.submit()
+        runCurrent()
+
+        vm.onInviteCodeCopied()
+        assertEquals(AppointmentCreateNotice.CODE_COPIED, vm.notice.value)
+
+        vm.clearNotice()
+        vm.updateUiState(vm.uiState.value.copy(inviteCode = null))
+        vm.onInviteCodeCopied()
+        assertEquals(AppointmentCreateNotice.SHARE_UNAVAILABLE, vm.notice.value)
     }
 
     @Test

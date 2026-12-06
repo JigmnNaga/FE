@@ -40,14 +40,41 @@ class AppointmentCreateRouteTest {
                 AppointmentCreateRoute(onExit = {}, viewModel = viewModel)
             }
         }
-        composeRule.onNodeWithTag("appointment-link-copy-button").performClick()
+        composeRule.onNodeWithTag("appointment-link-share-button").performClick()
         composeRule.onNodeWithTag("appointment-share-sheet-copy").performClick()
 
         composeRule.runOnIdle {
             assertEquals(link, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
-            assertEquals(true, viewModel.uiState.value.copyConfirmationVisible)
         }
-        composeRule.onNodeWithText("링크를 복사했어요!").assertIsDisplayed()
+        composeRule.onNodeWithText("초대 링크가 복사되었어요.").assertIsDisplayed()
+        composeRule.onNodeWithTag("appointment-copy-toast").assertIsDisplayed()
+    }
+
+    @Test
+    fun codeCopyButtonPutsTheInviteCodeOnTheClipboardAndShowsConfirmation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        val viewModel = AppointmentCreateViewModel()
+        viewModel.updateUiState(
+            AppointmentCreateUiState(
+                step = AppointmentCreateStep.INVITATION,
+                inviteLink = "https://example.invalid/server-issued-in-test",
+                inviteCode = "A7K2Q9ZZ"
+            )
+        )
+
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentCreateRoute(onExit = {}, viewModel = viewModel)
+            }
+        }
+        composeRule.onNodeWithTag("appointment-code-copy-button").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals("A7K2Q9ZZ", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+        composeRule.onNodeWithText("초대 코드가 복사되었어요.").assertIsDisplayed()
+        composeRule.onNodeWithTag("appointment-copy-toast").assertIsDisplayed()
     }
 
     @Test
@@ -64,13 +91,14 @@ class AppointmentCreateRouteTest {
             }
         }
 
-        composeRule.onNodeWithTag("appointment-link-copy-button").assertIsNotEnabled()
+        composeRule.onNodeWithTag("appointment-link-share-button").assertIsNotEnabled()
         composeRule.onNodeWithTag("appointment-enter-room").assertIsNotEnabled()
         composeRule.runOnIdle {
             assertEquals("unchanged", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
             assertNull(viewModel.uiState.value.inviteLink)
         }
-        composeRule.onNodeWithText("링크가 발급되면 여기에 표시됩니다").assertIsDisplayed()
+        composeRule.onNodeWithTag("appointment-code-copy-button").assertIsNotEnabled()
+        composeRule.onNodeWithText("초대 코드를 준비하고 있어요").assertIsDisplayed()
     }
 
     @Test
