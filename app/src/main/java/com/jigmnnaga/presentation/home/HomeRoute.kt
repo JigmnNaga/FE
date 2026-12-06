@@ -34,7 +34,8 @@ data object HomeRoute
  */
 @Composable
 fun HomeRoute(
-    onAddClick: () -> Unit,
+    onCreateAppointment: () -> Unit,
+    onJoinWithInviteCode: () -> Unit,
     onScheduleClick: () -> Unit,
     onNotificationClick: () -> Unit,
     onProfileClick: () -> Unit,
@@ -74,10 +75,26 @@ fun HomeRoute(
         }
     }
 
+    // + 버튼을 누르면 "새 약속 만들기 / 초대 코드로 참여" 선택 시트를 연다.
+    var startSheetVisible by rememberSaveable { mutableStateOf(false) }
+    if (startSheetVisible) {
+        AppointmentStartSheet(
+            onDismiss = { startSheetVisible = false },
+            onCreateAppointment = {
+                startSheetVisible = false
+                onCreateAppointment()
+            },
+            onJoinWithInviteCode = {
+                startSheetVisible = false
+                onJoinWithInviteCode()
+            }
+        )
+    }
+
     HomeScreen(
         state = uiState,
         onTabSelect = viewModel::selectTab,
-        onAddClick = onAddClick,
+        onAddClick = { startSheetVisible = true },
         onScheduleClick = onScheduleClick,
         onNotificationClick = onNotificationClick,
         onProfileClick = onProfileClick,
