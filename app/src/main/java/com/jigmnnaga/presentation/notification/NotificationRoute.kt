@@ -15,8 +15,7 @@ fun NotificationRoute(
     viewModel: NotificationViewModel,
     onBack: () -> Unit,
     onOpenAppointment: (appointmentId: Long) -> Unit,
-    onLoginRequired: (resumeAfterLogin: () -> Unit) -> Unit,
-    onOpenInviteCodeInput: () -> Unit = {}
+    onLoginRequired: (resumeAfterLogin: () -> Unit) -> Unit
 ) {
     val state by viewModel.state.collectAsState()
     val event by viewModel.event.collectAsState()
@@ -45,7 +44,6 @@ fun NotificationRoute(
         onInviteConfirmClick = viewModel::onNotificationClick,
         onActivityClick = viewModel::onNotificationClick,
         onLoadMore = viewModel::loadMore,
-        onRetryClick = viewModel::load,
-        onInviteCodeClick = onOpenInviteCodeInput
+        onRetryClick = viewModel::load
     )
 }

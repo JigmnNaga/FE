@@ -6,6 +6,7 @@ import com.jigmnnaga.core.navigation.AppNavigationGraph
 import com.jigmnnaga.core.navigation.AppNavigationOptions
 import com.jigmnnaga.core.navigation.AppNavigator
 import com.jigmnnaga.presentation.appointment.AppointmentCreateDestination
+import com.jigmnnaga.presentation.appointment.InviteCodeInputDestination
 import com.jigmnnaga.presentation.appointment.toAppointmentRoomDestination
 import com.jigmnnaga.presentation.calendar.CalendarRoute
 import com.jigmnnaga.presentation.common.login.LoginRoute
@@ -20,7 +21,8 @@ object HomeNavigationGraph : AppNavigationGraph {
     override fun register(builder: NavGraphBuilder, navigator: AppNavigator) {
         builder.composable<HomeRoute> {
             HomeRoute(
-                onAddClick = { navigator.navigate(AppointmentCreateDestination) },
+                onCreateAppointment = { navigator.navigate(AppointmentCreateDestination) },
+                onJoinWithInviteCode = { navigator.navigate(InviteCodeInputDestination) },
                 onScheduleClick = { navigator.navigateSingleTop(CalendarRoute) },
                 onNotificationClick = { navigator.navigate(NotificationDestination) },
                 onProfileClick = { navigator.navigate(MypageRoute) },

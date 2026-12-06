@@ -13,7 +13,6 @@ import com.jigmnnaga.core.navigation.AppNavigator
 import com.jigmnnaga.core.navigation.LoginReturnRegistry
 import com.jigmnnaga.di.NotificationEntryPoint
 import com.jigmnnaga.presentation.appointment.AppointmentRoomDestination
-import com.jigmnnaga.presentation.appointment.InviteCodeInputDestination
 import com.jigmnnaga.presentation.common.login.LoginRoute
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.serialization.Serializable
@@ -38,8 +37,7 @@ object NotificationNavigationGraph : AppNavigationGraph {
                 onLoginRequired = { resumeAfterLogin ->
                     LoginReturnRegistry.request(resumeAfterLogin)
                     navigator.navigate(LoginRoute)
-                },
-                onOpenInviteCodeInput = { navigator.navigate(InviteCodeInputDestination) }
+                }
             )
         }
     }
