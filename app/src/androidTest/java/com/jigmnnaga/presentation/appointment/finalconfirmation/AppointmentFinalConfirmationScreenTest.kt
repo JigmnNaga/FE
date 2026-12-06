@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -65,37 +64,94 @@ class AppointmentFinalConfirmationScreenTest {
     }
 
     @Test
-    fun showsAlreadyRespondedNoticeWithMyAnswer() {
-        val choice = mutableStateOf(AppointmentAttendanceChoice.ATTENDING)
+    fun showsQuestionScreenUntilResponseIsSaved() {
         composeRule.setContent {
             JigmnnagaTheme {
                 AppointmentFinalConfirmationScreen(
-                    state = sampleState().copy(attendanceChoice = choice.value),
+                    state = sampleState().copy(attendanceChoice = AppointmentAttendanceChoice.ATTENDING, isSubmitting = true),
                     actions = actions()
                 )
             }
         }
-
-        composeRule.onNodeWithTag("final-confirmation-already-responded").assertIsDisplayed()
-        composeRule.onNodeWithText("이미 참석으로 응답을 완료했어요").assertIsDisplayed()
-        composeRule.runOnIdle { choice.value = AppointmentAttendanceChoice.NOT_ATTENDING }
-        composeRule.onNodeWithText("이미 불참으로 응답을 완료했어요").assertIsDisplayed()
+        composeRule.onNodeWithTag("final-confirmation-completed").assertDoesNotExist()
+        composeRule.onNodeWithTag("final-confirmation-attend").assertIsDisplayed()
     }
 
     @Test
-    fun hidesAlreadyRespondedNoticeBeforeResponseAndWhileSubmitting() {
-        val state = mutableStateOf(sampleState())
+    fun completedScreenShowsAttendingTitleCountsAndGoToRoom() {
+        var wentToRoom = 0
         composeRule.setContent {
             JigmnnagaTheme {
-                AppointmentFinalConfirmationScreen(state = state.value, actions = actions())
+                AppointmentFinalConfirmationScreen(
+                    state = completedState(AppointmentAttendanceChoice.ATTENDING),
+                    actions = actions(onGoToRoom = { wentToRoom++ })
+                )
             }
         }
+        composeRule.onNodeWithTag("final-confirmation-completed").assertIsDisplayed()
+        composeRule.onNodeWithText("참석 응답이 완료됐어요!").assertIsDisplayed()
+        composeRule.onNodeWithText("다른 참여자들의 응답도 확인해 보세요.").assertIsDisplayed()
+        composeRule.onNodeWithText("나의 참석 상태").assertIsDisplayed()
+        composeRule.onNodeWithText("방장 제외 총 3명").assertIsDisplayed()
+        composeRule.onNodeWithText("참석 2명").assertIsDisplayed()
+        composeRule.onNodeWithText("불참 0명").assertIsDisplayed()
+        composeRule.onNodeWithText("미응답 1명").assertIsDisplayed()
+        composeRule.onNodeWithText("나 (나)").assertIsDisplayed()
+        composeRule.onNodeWithTag("final-confirmation-attend").assertDoesNotExist()
+        composeRule.onNodeWithTag("final-confirmation-go-to-room").performClick()
+        composeRule.runOnIdle { assertEquals(1, wentToRoom) }
+    }
 
-        composeRule.onNodeWithTag("final-confirmation-already-responded").assertDoesNotExist()
-        composeRule.runOnIdle {
-            state.value = sampleState().copy(attendanceChoice = AppointmentAttendanceChoice.ATTENDING, isSubmitting = true)
+    @Test
+    fun completedScreenShowsDeclinedTitle() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentFinalConfirmationScreen(
+                    state = completedState(AppointmentAttendanceChoice.NOT_ATTENDING),
+                    actions = actions()
+                )
+            }
         }
-        composeRule.onNodeWithTag("final-confirmation-already-responded").assertDoesNotExist()
+        composeRule.onNodeWithText("불참 응답이 완료됐어요!").assertIsDisplayed()
+        composeRule.onNodeWithText("아쉽지만 다음 약속에서 함께해요!").assertIsDisplayed()
+    }
+
+    @Test
+    fun changeSheetOnlyEnablesConfirmForADifferentChoiceAndReportsIt() {
+        val choices = mutableListOf<AppointmentAttendanceChoice>()
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentFinalConfirmationScreen(
+                    state = completedState(AppointmentAttendanceChoice.ATTENDING),
+                    actions = actions(onRespond = { choices += it })
+                )
+            }
+        }
+        composeRule.onNodeWithTag("final-confirmation-change").performClick()
+        composeRule.onNodeWithText("참석 응답 변경").assertIsDisplayed()
+        composeRule.onNodeWithTag("final-confirmation-change-confirm").assertIsNotEnabled()
+
+        composeRule.onNodeWithTag("final-confirmation-option-not-attending").performClick()
+        composeRule.onNodeWithTag("final-confirmation-change-confirm").performClick()
+        composeRule.runOnIdle { assertEquals(listOf(AppointmentAttendanceChoice.NOT_ATTENDING), choices) }
+        composeRule.onNodeWithText("참석 응답 변경").assertDoesNotExist()
+    }
+
+    @Test
+    fun changeSheetCloseButtonDismissesWithoutResponding() {
+        var responses = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                AppointmentFinalConfirmationScreen(
+                    state = completedState(AppointmentAttendanceChoice.NOT_ATTENDING),
+                    actions = actions(onRespond = { responses++ })
+                )
+            }
+        }
+        composeRule.onNodeWithTag("final-confirmation-change").performClick()
+        composeRule.onNodeWithTag("final-confirmation-change-close").performClick()
+        composeRule.onNodeWithText("참석 응답 변경").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(0, responses) }
     }
 
     @Test
@@ -172,13 +228,27 @@ class AppointmentFinalConfirmationScreenTest {
         placeName = "서울역 근처 장소",
         detailLocation = "1번 출구 앞",
         members = listOf(
-            AppointmentFinalConfirmationMemberUiState("태양", hasResponded = true),
+            AppointmentFinalConfirmationMemberUiState("태양", attendance = AppointmentAttendanceChoice.ATTENDING),
             AppointmentFinalConfirmationMemberUiState("하린"),
             AppointmentFinalConfirmationMemberUiState("나", isCurrentUser = true)
         )
     )
 
+    private fun completedState(choice: AppointmentAttendanceChoice) = sampleState().copy(
+        members = listOf(
+            AppointmentFinalConfirmationMemberUiState(
+                "태양",
+                attendance = if (choice == AppointmentAttendanceChoice.ATTENDING) AppointmentAttendanceChoice.ATTENDING else null
+            ),
+            AppointmentFinalConfirmationMemberUiState("하린"),
+            AppointmentFinalConfirmationMemberUiState("나", isCurrentUser = true, attendance = choice)
+        ),
+        attendanceChoice = choice,
+        hasSavedResponse = true
+    )
+
     private fun actions(
-        onRespond: (AppointmentAttendanceChoice) -> Unit = {}
-    ) = AppointmentFinalConfirmationActions(onBack = {}, onRespond = onRespond)
+        onRespond: (AppointmentAttendanceChoice) -> Unit = {},
+        onGoToRoom: () -> Unit = {}
+    ) = AppointmentFinalConfirmationActions(onBack = {}, onRespond = onRespond, onGoToRoom = onGoToRoom)
 }

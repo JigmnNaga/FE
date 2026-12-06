@@ -435,7 +435,10 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                                 AppointmentFinalConfirmationViewModel(
                                     appointmentId = appointmentId,
                                     initialState = detail.toFinalConfirmationUiState(labels),
-                                    attendanceRepository = entryPoint.attendanceRepository()
+                                    attendanceRepository = entryPoint.attendanceRepository(),
+                                    myMemberIdProvider = EntryPointAccessors
+                                        .fromApplication(applicationContext, ChatEntryPoint::class.java)
+                                        .myMemberIdProvider()
                                 )
                             }
                         }
