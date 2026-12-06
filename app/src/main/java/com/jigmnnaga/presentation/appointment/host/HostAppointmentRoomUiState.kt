@@ -22,7 +22,8 @@ data class HostRoomMessageUiState(
     val isSystem: Boolean = false,
     val senderProfileColor: String? = null,
     val senderProfileImageUrl: String? = null,
-    val dateLabel: String? = null
+    val dateLabel: String? = null,
+    val showSender: Boolean = true
 )
 
 enum class HostAppointmentRoomTab {
