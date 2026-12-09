@@ -108,6 +108,73 @@ class HostAppointmentConfirmationScreenTest {
         composeRule.onNodeWithTag("host-save").assertDoesNotExist()
     }
 
+    private fun allConfirmedState() = HostConfirmationUiState(
+        appointmentTitle = "약속",
+        dateTime = HostConfirmationCard(value = "9월 5일 토요일 · 오후 12:00"),
+        place = HostConfirmationCard(value = "강남역"),
+        detailLocation = HostConfirmationCard(value = "강남역 · 스터디카페")
+    )
+
+    @Test
+    fun finalConfirmButtonIsDisabledUntilAllThreeItemsAreConfirmed() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = allConfirmedState().copy(detailLocation = HostConfirmationCard()),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithTag("host-final-confirm").assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun finalConfirmButtonIsEnabledAndForwardsClickWhenAllConfirmed() {
+        var confirmed = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = allConfirmedState(),
+                    actions = testActions(onFinalConfirm = { confirmed++ })
+                )
+            }
+        }
+        composeRule.onNodeWithTag("host-final-confirm").assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, confirmed) }
+    }
+
+    @Test
+    fun finalConfirmButtonIsNotShownOnSelectionSteps() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = allConfirmedState().copy(step = HostConfirmationStep.PLACE),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithTag("host-final-confirm").assertDoesNotExist()
+    }
+
+    @Test
+    fun completedScreenShowsMessageAndMovesToRoom() {
+        var movedToRoom = 0
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = allConfirmedState().copy(isCompleted = true),
+                    actions = testActions(onGoToRoom = { movedToRoom++ })
+                )
+            }
+        }
+        composeRule.onNodeWithTag("host-confirmation-completed").assertIsDisplayed()
+        composeRule.onNodeWithText("약속이 확정됐어요").assertIsDisplayed()
+        composeRule.onNodeWithText("멤버들에게 알림이 전송됐어요").assertIsDisplayed()
+        composeRule.onNodeWithTag("host-final-confirm").assertDoesNotExist()
+        composeRule.onNodeWithTag("host-confirmation-go-to-room").performClick()
+        composeRule.runOnIdle { assertEquals(1, movedToRoom) }
+    }
+
     @Test
     fun timeCellForwardsPositionAndSaveFollowsState() {
         var tapped: Pair<Int, Int>? = null
@@ -274,7 +341,9 @@ class HostAppointmentConfirmationScreenTest {
         onSelectPlace: (String) -> Unit = {},
         onOpenDetailLocation: () -> Unit = {},
         onChooseDetailLater: () -> Unit = {},
-        onSave: () -> Unit = {}
+        onSave: () -> Unit = {},
+        onFinalConfirm: () -> Unit = {},
+        onGoToRoom: () -> Unit = {}
     ) = HostConfirmationActions(
         onBack = {},
         onEditDateTime = onEditDateTime,
@@ -285,6 +354,8 @@ class HostAppointmentConfirmationScreenTest {
         onOpenDetailLocation = onOpenDetailLocation,
         onSelectDetailLocation = {},
         onChooseDetailLater = onChooseDetailLater,
-        onSave = onSave
+        onSave = onSave,
+        onFinalConfirm = onFinalConfirm,
+        onGoToRoom = onGoToRoom
     )
 }

@@ -82,8 +82,13 @@ data class HostConfirmationUiState(
      * 선택 화면에서 값을 바꿀 수 있는지. 이미 확정된 항목은 확정된 값을 선택된 채 보여 주고,
      * [HostConfirmationActions.onStartEditing]으로 "변경"을 눌러야 선택을 비우고 고칠 수 있다.
      */
-    val isEditing: Boolean = true
-)
+    val isEditing: Boolean = true,
+    /** 최종 확정을 마쳐 완료 화면을 보여 줄 때 true. */
+    val isCompleted: Boolean = false
+) {
+    /** 날짜·시간, 장소, 세부 장소가 모두 확정돼야 하단 "약속 확정하기"를 누를 수 있다. */
+    val canFinalConfirm: Boolean get() = dateTime.confirmed && place.confirmed && detailLocation.confirmed
+}
 
 /** 사용자 동작을 전달만 한다. 이 계층은 확정이나 저장을 직접 하지 않는다. */
 data class HostConfirmationActions(
@@ -99,5 +104,9 @@ data class HostConfirmationActions(
     val onSave: () -> Unit,
     /** 확정된 항목의 "변경" 버튼. 선택을 비우고 고칠 수 있게 한다. */
     val onStartEditing: () -> Unit = {},
-    val onDetailSearchQueryChange: (String) -> Unit = {}
+    val onDetailSearchQueryChange: (String) -> Unit = {},
+    /** 요약 화면 하단의 "약속 확정하기". 세 항목이 모두 확정됐을 때만 눌린다. */
+    val onFinalConfirm: () -> Unit = {},
+    /** 완료 화면의 "약속방으로 이동". */
+    val onGoToRoom: () -> Unit = {}
 )

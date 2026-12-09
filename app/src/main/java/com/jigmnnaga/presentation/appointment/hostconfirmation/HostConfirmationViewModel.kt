@@ -180,6 +180,15 @@ class HostConfirmationViewModel(
     }
 
     /** 현재 선택 화면의 항목 하나를 서버에 확정하고 요약 화면으로 돌아간다. */
+    /**
+     * 하단 "약속 확정하기". 최종 확정 서버 API는 아직 연결하지 않아, 세 항목이 모두 확정된 경우에도
+     * 확정하지 않고 안내만 보여 준다. (연동은 별도 이슈에서 진행)
+     */
+    fun onFinalConfirm() {
+        if (!_uiState.value.canFinalConfirm) return
+        _notice.value = HostConfirmationNotice.CONFIRM_API_NOT_CONNECTED
+    }
+
     fun onSave() {
         val state = _uiState.value
         if (state.step == HostConfirmationStep.REVIEW || !state.canSave || state.isBusy) return
