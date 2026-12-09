@@ -680,8 +680,12 @@
     <string name="default_location_search_failed">검색하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="default_location_save">저장하기</string>
     <string name="default_location_save_failed">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
-    <string name="route_options_loading">경로를 찾고 있어요.</string>
-    <string name="route_options_failed">경로를 불러오지 못했어요. 눌러서 다시 시도해 주세요.</string>
+    <string name="route_options_failed_title">이동 경로를 불러오지 못했어요</string>
+    <string name="route_options_failed_body">네트워크 상태를 확인하고 다시 시도해 주세요.</string>
+    <string name="route_options_retry">다시 시도</string>
+    <string name="route_estimate_loading">경로 확인 중…</string>
+    <string name="route_estimate_unknown">도착 예정 시간 확인 불가</string>
+    <string name="route_estimate_meeting">약속 %1$s</string>
     <string name="route_action_failed">요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
 
     <!-- 도움말 및 문의 (MYP-006) -->
