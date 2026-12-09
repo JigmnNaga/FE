@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -463,16 +464,8 @@ private fun SelectBody(
     ) {
         DestinationCard(state, onOpenStartPicker)
         when (state.optionsStatus) {
-            RouteRequestStatus.LOADING -> RouteStatusText(
-                text = stringResource(R.string.route_options_loading),
-                tag = "route-options-loading"
-            )
-            RouteRequestStatus.FAILED -> RouteStatusText(
-                text = stringResource(R.string.route_options_failed),
-                tag = "route-options-failed",
-                isError = true,
-                onClick = onRetryOptions
-            )
+            RouteRequestStatus.LOADING -> OptionsSkeleton()
+            RouteRequestStatus.FAILED -> OptionsFailedCard(onRetry = onRetryOptions)
             RouteRequestStatus.IDLE -> Unit
         }
         state.options.forEach { option ->
@@ -497,25 +490,91 @@ private fun SelectBody(
     }
 }
 
-/** 경로를 불러오는 중이거나 실패했다는 안내 한 줄. [onClick]이 있으면 눌러서 다시 시도한다. */
+/** 이동수단 후보를 불러오는 동안 보이는 뼈대 카드 세 줄(ROU-001-05). */
 @Composable
-private fun RouteStatusText(
-    text: String,
-    tag: String,
-    isError: Boolean = false,
-    onClick: (() -> Unit)? = null
-) {
-    Text(
-        text = text,
+private fun OptionsSkeleton() {
+    Column(
+        modifier = Modifier.testTag("route-options-loading"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        RouteTransport.entries.forEach { transport ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CardShape)
+                    .background(Color.White)
+                    .border(1.dp, AppColors.Monotone.Gray100, CardShape)
+                    .padding(horizontal = 14.dp, vertical = AppDimens.Spacing12),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(AppColors.Monotone.Gray100, CircleShape)
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(transport.iconRes()),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = AppColors.Monotone.Gray700
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkeletonBar(Modifier.width(110.dp).height(12.dp))
+                    SkeletonBar(Modifier.fillMaxWidth(0.8f).height(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkeletonBar(modifier: Modifier) {
+    Box(modifier = modifier.background(AppColors.Monotone.Gray100, RoundedCornerShape(4.dp)))
+}
+
+/** 이동수단 후보를 불러오지 못했을 때의 안내 카드. "다시 시도"를 누르면 같은 출발 위치로 다시 조회한다. */
+@Composable
+private fun OptionsFailedCard(onRetry: () -> Unit) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = AppDimens.Spacing8)
-            .testTag(tag),
-        style = MaterialTheme.typography.labelSmall.sized(12, 18),
-        color = if (isError) AppColors.Danger.Red600 else AppColors.Monotone.Gray600,
-        textAlign = TextAlign.Center
-    )
+            .background(Color.White, CardShape)
+            .border(1.dp, AppColors.Monotone.Gray100, CardShape)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
+            .testTag("route-options-failed"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.route_options_failed_title),
+            style = MaterialTheme.typography.titleSmall.sized(15, 20),
+            color = AppColors.Monotone.SoftBlack
+        )
+        Text(
+            text = stringResource(R.string.route_options_failed_body),
+            style = MaterialTheme.typography.labelSmall.sized(11, 16),
+            color = AppColors.Monotone.Gray600
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(AppColors.MainGreen.Green900)
+                .clickable(role = Role.Button, onClick = onRetry)
+                .heightIn(min = 36.dp)
+                .padding(horizontal = 16.dp)
+                .testTag("route-options-retry"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.route_options_retry),
+                style = MaterialTheme.typography.titleSmall.sized(13, 18),
+                color = AppColors.MainGreen.Green200
+            )
+        }
+    }
 }
 
 @Composable
@@ -568,13 +627,26 @@ private fun DestinationCard(state: RouteUiState, onOpenStartPicker: (() -> Unit)
             )
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // 경로를 찾는 중이거나 찾지 못했으면 도착 예정 시각 대신 상태 문구를 보여 준다.
+            val pending = state.optionsStatus != RouteRequestStatus.IDLE
+            val estimateTitle = when (state.optionsStatus) {
+                RouteRequestStatus.LOADING -> stringResource(R.string.route_estimate_loading)
+                RouteRequestStatus.FAILED -> stringResource(R.string.route_estimate_unknown)
+                RouteRequestStatus.IDLE -> state.destinationEstimateTitle
+            }
+            val estimateNote = if (pending && state.meetingTimeLabel.isNotBlank()) {
+                stringResource(R.string.route_estimate_meeting, state.meetingTimeLabel)
+            } else {
+                state.destinationEstimateNote
+            }
             Text(
-                text = state.destinationEstimateTitle,
+                text = estimateTitle,
+                modifier = Modifier.testTag("route-destination-estimate-title"),
                 style = MaterialTheme.typography.titleSmall.sized(13, 18),
                 color = AppColors.MainGreen.Green700
             )
             Text(
-                text = state.destinationEstimateNote,
+                text = estimateNote,
                 style = MaterialTheme.typography.labelSmall.sized(11, 16),
                 color = AppColors.Monotone.Gray600
             )
@@ -1066,6 +1138,28 @@ private fun RouteOverviewPreview() = RoutePreview(RouteSampleData.overview)
 @Preview(showBackground = true, widthDp = 412, heightDp = 892)
 @Composable
 private fun RouteSelectPreview() = RoutePreview(RouteSampleData.selecting)
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+private fun RouteSelectLoadingPreview() = RoutePreview(
+    RouteSampleData.selecting.copy(
+        options = emptyList(),
+        destinationEstimateTitle = "",
+        destinationEstimateNote = "",
+        optionsStatus = RouteRequestStatus.LOADING
+    )
+)
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+private fun RouteSelectFailedPreview() = RoutePreview(
+    RouteSampleData.selecting.copy(
+        options = emptyList(),
+        destinationEstimateTitle = "",
+        destinationEstimateNote = "",
+        optionsStatus = RouteRequestStatus.FAILED
+    )
+)
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 1140)
 @Composable

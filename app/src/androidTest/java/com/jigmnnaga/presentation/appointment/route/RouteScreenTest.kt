@@ -24,7 +24,8 @@ class RouteScreenTest {
     private fun setScreen(
         initial: RouteUiState,
         onArrived: () -> Unit = {},
-        onOpenStartPicker: () -> Unit = {}
+        onOpenStartPicker: () -> Unit = {},
+        onRetryOptions: () -> Unit = {}
     ) {
         val state = mutableStateOf(initial)
         composeRule.setContent {
@@ -46,7 +47,8 @@ class RouteScreenTest {
                         state.value = state.value.arrive()
                     },
                     onMyLocationClick = {},
-                    onOpenStartPicker = onOpenStartPicker
+                    onOpenStartPicker = onOpenStartPicker,
+                    onRetryOptions = onRetryOptions
                 )
             }
         }
@@ -145,5 +147,39 @@ class RouteScreenTest {
         composeRule.onNodeWithTag("route-action-button").assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, arrivedCount) }
         composeRule.onNodeWithTag("route-action-button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun loadingShowsSkeletonAndEstimatePlaceholder() {
+        setScreen(
+            RouteSampleData.selecting.copy(
+                options = emptyList(),
+                destinationEstimateTitle = "",
+                optionsStatus = RouteRequestStatus.LOADING
+            )
+        )
+        composeRule.onNodeWithTag("route-options-loading").assertExists()
+        composeRule.onNodeWithText("경로 확인 중…").assertExists()
+        composeRule.onNodeWithTag("route-option-BUS").assertDoesNotExist()
+        composeRule.onNodeWithTag("route-action-button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun failedShowsGuideCardAndRetryButtonReportsClick() {
+        var retried = 0
+        setScreen(
+            RouteSampleData.selecting.copy(
+                options = emptyList(),
+                destinationEstimateTitle = "",
+                optionsStatus = RouteRequestStatus.FAILED
+            ),
+            onRetryOptions = { retried++ }
+        )
+        composeRule.onNodeWithTag("route-options-failed").assertExists()
+        composeRule.onNodeWithText("이동 경로를 불러오지 못했어요").assertExists()
+        composeRule.onNodeWithText("도착 예정 시간 확인 불가").assertExists()
+        composeRule.onNodeWithTag("route-action-button").assertIsNotEnabled()
+        composeRule.onNodeWithTag("route-options-retry").performClick()
+        assertEquals(1, retried)
     }
 }
