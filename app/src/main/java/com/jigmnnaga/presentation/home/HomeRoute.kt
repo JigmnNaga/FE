@@ -63,7 +63,7 @@ fun HomeRoute(
 
     var initialLoadDone by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (initialLoadDone) viewModel.refreshProfile()
+        if (initialLoadDone) viewModel.refresh()
         else initialLoadDone = true
     }
 
@@ -101,7 +101,7 @@ fun HomeRoute(
         onAppointmentClick = onAppointmentClick,
         onInvitationClick = onInvitationClick,
         onRetry = viewModel::refresh,
-        isRefreshing = uiState.isLoading,
+        isRefreshing = uiState.isRefreshing,
         onRefresh = viewModel::refresh,
         modifier = modifier
     )

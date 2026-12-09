@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,10 +30,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -57,6 +63,8 @@ import com.jigmnnaga.core.designsystem.component.BottomNavigationBar
 import com.jigmnnaga.core.designsystem.component.BottomNavigationTab
 import com.jigmnnaga.core.designsystem.component.MainHeader
 import com.jigmnnaga.core.designsystem.component.ProfileAvatar
+import com.jigmnnaga.core.designsystem.component.ThreeDotsRefreshIndicator
+import com.jigmnnaga.core.designsystem.component.pullRefreshContentOffset
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
@@ -84,6 +92,9 @@ fun HomeScreen(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    // rememberPullToRefreshState는 조건부 반환보다 먼저 호출해야 composition 순서가 일정하다.
+    val pullState = rememberPullToRefreshState()
+
     // 데이터 없음 + 오류 → 전체 화면 오류 페이지
     val currentError = state.currentTabError
     val appointments = state.currentAppointments
@@ -96,13 +107,11 @@ fun HomeScreen(
         return
     }
 
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier
-    ) {
+    // 헤더와 하단 네비게이션 바는 PullToRefreshBox 바깥에 배치한다.
+    // PullToRefreshBox가 헤더 아래 콘텐츠 영역만 감싸므로,
+    // 새로고침 인디케이터가 헤더와 탭 Row 사이에 표시된다.
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(AppColors.MainGreen.Green200)
     ) {
@@ -117,74 +126,92 @@ fun HomeScreen(
             modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
         )
 
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            indicator = {
+                ThreeDotsRefreshIndicator(
+                    state = pullState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            },
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(
-                horizontal = AppDimens.HeaderHorizontalPadding,
-                vertical = 15.dp
-            )
+                .fillMaxWidth()
+                // 콘텐츠가 아래로 오프셋될 때 하단 네비게이션 바 영역으로 넘치지 않도록 클리핑
+                .clipToBounds()
         ) {
-            val hasBanners =
-                state.todayAppointment != null || state.pendingInviteCount > 0
-
-            if (hasBanners) {
-                item(key = "banners") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        state.todayAppointment?.let { today ->
-                            TodayAppointmentBanner(appointment = today)
-                        }
-                        if (state.pendingInviteCount > 0) {
-                            InvitationBanner(
-                                count = state.pendingInviteCount,
-                                onClick = onInvitationClick
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(15.dp))
-                }
-            }
-
-            item(key = "tab_row") {
-                HomeTabRow(
-                    selectedTab = state.selectedTab,
-                    onTabSelect = onTabSelect
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullRefreshContentOffset(pullState),
+                contentPadding = PaddingValues(
+                    horizontal = AppDimens.HeaderHorizontalPadding,
+                    vertical = 15.dp
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-            }
+            ) {
+                val hasBanners =
+                    state.todayAppointment != null || state.pendingInviteCount > 0
 
-            // 데이터가 있고 오류도 있으면 — 배너만 표시 (목록은 아래서 그린다)
-            if (currentError != null && appointments.isNotEmpty()) {
-                item(key = "error_banner") {
-                    HomeErrorBanner(
-                        retryable = currentError.retryable,
-                        isLoading = state.isLoading,
-                        onRetry = onRetry
+                if (hasBanners) {
+                    item(key = "banners") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            state.todayAppointment?.let { today ->
+                                TodayAppointmentBanner(appointment = today)
+                            }
+                            if (state.pendingInviteCount > 0) {
+                                InvitationBanner(
+                                    count = state.pendingInviteCount,
+                                    onClick = onInvitationClick
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(15.dp))
+                    }
+                }
+
+                item(key = "tab_row") {
+                    HomeTabRow(
+                        selectedTab = state.selectedTab,
+                        onTabSelect = onTabSelect
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
-            }
 
-            when {
-                // 로딩 중 & 목록 없음 → 로딩 인디케이터
-                state.isLoading && appointments.isEmpty() ->
-                    item(key = "loading_state") { HomeLoadingState() }
-                // 로딩 완료 & 목록 없음 & 오류 없음 → 빈 상태
-                appointments.isEmpty() ->
-                    item(key = "empty_state") { HomeEmptyState(tab = state.selectedTab) }
-                // 목록 있음 → 카드 목록
-                else ->
-                    items(items = appointments, key = { it.id }) { appointment ->
-                        AppointmentCard(
-                            appointment = appointment,
-                            isPast = state.selectedTab == HomeTab.PAST,
-                            onClick = { onAppointmentClick(appointment.id) }
+                // 데이터가 있고 오류도 있으면 — 배너만 표시 (목록은 아래서 그린다)
+                if (currentError != null && appointments.isNotEmpty()) {
+                    item(key = "error_banner") {
+                        HomeErrorBanner(
+                            retryable = currentError.retryable,
+                            isLoading = state.isLoading || isRefreshing,
+                            onRetry = onRetry
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
+                }
+
+                when {
+                    // 로딩 중 & 목록 없음 → 로딩 인디케이터
+                    state.isLoading && appointments.isEmpty() ->
+                        item(key = "loading_state") { HomeLoadingState() }
+                    // 로딩 완료 & 목록 없음 & 오류 없음 → 빈 상태
+                    appointments.isEmpty() ->
+                        item(key = "empty_state") { HomeEmptyState(tab = state.selectedTab) }
+                    // 목록 있음 → 카드 목록
+                    else ->
+                        items(items = appointments, key = { it.id }) { appointment ->
+                            AppointmentCard(
+                                appointment = appointment,
+                                isPast = state.selectedTab == HomeTab.PAST,
+                                onClick = { onAppointmentClick(appointment.id) }
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                }
             }
-        }
+        } // PullToRefreshBox
 
         BottomNavigationBar(
             selectedTab = BottomNavigationTab.HOME,
@@ -194,7 +221,6 @@ fun HomeScreen(
             modifier = Modifier.navigationBarsPadding()
         )
     }
-    } // PullToRefreshBox
 }
 
 // ─────────────────────────────────────────
@@ -402,6 +428,7 @@ private fun HomeTabItem(
         )
     }
 }
+
 
 // ─────────────────────────────────────────
 // 로딩 상태
