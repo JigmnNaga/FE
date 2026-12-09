@@ -24,4 +24,10 @@ interface ConfirmationRepository {
         locationId: Long,
         detailPlace: ConfirmDetailPlace?
     ): ConfirmationResult<Unit>
+
+    /**
+     * 날짜·시간, 장소, 세부 장소가 모두 저장된 약속을 최종 확정한다. 이때 서버가 확정 채팅 메시지와
+     * 멤버 알림을 보낸다. 항목별 확정([confirmDateTime], [confirmLocation])은 저장만 한다.
+     */
+    suspend fun confirmAppointment(appointmentId: Long): ConfirmationResult<Unit>
 }

@@ -58,6 +58,11 @@ class ConfirmationRepositoryImpl @Inject constructor(
         onSuccess = { ConfirmationResult.Success(Unit) }
     )
 
+    override suspend fun confirmAppointment(appointmentId: Long): ConfirmationResult<Unit> = request(
+        call = { auth -> api.confirmAppointment(auth, appointmentId) },
+        onSuccess = { ConfirmationResult.Success(Unit) }
+    )
+
     private suspend fun <R, T> request(
         call: suspend (authorization: String) -> Response<R>,
         onSuccess: (Response<R>) -> ConfirmationResult<T>
@@ -101,6 +106,9 @@ internal fun mapConfirmationError(httpStatus: Int, errorCode: String?): Confirma
     errorCode == "INVALID_CONFIRMED_DATE" -> ConfirmationResult.Rejected(ConfirmationRejectReason.INVALID_DATE)
     errorCode == "INVALID_CONFIRMED_LOCATION" || errorCode == "INVALID_CANDIDATE_LOCATION" ->
         ConfirmationResult.Rejected(ConfirmationRejectReason.INVALID_LOCATION)
+    errorCode == "CONFIRMATION_INCOMPLETE" -> ConfirmationResult.Rejected(ConfirmationRejectReason.INCOMPLETE)
+    errorCode == "CONFIRMED_TIME_PASSED" -> ConfirmationResult.Rejected(ConfirmationRejectReason.TIME_PASSED)
+    errorCode == "ALREADY_CONFIRMED" -> ConfirmationResult.Rejected(ConfirmationRejectReason.ALREADY_CONFIRMED)
     httpStatus == 401 -> ConfirmationResult.LoginRequired
     httpStatus == 403 || httpStatus == 404 -> ConfirmationResult.NotHost
     httpStatus >= 500 -> ConfirmationResult.Failure(retryable = true)

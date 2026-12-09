@@ -50,7 +50,7 @@ class HostConfirmationViewModelTest {
     }
 
     @Test
-    fun `최종 확정 API 연결 전에는 세 항목이 확정돼도 완료 화면으로 가지 않고 안내만 띄운다`() {
+    fun `서버 저장소가 없으면 세 항목이 확정돼도 완료 화면으로 가지 않고 안내만 띄운다`() {
         val vm = HostConfirmationViewModel(
             state(placeValue = "강남역", detailValue = "스터디카페").copy(
                 dateTime = HostConfirmationCard(value = "9월 5일 · 오후 12:00")

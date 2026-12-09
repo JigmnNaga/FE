@@ -29,7 +29,7 @@ import java.util.Locale
 
 /** 방장 약속 확정 화면에서 사용자에게 한 번 알려야 하는 안내. */
 enum class HostConfirmationNotice {
-    /** 서버 저장소가 연결되지 않은 화면(미리보기 등)에서 저장을 눌렀을 때. */
+    /** 서버 저장소가 연결되지 않은 화면(미리보기 등)에서 저장이나 최종 확정을 눌렀을 때. */
     CONFIRM_API_NOT_CONNECTED,
 
     /** 로그인이 필요함. 로그인 화면으로 보낸다. */
@@ -42,6 +42,13 @@ enum class HostConfirmationNotice {
 
     /** 장소를 확정하기 전에 세부 장소를 정하려고 했음. */
     PLACE_REQUIRED,
+
+    /** 날짜·시간, 장소, 세부 장소 중 정해지지 않은 항목이 있어 최종 확정할 수 없음. */
+    CONFIRMATION_INCOMPLETE,
+
+    /** 확정하려는 약속 시각이 이미 지났음. */
+    TIME_PASSED,
+    ALREADY_CONFIRMED,
     FAILURE_RETRYABLE,
     FAILURE
 }
@@ -179,16 +186,34 @@ class HostConfirmationViewModel(
         }
     }
 
-    /** 현재 선택 화면의 항목 하나를 서버에 확정하고 요약 화면으로 돌아간다. */
     /**
-     * 하단 "약속 확정하기". 최종 확정 서버 API는 아직 연결하지 않아, 세 항목이 모두 확정된 경우에도
-     * 확정하지 않고 안내만 보여 준다. (연동은 별도 이슈에서 진행)
+     * 하단 "약속 확정하기". 세 항목이 모두 확정된 약속을 서버에서 최종 확정하고, 성공하면 완료 화면을 보여 준다.
+     * 서버가 이때 확정 채팅 메시지와 멤버 알림을 보낸다. 실패하면 요약 화면에 남아 안내만 띄운다.
      */
     fun onFinalConfirm() {
-        if (!_uiState.value.canFinalConfirm) return
-        _notice.value = HostConfirmationNotice.CONFIRM_API_NOT_CONNECTED
+        val state = _uiState.value
+        if (!state.canFinalConfirm || state.isBusy || state.isCompleted) return
+        val repository = confirmationRepository
+        if (repository == null) {
+            _notice.value = HostConfirmationNotice.CONFIRM_API_NOT_CONNECTED
+            return
+        }
+        runSave {
+            val result = repository.confirmAppointment(appointmentId)
+            if (result !is ConfirmationResult.Success) {
+                // 이미 확정된 약속이면 약속방이 확정 상태로 보이도록 최신 정보를 다시 받게 한다.
+                if (result is ConfirmationResult.Rejected && result.reason == ConfirmationRejectReason.ALREADY_CONFIRMED) {
+                    onConfirmed()
+                }
+                finishWithFailure(result)
+                return@runSave
+            }
+            onConfirmed()
+            edit { copy(isBusy = false, isCompleted = true) }
+        }
     }
 
+    /** 현재 선택 화면의 항목 하나를 서버에 확정하고 요약 화면으로 돌아간다. */
     fun onSave() {
         val state = _uiState.value
         if (state.step == HostConfirmationStep.REVIEW || !state.canSave || state.isBusy) return
@@ -417,6 +442,9 @@ class HostConfirmationViewModel(
             ConfirmationRejectReason.APPOINTMENT_CANCELED -> HostConfirmationNotice.APPOINTMENT_CANCELED
             ConfirmationRejectReason.INVALID_DATE,
             ConfirmationRejectReason.INVALID_LOCATION -> HostConfirmationNotice.INVALID_SELECTION
+            ConfirmationRejectReason.INCOMPLETE -> HostConfirmationNotice.CONFIRMATION_INCOMPLETE
+            ConfirmationRejectReason.TIME_PASSED -> HostConfirmationNotice.TIME_PASSED
+            ConfirmationRejectReason.ALREADY_CONFIRMED -> HostConfirmationNotice.ALREADY_CONFIRMED
         }
         is ConfirmationResult.Failure ->
             if (retryable) HostConfirmationNotice.FAILURE_RETRYABLE else HostConfirmationNotice.FAILURE

@@ -8,6 +8,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -27,6 +28,13 @@ interface ConfirmationApi {
         @Header("Authorization") authorization: String?,
         @Path("appointmentId") appointmentId: Long,
         @Body request: ConfirmDateTimeRequestDto
+    ): Response<Unit>
+
+    /** 방장이 "약속 확정하기"를 눌러 최종 확정한다. 확정 채팅 메시지와 멤버 알림은 서버가 보낸다. */
+    @POST("api/v1/appointments/{appointmentId}/confirmation")
+    suspend fun confirmAppointment(
+        @Header("Authorization") authorization: String?,
+        @Path("appointmentId") appointmentId: Long
     ): Response<Unit>
 
     @PUT("api/v1/appointments/{appointmentId}/confirmation/location")
