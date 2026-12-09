@@ -15,6 +15,8 @@ import com.jigmnnaga.presentation.common.login.LoginRoute
 import com.jigmnnaga.presentation.home.HomeRoute
 import com.jigmnnaga.presentation.mypage.account.LogoutCompleteRoute
 import com.jigmnnaga.presentation.mypage.account.WithdrawalGuideRoute
+import com.jigmnnaga.presentation.common.login.terms.PrivacyPolicyRoute
+import com.jigmnnaga.presentation.common.login.terms.TermsOfServiceRoute
 import com.jigmnnaga.presentation.mypage.help.HelpSupportRoute
 import com.jigmnnaga.presentation.mypage.location.DefaultLocationRoute
 import com.jigmnnaga.presentation.mypage.notification.NotificationSettingsRoute
@@ -60,6 +62,8 @@ object MypageNavigationGraph : AppNavigationGraph {
                     )
                 },
                 onNotificationSettingsClick = { navigator.navigate(NotificationSettingsRoute) },
+                onTermsClick = { navigator.navigate(TermsOfServiceRoute) },
+                onPrivacyClick = { navigator.navigate(PrivacyPolicyRoute) },
                 onHelpClick = { navigator.navigate(HelpSupportRoute) },
                 onDefaultLocationClick = { navigator.navigate(DefaultLocationRoute) },
                 onLocationSharingSettingsClick = { navigator.navigate(LocationSharingSettingsRoute) },

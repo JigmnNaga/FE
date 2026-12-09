@@ -36,6 +36,8 @@ fun MypageRoute(
     onHelpClick: () -> Unit = {},
     onDefaultLocationClick: () -> Unit = {},
     onLocationSharingSettingsClick: () -> Unit = {},
+    onTermsClick: () -> Unit = {},
+    onPrivacyClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     onWithdrawConfirmed: () -> Unit = {}
 ) {
@@ -84,8 +86,8 @@ fun MypageRoute(
         onHelpClick = onHelpClick,
         onDefaultLocationClick = onDefaultLocationClick,
         onLocationSharingSettingsClick = onLocationSharingSettingsClick,
-        onTermsClick = { /* TODO: 이용약관 화면 연결 */ },
-        onPrivacyClick = { /* TODO: 개인정보 처리방침 화면 연결 */ },
+        onTermsClick = onTermsClick,
+        onPrivacyClick = onPrivacyClick,
         onLogoutClick = onLogoutClick,
         onWithdrawClick = { showWithdrawalDialog = true },
         isRefreshing = state.isProfileLoading || state.isStatsLoading,
