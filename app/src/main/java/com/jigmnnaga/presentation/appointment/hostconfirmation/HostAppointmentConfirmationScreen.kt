@@ -1,6 +1,7 @@
 package com.jigmnnaga.presentation.appointment.hostconfirmation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.AppButton
 import com.jigmnnaga.core.designsystem.component.BackHeader
@@ -53,6 +56,10 @@ fun HostAppointmentConfirmationScreen(
     actions: HostConfirmationActions,
     modifier: Modifier = Modifier
 ) {
+    if (state.isCompleted) {
+        CompletedContent(actions = actions, modifier = modifier)
+        return
+    }
     val headerTitle = when (state.step) {
         HostConfirmationStep.REVIEW -> stringResource(R.string.host_confirmation_header)
         HostConfirmationStep.DATE_TIME -> stringResource(R.string.host_confirmation_date_time_header)
@@ -84,7 +91,18 @@ fun HostAppointmentConfirmationScreen(
             }
         }
 
-        if (state.step != HostConfirmationStep.REVIEW) {
+        if (state.step == HostConfirmationStep.REVIEW) {
+            AppButton(
+                text = stringResource(R.string.host_confirmation_final_confirm),
+                enabled = state.canFinalConfirm,
+                onClick = actions.onFinalConfirm,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppDimens.Spacing20)
+                    .padding(top = AppDimens.Spacing12, bottom = AppDimens.Spacing16)
+                    .testTag("host-final-confirm")
+            )
+        } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -120,6 +138,65 @@ fun HostAppointmentConfirmationScreen(
                 }
             }
         }
+    }
+}
+
+/** 최종 확정 완료 화면(Figma APT-004-04 약속 최종 확정). 확정 안내와 약속방 이동 버튼만 둔다. */
+@Composable
+private fun CompletedContent(actions: HostConfirmationActions, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.MainGreen.Green200)
+            .testTag("host-confirmation-completed")
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.Spacing20),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .background(AppColors.MainGreen.Green700.copy(alpha = 0.12f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.check),
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                    colorFilter = ColorFilter.tint(AppColors.MainGreen.Green800)
+                )
+            }
+            Text(
+                text = stringResource(R.string.host_confirmation_completed_title),
+                modifier = Modifier
+                    .padding(top = AppDimens.Spacing20)
+                    .testTag("host-confirmation-completed-title"),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                color = AppColors.Monotone.SoftBlack,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(R.string.host_confirmation_completed_description),
+                modifier = Modifier.padding(top = AppDimens.Spacing8),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
+                color = AppColors.Monotone.Gray500,
+                textAlign = TextAlign.Center
+            )
+        }
+        AppButton(
+            text = stringResource(R.string.host_confirmation_go_to_room),
+            onClick = actions.onGoToRoom,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.Spacing20)
+                .padding(top = AppDimens.Spacing12, bottom = AppDimens.Spacing16)
+                .testTag("host-confirmation-go-to-room")
+        )
     }
 }
 
@@ -453,6 +530,33 @@ private fun HostConfirmationPreview() {
                 ),
                 place = HostConfirmationCard(value = "강남역", candidateCount = 2, votedCount = 2, totalCount = 3)
             ),
+            actions = PreviewActions
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+private fun HostConfirmationAllConfirmedPreview() {
+    JigmnnagaTheme {
+        HostAppointmentConfirmationScreen(
+            state = HostConfirmationUiState(
+                appointmentTitle = "저녁 식사 모임",
+                dateTime = HostConfirmationCard(value = "9월 5일 토요일 · 오후 12:00", candidateCount = 8, votedCount = 2, totalCount = 3),
+                place = HostConfirmationCard(value = "강남역", candidateCount = 2, votedCount = 2, totalCount = 3),
+                detailLocation = HostConfirmationCard(value = "강남역 · 스터디카페")
+            ),
+            actions = PreviewActions
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892)
+@Composable
+private fun HostConfirmationCompletedPreview() {
+    JigmnnagaTheme {
+        HostAppointmentConfirmationScreen(
+            state = HostConfirmationUiState(appointmentTitle = "저녁 식사 모임", isCompleted = true),
             actions = PreviewActions
         )
     }

@@ -37,6 +37,43 @@ class HostConfirmationViewModelTest {
     )
 
     @Test
+    fun `세 항목이 모두 확정돼야 최종 확정을 누를 수 있다`() {
+        val partial = HostConfirmationViewModel(state(placeValue = "강남역")).uiState.value
+        assertFalse(partial.canFinalConfirm)
+
+        val all = HostConfirmationViewModel(
+            state(placeValue = "강남역", detailValue = "스터디카페").copy(
+                dateTime = HostConfirmationCard(value = "9월 5일 · 오후 12:00")
+            )
+        ).uiState.value
+        assertTrue(all.canFinalConfirm)
+    }
+
+    @Test
+    fun `최종 확정 API 연결 전에는 세 항목이 확정돼도 완료 화면으로 가지 않고 안내만 띄운다`() {
+        val vm = HostConfirmationViewModel(
+            state(placeValue = "강남역", detailValue = "스터디카페").copy(
+                dateTime = HostConfirmationCard(value = "9월 5일 · 오후 12:00")
+            )
+        )
+
+        vm.onFinalConfirm()
+
+        assertFalse(vm.uiState.value.isCompleted)
+        assertEquals(HostConfirmationNotice.CONFIRM_API_NOT_CONNECTED, vm.notice.value)
+    }
+
+    @Test
+    fun `항목이 하나라도 미확정이면 최종 확정을 눌러도 아무 일도 없다`() {
+        val vm = HostConfirmationViewModel(state(placeValue = "강남역"))
+
+        vm.onFinalConfirm()
+
+        assertFalse(vm.uiState.value.isCompleted)
+        assertNull(vm.notice.value)
+    }
+
+    @Test
     fun `초기 상태는 요약 단계이고 저장할 수 없다`() {
         val ui = HostConfirmationViewModel(state()).uiState.value
 

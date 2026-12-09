@@ -79,7 +79,9 @@ fun HostAppointmentConfirmationRoute(
             onChooseDetailLater = viewModel::onChooseDetailLater,
             onSave = viewModel::onSave,
             onStartEditing = viewModel::onStartEditing,
-            onDetailSearchQueryChange = viewModel::onDetailSearchQueryChange
+            onDetailSearchQueryChange = viewModel::onDetailSearchQueryChange,
+            onFinalConfirm = viewModel::onFinalConfirm,
+            onGoToRoom = onExit
         )
     }
 
