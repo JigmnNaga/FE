@@ -33,6 +33,7 @@ class ConfirmationRepositoryImplTest {
         var onHeatmap: suspend () -> Response<ApiResponse<ScheduleHeatmapDto>> = { error("not set") }
         var onDateTime: suspend () -> Response<Unit> = { error("not set") }
         var onLocation: suspend () -> Response<Unit> = { error("not set") }
+        var onConfirm: suspend () -> Response<Unit> = { error("not set") }
         var calls = 0
         var lastAuthorization: String? = null
         var lastAppointmentId: Long? = null
@@ -68,6 +69,11 @@ class ConfirmationRepositoryImplTest {
             calls++; lastAuthorization = authorization; lastAppointmentId = appointmentId
             lastLocation = request
             return onLocation()
+        }
+
+        override suspend fun confirmAppointment(authorization: String?, appointmentId: Long): Response<Unit> {
+            calls++; lastAuthorization = authorization; lastAppointmentId = appointmentId
+            return onConfirm()
         }
     }
 
@@ -138,6 +144,40 @@ class ConfirmationRepositoryImplTest {
         repo(api).confirmLocation(7L, 3L, null)
         assertEquals(3L, api.lastLocation?.locationId)
         assertNull(api.lastLocation?.detailPlace)
+    }
+
+    @Test
+    fun `최종 확정은 토큰과 약속 ID만 보내고 성공하면 성공으로 처리한다`() = runTest {
+        val api = FakeApi().apply { onConfirm = { Response.success(Unit) } }
+
+        val result = repo(api).confirmAppointment(7L)
+
+        assertEquals(ConfirmationResult.Success(Unit), result)
+        assertEquals("Bearer token", api.lastAuthorization)
+        assertEquals(7L, api.lastAppointmentId)
+    }
+
+    @Test
+    fun `최종 확정이 거절되면 이유별로 나눈다`() = runTest {
+        val expected = listOf(
+            Triple(400, "CONFIRMATION_INCOMPLETE", ConfirmationRejectReason.INCOMPLETE),
+            Triple(400, "CONFIRMED_TIME_PASSED", ConfirmationRejectReason.TIME_PASSED),
+            Triple(409, "ALREADY_CONFIRMED", ConfirmationRejectReason.ALREADY_CONFIRMED)
+        )
+        for ((status, code, reason) in expected) {
+            val api = FakeApi().apply { onConfirm = { errorBody(status, """{"code":"$code"}""") } }
+            assertEquals(ConfirmationResult.Rejected(reason), repo(api).confirmAppointment(7L))
+        }
+    }
+
+    @Test
+    fun `최종 확정은 방장이 아니면 방장 아님, 토큰이 없으면 로그인 필요로 처리한다`() = runTest {
+        val notHost = FakeApi().apply { onConfirm = { errorBody(403, """{"code":"NOT_APPOINTMENT_HOST"}""") } }
+        assertEquals(ConfirmationResult.NotHost, repo(notHost).confirmAppointment(7L))
+
+        val api = FakeApi()
+        assertEquals(ConfirmationResult.LoginRequired, repo(api, token = null).confirmAppointment(7L))
+        assertEquals(0, api.calls)
     }
 
     @Test

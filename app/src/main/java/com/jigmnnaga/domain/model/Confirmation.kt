@@ -51,7 +51,16 @@ enum class ConfirmationRejectReason {
     INVALID_DATE,
 
     /** 후보 장소가 아닌 장소. */
-    INVALID_LOCATION
+    INVALID_LOCATION,
+
+    /** 날짜·시간, 장소, 세부 장소 중 정해지지 않은 항목이 있어 최종 확정할 수 없음. */
+    INCOMPLETE,
+
+    /** 확정하려는 약속 시각이 이미 지났음. */
+    TIME_PASSED,
+
+    /** 이미 최종 확정된 약속. */
+    ALREADY_CONFIRMED
 }
 
 /** 확정 관련 API 호출 결과. */

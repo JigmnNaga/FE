@@ -59,6 +59,8 @@ class HostConfirmationServerViewModelTest {
         )
         var dateResult: ConfirmationResult<Unit> = ConfirmationResult.Success(Unit)
         var locationResult: ConfirmationResult<Unit> = ConfirmationResult.Success(Unit)
+        var finalResult: ConfirmationResult<Unit> = ConfirmationResult.Success(Unit)
+        val finalCalls = mutableListOf<Long>()
         var timeCalls = 0
         val dateCalls = mutableListOf<Triple<Long, String, String>>()
         val locationCalls = mutableListOf<Triple<Long, Long, ConfirmDetailPlace?>>()
@@ -81,6 +83,11 @@ class HostConfirmationServerViewModelTest {
         ): ConfirmationResult<Unit> {
             locationCalls += Triple(appointmentId, locationId, detailPlace)
             return locationResult
+        }
+
+        override suspend fun confirmAppointment(appointmentId: Long): ConfirmationResult<Unit> {
+            finalCalls += appointmentId
+            return finalResult
         }
     }
 
@@ -484,6 +491,86 @@ class HostConfirmationServerViewModelTest {
         runCurrent()
 
         assertEquals(1, confirmation.locationCalls.size)
+    }
+
+    private fun allConfirmedVm() = presetVm(
+        presetDetailPlace = ConfirmDetailPlace(placeName = "스터디카페", address = null, latitude = 37.5, longitude = 127.0)
+    )
+
+    @Test
+    fun `세 항목이 모두 확정되면 최종 확정을 서버에 보내고 완료 화면을 보여 주며 약속방에 알린다`() = runTest(dispatcher) {
+        val vm = allConfirmedVm()
+        assertTrue(vm.uiState.value.canFinalConfirm)
+
+        vm.onFinalConfirm()
+        runCurrent()
+
+        assertEquals(listOf(7L), confirmation.finalCalls)
+        assertTrue(vm.uiState.value.isCompleted)
+        assertFalse(vm.uiState.value.isBusy)
+        assertNull(vm.notice.value)
+        assertEquals(1, confirmedCount)
+    }
+
+    @Test
+    fun `항목이 하나라도 미확정이면 최종 확정을 서버에 보내지 않는다`() = runTest(dispatcher) {
+        val vm = presetVm()
+
+        vm.onFinalConfirm()
+        runCurrent()
+
+        assertTrue(confirmation.finalCalls.isEmpty())
+        assertFalse(vm.uiState.value.isCompleted)
+    }
+
+    @Test
+    fun `최종 확정이 실패하면 요약 화면에 남고 결과별로 안내한다`() = runTest(dispatcher) {
+        val expected = listOf(
+            ConfirmationResult.LoginRequired to HostConfirmationNotice.LOGIN_REQUIRED,
+            ConfirmationResult.NotHost to HostConfirmationNotice.NOT_HOST,
+            ConfirmationResult.Rejected(ConfirmationRejectReason.APPOINTMENT_CANCELED) to
+                HostConfirmationNotice.APPOINTMENT_CANCELED,
+            ConfirmationResult.Rejected(ConfirmationRejectReason.INCOMPLETE) to
+                HostConfirmationNotice.CONFIRMATION_INCOMPLETE,
+            ConfirmationResult.Rejected(ConfirmationRejectReason.TIME_PASSED) to HostConfirmationNotice.TIME_PASSED,
+            ConfirmationResult.Rejected(ConfirmationRejectReason.ALREADY_CONFIRMED) to
+                HostConfirmationNotice.ALREADY_CONFIRMED,
+            ConfirmationResult.Failure(retryable = true) to HostConfirmationNotice.FAILURE_RETRYABLE,
+            ConfirmationResult.Failure(retryable = false) to HostConfirmationNotice.FAILURE
+        )
+        for ((result, notice) in expected) {
+            confirmation.finalResult = result
+            val vm = allConfirmedVm()
+
+            vm.onFinalConfirm()
+            runCurrent()
+
+            assertEquals(notice, vm.notice.value)
+            assertFalse(vm.uiState.value.isCompleted)
+            assertFalse(vm.uiState.value.isBusy)
+        }
+    }
+
+    @Test
+    fun `이미 확정된 약속이라는 답이 오면 약속방이 최신 정보를 다시 받도록 알린다`() = runTest(dispatcher) {
+        confirmation.finalResult = ConfirmationResult.Rejected(ConfirmationRejectReason.ALREADY_CONFIRMED)
+        val vm = allConfirmedVm()
+
+        vm.onFinalConfirm()
+        runCurrent()
+
+        assertEquals(1, confirmedCount)
+    }
+
+    @Test
+    fun `최종 확정 처리 중에는 다시 보내지 않는다`() = runTest(dispatcher) {
+        val vm = allConfirmedVm()
+
+        vm.onFinalConfirm()
+        vm.onFinalConfirm()
+        runCurrent()
+
+        assertEquals(1, confirmation.finalCalls.size)
     }
 
     @Test

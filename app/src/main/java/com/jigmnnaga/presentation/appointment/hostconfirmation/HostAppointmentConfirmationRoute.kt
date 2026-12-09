@@ -53,6 +53,9 @@ fun HostAppointmentConfirmationRoute(
             HostConfirmationNotice.APPOINTMENT_CANCELED -> R.string.host_confirmation_canceled
             HostConfirmationNotice.INVALID_SELECTION -> R.string.host_confirmation_invalid_selection
             HostConfirmationNotice.PLACE_REQUIRED -> R.string.host_confirmation_place_required
+            HostConfirmationNotice.CONFIRMATION_INCOMPLETE -> R.string.host_confirmation_incomplete
+            HostConfirmationNotice.TIME_PASSED -> R.string.host_confirmation_time_passed
+            HostConfirmationNotice.ALREADY_CONFIRMED -> R.string.host_confirmation_already_confirmed
             HostConfirmationNotice.FAILURE_RETRYABLE -> R.string.host_confirmation_failure_retry
             HostConfirmationNotice.FAILURE -> R.string.host_confirmation_failure
         }
