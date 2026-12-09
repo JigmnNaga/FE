@@ -35,8 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -53,22 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.BackHeader
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
 // Figma: 통계 숫자 색상 → Green700, 도착률 퍼센트 색상 → SubYellow Yellow600
-
-/** Figma 프로필 색상 팔레트 (순서 고정, ProfileEditScreen과 동일). */
-private val mypageProfileColorList = listOf(
-    Color(0xFF566149), // OLIVE
-    Color(0xFFAEB9A3), // SAGE
-    Color(0xFFDCE8B7), // LIME
-    Color(0xFFF0DFA9), // YELLOW
-    Color(0xFFF2CEB9), // PEACH
-    Color(0xFFD8B4C0), // MAUVE
-    Color(0xFFB8B5E4)  // LAVENDER
-)
 
 /**
  * MYP-001 마이페이지 메인 화면 순수 UI Composable.
@@ -253,7 +241,14 @@ private fun ProfileRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        ProfileAvatar(initial = profileInitial, profileImageUrl = profileImageUrl, profileColorIndex = profileColorIndex)
+        ProfileAvatar(
+            name = null,
+            size = 76.dp,
+            profileColorIndex = profileColorIndex,
+            profileImageUrl = profileImageUrl,
+            borderWidth = 1.dp,
+            borderColor = AppColors.Monotone.White
+        )
 
         Column(
             modifier = Modifier.weight(1f),
@@ -303,55 +298,6 @@ private fun ProfileRow(
     }
 }
 
-@Composable
-private fun ProfileAvatar(
-    initial: String?,
-    profileImageUrl: String?,
-    profileColorIndex: Int = 0,
-    modifier: Modifier = Modifier
-) {
-    val avatarBackground = if (profileImageUrl == null) {
-        mypageProfileColorList.getOrElse(profileColorIndex) { AppColors.MainGreen.Green700 }
-    } else {
-        AppColors.MainGreen.Green700
-    }
-    // Figma: 76dp 원형, 배경색은 프로필 색상(이미지 없을 때) 또는 Green700(이미지 있을 때), White 테두리
-    Box(
-        modifier = modifier
-            .size(76.dp)
-            .background(avatarBackground, CircleShape)
-            .border(1.dp, AppColors.Monotone.White, CircleShape)
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        if (profileImageUrl != null) {
-            AsyncImage(
-                model = profileImageUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else if (initial.isNullOrBlank()) {
-            Image(
-                painter = painterResource(R.drawable.profile),
-                contentDescription = null,
-                modifier = Modifier.size(38.dp),
-                colorFilter = ColorFilter.tint(AppColors.MainGreen.Green200)
-            )
-        } else {
-            Text(
-                text = initial.trim().take(1),
-                style = TextStyle(
-                    fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
-                    lineHeight = 20.sp
-                ),
-                color = AppColors.MainGreen.Green200
-            )
-        }
-    }
-}
 
 // ─────────────────────────────────────────
 // 통계 행
