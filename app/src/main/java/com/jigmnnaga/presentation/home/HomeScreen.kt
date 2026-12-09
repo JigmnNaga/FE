@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,30 +52,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
-import coil3.compose.LocalPlatformContext
-import coil3.compose.SubcomposeAsyncImage
-import coil3.compose.SubcomposeAsyncImageContent
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.BottomNavigationBar
 import com.jigmnnaga.core.designsystem.component.BottomNavigationTab
 import com.jigmnnaga.core.designsystem.component.MainHeader
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 import com.jigmnnaga.presentation.common.error.ErrorScreen
 
-/** 참여자 아바타 배경색 목록 (색상 이름 순서: OLIVE, SAGE, LIME, YELLOW, PEACH, MAUVE, LAVENDER). */
-private val participantProfileColors = listOf(
-    Color(0xFF566149), // OLIVE
-    Color(0xFFAEB9A3), // SAGE
-    Color(0xFFDCE8B7), // LIME
-    Color(0xFFF0DFA9), // YELLOW
-    Color(0xFFF2CEB9), // PEACH
-    Color(0xFFD8B4C0), // MAUVE
-    Color(0xFFB8B5E4)  // LAVENDER
-)
 
 /**
  * 홈 화면 순수 UI Composable.
@@ -772,48 +757,22 @@ private fun ParticipantAvatar(
     participant: MockParticipant,
     modifier: Modifier = Modifier
 ) {
-    val avatarBg = participantProfileColors.getOrElse(participant.profileColorIndex) {
-        if (participant.isMe) AppColors.MainGreen.Green700 else AppColors.MainGreen.Green400
-    }
+    // Green200 테두리는 background + inner padding 방식으로 유지 (겹침 그룹에서 아바타 간 경계 역할)
     Box(
         modifier = modifier
             .size(28.dp)
-            // Green200 테두리 (border = background + inner padding 방식)
             .background(AppColors.MainGreen.Green200, CircleShape)
             .padding(2.27.dp)
-            .background(avatarBg, CircleShape)
             .clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        val context = LocalPlatformContext.current
-        // 이니셜 텍스트 Composable은 로딩 실패(loading·error) 시 fallback으로 재사용한다.
-        val fallbackInitial: @Composable () -> Unit = {
-            Text(
-                text = participant.initial,
-                style = TextStyle(
-                    fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 9.24.sp,
-                    lineHeight = 13.86.sp
-                ),
-                color = AppColors.MainGreen.Green200
-            )
-        }
-        if (!participant.profileImageUrl.isNullOrBlank()) {
-            SubcomposeAsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(participant.profileImageUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                loading = { fallbackInitial() },
-                error = { fallbackInitial() },
-                success = { SubcomposeAsyncImageContent(contentScale = ContentScale.Crop) }
-            )
-        } else {
-            fallbackInitial()
-        }
+        ProfileAvatar(
+            name = participant.initial,
+            size = 28.dp,
+            profileColorIndex = participant.profileColorIndex,
+            profileImageUrl = participant.profileImageUrl,
+            isMe = participant.isMe
+        )
     }
 }
 

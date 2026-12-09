@@ -35,31 +35,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.AppButton
 import com.jigmnnaga.core.designsystem.component.BackHeader
+import com.jigmnnaga.core.designsystem.component.ProfileAvatar
+import com.jigmnnaga.core.designsystem.component.profileColorByIndex
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
-/** Figma 프로필 색상 팔레트 (순서 고정). */
-private val profileColorList = listOf(
-    Color(0xFF566149),
-    Color(0xFFAEB9A3),
-    Color(0xFFDCE8B7),
-    Color(0xFFF0DFA9),
-    Color(0xFFF2CEB9),
-    Color(0xFFD8B4C0),
-    Color(0xFFB8B5E4)
-)
+/** Figma 프로필 색상 팔레트 (순서 고정). profileColorByIndex와 동일한 색상을 유지한다. */
+private val profileColorList: List<Color> = (0..6).mapNotNull { profileColorByIndex(it) }
 
 private const val MAX_NICKNAME_LENGTH = 10
 
@@ -95,7 +87,6 @@ fun ProfileEditScreen(
                     .padding(horizontal = AppDimens.Spacing20, vertical = 16.dp)
             ) {
                 ProfileImageSection(
-                    profileInitial = state.profileInitial,
                     profileImageUrl = state.displayImageUrl,
                     selectedColorIndex = state.selectedProfileColor,
                     onPhotoChangeClick = { showPhotoSheet = true },
@@ -162,17 +153,11 @@ fun ProfileEditScreen(
 // ─────────────────────────────────────────────────────────
 @Composable
 private fun ProfileImageSection(
-    profileInitial: String?,
     profileImageUrl: String?,
     selectedColorIndex: Int,
     onPhotoChangeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val avatarBackground = if (profileImageUrl == null) {
-        profileColorList.getOrElse(selectedColorIndex) { AppColors.MainGreen.Green700 }
-    } else {
-        AppColors.MainGreen.Green700
-    }
     // Figma: 프로필 사진 영역 (flex-col, gap=10, items-center, relative)
     // 카메라 배지는 이 영역의 bottom:26, right:26에 absolute 배치됨
     Box(modifier = modifier) {
@@ -181,38 +166,18 @@ private fun ProfileImageSection(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 아바타 원형 (별도 clip — 배지는 여기 밖에 있음)
-            Box(
+            ProfileAvatar(
+                name = null,
                 modifier = Modifier
                     .size(90.dp)
                     .clip(CircleShape)
-                    .background(avatarBackground)
-                    .border(width = 1.dp, color = AppColors.MainGreen.Green200, shape = CircleShape)
                     .clickable(onClick = onPhotoChangeClick),
-                contentAlignment = Alignment.Center
-            ) {
-                if (profileImageUrl != null) {
-                    AsyncImage(
-                        model = profileImageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else if (profileInitial != null) {
-                    Text(
-                        text = profileInitial,
-                        color = AppColors.MainGreen.Green200,
-                        fontSize = 28.16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.profile),
-                        contentDescription = null,
-                        tint = AppColors.MainGreen.Green200,
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
-            }
+                size = 90.dp,
+                profileColorIndex = selectedColorIndex,
+                profileImageUrl = profileImageUrl,
+                borderWidth = 1.dp,
+                borderColor = AppColors.MainGreen.Green200
+            )
             // 힌트 텍스트
             Text(
                 text = "사진을 눌러 변경할 수 있어요",

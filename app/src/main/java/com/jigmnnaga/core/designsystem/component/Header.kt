@@ -40,21 +40,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import coil3.compose.AsyncImage
-import androidx.compose.ui.graphics.Color
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.theme.AppColors
+import com.jigmnnaga.core.designsystem.component.profileBackgroundOf
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
-private val headerProfileColorList = listOf(
-    Color(0xFF566149), // OLIVE
-    Color(0xFFAEB9A3), // SAGE
-    Color(0xFFDCE8B7), // LIME
-    Color(0xFFF0DFA9), // YELLOW
-    Color(0xFFF2CEB9), // PEACH
-    Color(0xFFD8B4C0), // MAUVE
-    Color(0xFFB8B5E4)  // LAVENDER
-)
 
 // 좌우 20dp inset은 부모 담당. 헤더는 68dp 콘텐츠 영역만 담당. 프로필 라벨은 원 안에 첫 글자만 표시한다.
 @Composable
@@ -66,7 +57,7 @@ fun MainHeader(
     profileImageUrl: String? = null,
     profileColorIndex: Int = 0
 ) {
-    val profileBackground = headerProfileColorList.getOrElse(profileColorIndex) { AppColors.MainGreen.Green700 }
+    val profileBackground = profileBackgroundOf(profileColorIndex, isMe = true)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -121,9 +112,9 @@ fun MainHeader(
                 onClick = onProfileClick,
                 width = AppDimens.HeaderActionSize,
                 height = AppDimens.HeaderActionSize,
-                icon = if (profileLabel.isNullOrBlank()) painterResource(R.drawable.profile) else null,
-                iconSize = if (profileLabel.isNullOrBlank()) AppDimens.HeaderIconSize else null,
-                text = profileLabel?.trim()?.takeIf { it.isNotEmpty() }?.let { it.substring(0, it.offsetByCodePoints(0, 1)) },
+                icon = painterResource(R.drawable.profile),
+                iconSize = AppDimens.HeaderActionSize,
+                text = null,
                 textSize = MaterialTheme.typography.titleSmall.fontSize,
                 backgroundColor = profileBackground,
                 contentColor = AppColors.MainGreen.Green200
