@@ -42,6 +42,7 @@ import com.jigmnnaga.core.designsystem.theme.AppDimens
 @Composable
 internal fun ConfirmedTimeSection(
     time: String,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)) {
@@ -54,6 +55,7 @@ internal fun ConfirmedTimeSection(
             )
             Surface(
                 onClick = onClick,
+                enabled = enabled,
                 shape = RoundedCornerShape(AppDimens.Spacing8),
                 color = AppColors.Monotone.White,
                 border = BorderStroke(1.dp, AppColors.Monotone.Gray100),

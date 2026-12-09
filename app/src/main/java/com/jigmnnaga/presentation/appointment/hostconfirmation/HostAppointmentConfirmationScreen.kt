@@ -396,7 +396,7 @@ private fun SelectionHeading(state: HostConfirmationUiState) {
 
 @Composable
 private fun DateTimeContent(state: HostConfirmationUiState, actions: HostConfirmationActions) {
-    HostConfirmationDateTimeBody(state, actions.onSelectTimeCell)
+    HostConfirmationDateTimeBody(state, actions.onSelectTimeCell, actions.onChangeConfirmedTime)
 }
 
 @Composable
@@ -564,6 +564,7 @@ private fun HostConfirmationCompletedPreview() {
 
 private val PreviewActions = HostConfirmationActions(
     onBack = {}, onEditDateTime = {}, onEditPlace = {}, onSelectTimeCell = { _, _ -> },
+    onChangeConfirmedTime = {},
     onSelectPlace = {}, onOpenDetailLocation = {}, onSelectDetailLocation = {},
     onChooseDetailLater = {}, onSave = {}, onStartEditing = {}
 )

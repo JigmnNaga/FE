@@ -261,6 +261,44 @@ class HostConfirmationServerViewModelTest {
     }
 
     @Test
+    fun `5분 단위로 고른 확정 시각을 HH_mm으로 서버에 보내고 카드에 반영한다`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.loadTimeCandidates()
+        runCurrent()
+        vm.onEditDateTime()
+        vm.onSelectTimeCell(0, 1)
+        vm.onChangeConfirmedTime("19:15")
+        assertEquals("19:15", vm.uiState.value.confirmedTime)
+
+        vm.onSave()
+        runCurrent()
+
+        assertEquals(listOf(Triple(7L, "2026-11-20", "19:15")), confirmation.dateCalls)
+        assertEquals("11월 20일 금요일 · 오후 7:15", vm.uiState.value.dateTime.value)
+    }
+
+    @Test
+    fun `5분 단위가 아니거나 고른 칸이 없으면 확정 시각을 바꾸지 않고 칸을 다시 고르면 기본값으로 돌아간다`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.loadTimeCandidates()
+        runCurrent()
+        vm.onEditDateTime()
+
+        vm.onChangeConfirmedTime("19:15")
+        assertNull(vm.uiState.value.confirmedTime)
+
+        vm.onSelectTimeCell(0, 1)
+        vm.onChangeConfirmedTime("19:07")
+        vm.onChangeConfirmedTime("25:00")
+        vm.onChangeConfirmedTime("19:15:00")
+        assertNull(vm.uiState.value.confirmedTime)
+
+        vm.onChangeConfirmedTime("19:20")
+        vm.onSelectTimeCell(0, 0)
+        assertNull(vm.uiState.value.confirmedTime)
+    }
+
+    @Test
     fun `장소만 저장하면 장소만 서버에 보내고 날짜·시간은 보내지 않는다`() = runTest(dispatcher) {
         val vm = vm()
         vm.onEditPlace()

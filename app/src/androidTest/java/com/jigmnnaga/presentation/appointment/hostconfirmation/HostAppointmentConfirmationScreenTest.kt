@@ -334,12 +334,13 @@ class HostAppointmentConfirmationScreenTest {
     }
 
     @Test
-    fun confirmedTimeDefaultsToSelectedCellAndPickerAppliesFiveMinuteStep() {
+    fun confirmedTimeDefaultsToSelectedCellAndPickerForwardsFiveMinuteValue() {
+        var applied: String? = null
         composeRule.setContent {
             JigmnnagaTheme {
                 HostAppointmentConfirmationScreen(
                     state = confirmedTimeState(),
-                    actions = testActions()
+                    actions = testActions(onChangeConfirmedTime = { applied = it })
                 )
             }
         }
@@ -350,17 +351,31 @@ class HostAppointmentConfirmationScreenTest {
         composeRule.onNodeWithTag("confirmed-time-minute-15").performClick()
         composeRule.onNodeWithTag("confirmed-time-apply").performClick()
         composeRule.onNodeWithTag("confirmed-time-picker").assertDoesNotExist()
-        composeRule.onNodeWithText("14:15").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals("14:15", applied) }
+    }
+
+    @Test
+    fun confirmedTimeShowsValueFromState() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = confirmedTimeState().copy(confirmedTime = "14:15"),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithText("14:15").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("confirmed-time-hint").assertIsDisplayed()
     }
 
     @Test
     fun confirmedTimePickerCancelKeepsPreviousValue() {
+        var applied: String? = null
         composeRule.setContent {
             JigmnnagaTheme {
                 HostAppointmentConfirmationScreen(
                     state = confirmedTimeState(),
-                    actions = testActions()
+                    actions = testActions(onChangeConfirmedTime = { applied = it })
                 )
             }
         }
@@ -369,6 +384,7 @@ class HostAppointmentConfirmationScreenTest {
         composeRule.onNodeWithTag("confirmed-time-cancel").performClick()
         composeRule.onNodeWithTag("confirmed-time-picker").assertDoesNotExist()
         composeRule.onNodeWithText("14:00").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(null, applied) }
     }
 
     private fun confirmedTimeState() = HostConfirmationUiState(
@@ -390,6 +406,7 @@ class HostAppointmentConfirmationScreenTest {
         onEditDateTime: () -> Unit = {},
         onEditPlace: () -> Unit = {},
         onSelectTimeCell: (Int, Int) -> Unit = { _, _ -> },
+        onChangeConfirmedTime: (String) -> Unit = {},
         onStartEditing: () -> Unit = {},
         onSelectPlace: (String) -> Unit = {},
         onOpenDetailLocation: () -> Unit = {},
@@ -402,6 +419,7 @@ class HostAppointmentConfirmationScreenTest {
         onEditDateTime = onEditDateTime,
         onEditPlace = onEditPlace,
         onSelectTimeCell = onSelectTimeCell,
+        onChangeConfirmedTime = onChangeConfirmedTime,
         onStartEditing = onStartEditing,
         onSelectPlace = onSelectPlace,
         onOpenDetailLocation = onOpenDetailLocation,
