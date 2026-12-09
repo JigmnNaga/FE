@@ -29,10 +29,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.BackHeader
 import com.jigmnnaga.core.designsystem.component.ProfileAvatar
+import com.jigmnnaga.core.designsystem.component.ThreeDotsRefreshIndicator
+import com.jigmnnaga.core.designsystem.component.pullRefreshContentOffset
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
@@ -80,23 +84,40 @@ fun MypageScreen(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {}
 ) {
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier
-    ) {
+    val pullState = rememberPullToRefreshState()
+    // BackHeader는 PullToRefreshBox 밖에 배치 → 인디케이터가 헤더 아래에 표시됨 (HomeScreen과 동일 구조)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(AppColors.MainGreen.Green200)
-            .verticalScroll(rememberScrollState())
     ) {
-        // 헤더: "프로필" + 뒤로가기 버튼 (BackHeader 내부에서 Green200 배경 처리)
         BackHeader(
             title = "프로필",
             onBackClick = onBackClick
         )
-
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            indicator = {
+                ThreeDotsRefreshIndicator(
+                    state = pullState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds()
+        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .pullRefreshContentOffset(pullState)
+            .background(AppColors.MainGreen.Green200)
+            .verticalScroll(rememberScrollState())
+    ) {
         // 상단 body: 프로필 + 통계 (Green200 배경)
         Column(
             modifier = Modifier
@@ -173,8 +194,9 @@ fun MypageScreen(
                 }
             }
         }
-    }
-    } // end PullToRefreshBox
+    } // end inner Column (verticalScroll)
+        } // end PullToRefreshBox
+    } // end outer Column
 }
 
 // ─────────────────────────────────────────

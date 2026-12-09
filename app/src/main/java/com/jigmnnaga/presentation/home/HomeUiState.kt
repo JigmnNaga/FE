@@ -39,7 +39,8 @@ fun HomeListError.toErrorType(): ErrorType =
 /**
  * 홈 화면 UI 상태.
  *
- * - [isLoading]: 최초 로드 또는 새로 고침 진행 중
+ * - [isLoading]: 최초 화면 로딩 상태
+ * - [isRefreshing]: 자동(ON_RESUME) 및 수동(Pull-to-refresh) 새로고침 공통 상태
  * - [loginRequired]: 인증 필요 — Route에서 로그인 화면으로 이동 후 [consumeLoginRequired] 호출
  * - [upcomingError], [pastError]: 각 목록의 오류 (null이면 정상)
  */
@@ -56,6 +57,7 @@ data class HomeUiState(
     val pendingInviteCount: Int = 0,
     // ── 로딩/오류 상태 ──────────────────────────────────────────────────────
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val loginRequired: Boolean = false,
     val upcomingError: HomeListError? = null,
     val pastError: HomeListError? = null

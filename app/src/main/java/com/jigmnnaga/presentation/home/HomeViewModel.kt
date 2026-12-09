@@ -44,7 +44,8 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    private var loadJob: Job? = null
+    /** 테스트에서 취소 시나리오 검증용으로 접근 가능. 프로덕션 코드에서는 직접 접근 금지. */
+    internal var loadJob: Job? = null
 
     init {
         doLoad()
@@ -57,11 +58,18 @@ class HomeViewModel(
         _uiState.update { it.copy(selectedTab = tab) }
     }
 
-    /** 전체 데이터를 다시 조회한다. 진행 중인 요청은 취소된다. */
+    /**
+     * 전체 데이터를 다시 조회한다.
+     *
+     * - 자동 새로고침(ON_RESUME)과 수동 Pull-to-refresh 모두 이 메서드를 사용한다.
+     * - [HomeUiState.isRefreshing]을 true로 전환해 Pull-to-refresh 인디케이터를 표시한다.
+     * - 초기 로딩([HomeUiState.isLoading]) 또는 이미 새로고침 중이면 무시된다.
+     */
     fun refresh() {
+        if (_uiState.value.isLoading || _uiState.value.isRefreshing) return
         loadJob?.cancel()
         _uiState.update {
-            it.copy(isLoading = true, upcomingError = null, pastError = null)
+            it.copy(isRefreshing = true, upcomingError = null, pastError = null)
         }
         doLoad()
     }
@@ -78,6 +86,7 @@ class HomeViewModel(
 
     private fun doLoad() {
         loadJob = viewModelScope.launch(dispatcher) {
+            try {
             val upcomingDeferred = async { repository.getUpcomingAppointments() }
             val pastDeferred = async { repository.getPastAppointments() }
             val nextDeferred = async { repository.getNextAppointment() }
@@ -168,6 +177,7 @@ class HomeViewModel(
             _uiState.update { state ->
                 state.copy(
                     isLoading = false,
+                    isRefreshing = false,
                     loginRequired = state.loginRequired || loginRequired,
                     upcomingAppointments = upcomingAppointments,
                     pastAppointments = pastAppointments,
@@ -180,20 +190,10 @@ class HomeViewModel(
                     profileColorIndex = profileColorIndex
                 )
             }
-        }
-    }
-
-    fun refreshProfile() {
-        viewModelScope.launch(dispatcher) {
-            when (val result = mypageRepository.getMyProfile()) {
-                is ProfileResult.Success -> _uiState.update {
-                    it.copy(
-                        profileImageUrl = result.profile.profileImageUrl,
-                        profileNickname = result.profile.nickname,
-                        profileColorIndex = homeProfileColorNameToIndex[result.profile.profileColor] ?: 0
-                    )
-                }
-                else -> Unit
+            } finally {
+                // CancellationException을 포함한 모든 비정상 종료 시 로딩 상태를 초기화한다.
+                // 정상 완료 시에도 실행되지만 idempotent하므로 무해하다.
+                _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }
         }
     }
@@ -216,7 +216,7 @@ class HomeViewModel(
             candidateStart = candidateStartDate,
             candidateEnd = candidateEndDate
         ),
-        location = confirmedLocationName ?: detailPlaceName ?: "",
+        location = confirmedLocationName ?: detailPlaceName ?: "확정 전",
         participants = participants.map { p ->
             MockParticipant(
                 initial = p.nickname.firstOrNull()?.toString() ?: "",
@@ -254,7 +254,7 @@ class HomeViewModel(
             candidateStart != null && candidateEnd != null ->
                 "${formatDate(candidateStart)} ~ ${formatDate(candidateEnd)}"
             candidateStart != null -> formatDate(candidateStart)
-            else -> ""
+            else -> "확정 전"
         }
     }
 

@@ -13,7 +13,10 @@ import com.jigmnnaga.domain.repository.HomeRepository
 import com.jigmnnaga.domain.repository.MypageRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -82,14 +85,17 @@ class HomeViewModelTest {
     // ── Fakes ────────────────────────────────────────────────────────────────
 
     private class FakeMypageRepository : MypageRepository {
-        override suspend fun getMyProfile(): ProfileResult = ProfileResult.Success(
+        var profileResult: ProfileResult = ProfileResult.Success(
             com.jigmnnaga.domain.model.MyProfile(
                 memberId = 1L,
                 nickname = "테스트",
                 email = null,
-                profileImageUrl = null
+                profileImageUrl = null,
+                profileColor = "OLIVE"
             )
         )
+
+        override suspend fun getMyProfile(): ProfileResult = profileResult
         override suspend fun getMyStats(): StatsResult = StatsResult.Success(
             com.jigmnnaga.domain.model.MyStats(totalCount = 0, onTimeCount = 0, lateCount = 0, onTimeRate = null)
         )
@@ -460,9 +466,18 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `refresh 호출 시 isLoading이 true로 전환됐다가 false로 완료된다`() = runTest {
+    fun `refresh 호출 시 isRefreshing이 true로 전환됐다가 false로 완료된다`() = runTest {
         // UnconfinedTestDispatcher에서 refresh()는 동기적으로 완료되므로
         // 최종 상태(false)만 검증한다
+        val vm = viewModel()
+
+        vm.refresh()
+
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `refresh 호출 중 isLoading은 변경되지 않는다`() = runTest {
         val vm = viewModel()
 
         vm.refresh()
@@ -485,6 +500,156 @@ class HomeViewModelTest {
 
         assertEquals(2, vm.uiState.value.upcomingAppointments.size)
         assertEquals("새 약속 A", vm.uiState.value.upcomingAppointments.first().title)
+    }
+
+    // ── 중복 요청 방지 ───────────────────────────────────────────────────────────
+
+    @Test
+    fun `isLoading 중에는 refresh가 무시된다`() = runTest {
+        // StandardTestDispatcher: init { doLoad() }가 suspend되므로 isLoading=true 상태 유지
+        val standardDispatcher = StandardTestDispatcher(testScheduler)
+        val repo = FakeHomeRepository()
+        val vm = HomeViewModel(repo, FakeMypageRepository(), standardDispatcher)
+        assertTrue(vm.uiState.value.isLoading)
+        val callsBefore = repo.upcomingCallCount
+
+        vm.refresh()  // isLoading=true이므로 무시됨
+
+        assertEquals(callsBefore, repo.upcomingCallCount)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `isRefreshing 중에는 중복 refresh가 무시된다`() = runTest {
+        val standardDispatcher = StandardTestDispatcher(testScheduler)
+        val repo = FakeHomeRepository()
+        val vm = HomeViewModel(repo, FakeMypageRepository(), standardDispatcher)
+        advanceUntilIdle()  // 초기 로딩 완료
+
+        vm.refresh()  // 첫 번째 refresh → isRefreshing = true
+        assertTrue(vm.uiState.value.isRefreshing)
+        val callsAfterFirst = repo.upcomingCallCount
+
+        vm.refresh()  // isRefreshing=true이므로 무시됨
+
+        assertEquals(callsAfterFirst, repo.upcomingCallCount)
+        advanceUntilIdle()
+    }
+
+    // ── 새로고침 후 오늘의 약속 갱신 ─────────────────────────────────────────────
+
+    @Test
+    fun `refresh 성공 후 오늘의 약속이 갱신된다`() = runTest {
+        val repo = FakeHomeRepository().apply {
+            nextResult = NextAppointmentResult.Success(appointment(1L, "기존 약속", confirmedDate = todayString()))
+        }
+        val vm = viewModel(repo)
+        assertEquals("기존 약속", vm.uiState.value.todayAppointment?.title)
+
+        repo.nextResult = NextAppointmentResult.Success(appointment(2L, "변경된 오늘 약속", confirmedDate = todayString()))
+        vm.refresh()
+
+        assertEquals("변경된 오늘 약속", vm.uiState.value.todayAppointment?.title)
+    }
+
+    @Test
+    fun `refresh 성공 후 약속 날짜가 오늘에서 내일로 변경되면 todayAppointment가 null이 된다`() = runTest {
+        val repo = FakeHomeRepository().apply {
+            nextResult = NextAppointmentResult.Success(appointment(1L, "약속", confirmedDate = todayString()))
+        }
+        val vm = viewModel(repo)
+        assertNotNull(vm.uiState.value.todayAppointment)
+
+        repo.nextResult = NextAppointmentResult.Success(appointment(1L, "약속", confirmedDate = tomorrowString()))
+        vm.refresh()
+
+        assertNull(vm.uiState.value.todayAppointment)
+    }
+
+    // ── 새로고침 상태 초기화 ──────────────────────────────────────────────────────
+
+    @Test
+    fun `refresh 실패 시 isRefreshing이 false로 초기화된다`() = runTest {
+        val repo = FakeHomeRepository().apply {
+            upcomingResult = HomeAppointmentListResult.Failure(retryable = true)
+        }
+        val vm = viewModel(repo)
+
+        vm.refresh()
+
+        assertFalse(vm.uiState.value.isRefreshing)
+        assertNotNull(vm.uiState.value.upcomingError)
+    }
+
+    @Test
+    fun `코루틴 취소 시 isRefreshing이 false로 초기화된다`() = runTest {
+        val standardDispatcher = StandardTestDispatcher(testScheduler)
+        // 초기 로딩은 즉시 반환하고, refresh 이후 호출부터 delay로 suspension point 생성
+        var blockEnabled = false
+        val blockingRepo = object : HomeRepository {
+            override suspend fun getUpcomingAppointments(): HomeAppointmentListResult {
+                if (blockEnabled) kotlinx.coroutines.delay(10_000L)
+                return HomeAppointmentListResult.Success(emptyList())
+            }
+            override suspend fun getPastAppointments() = HomeAppointmentListResult.Success(emptyList())
+            override suspend fun getNextAppointment() = NextAppointmentResult.Success(null)
+            override suspend fun getPendingInviteCount() = PendingInviteCountResult.Success(0)
+        }
+        val vm = HomeViewModel(blockingRepo, FakeMypageRepository(), standardDispatcher)
+        advanceUntilIdle()  // 초기 로딩 완료 (blockEnabled=false → 즉시 반환)
+
+        // 이후 호출은 delay로 suspension point 생성
+        blockEnabled = true
+        vm.refresh()
+        assertTrue(vm.uiState.value.isRefreshing)
+
+        // 코루틴이 delay suspension point까지 실행되도록 진행
+        advanceTimeBy(1)
+
+        // 실행 중인 코루틴 취소 → finally 블록이 isRefreshing=false로 초기화해야 함
+        vm.loadJob?.cancel()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    // ── 프로필 및 초대 갱신 ───────────────────────────────────────────────────────
+
+    @Test
+    fun `refresh 성공 후 프로필 닉네임이 갱신된다`() = runTest {
+        val mypageRepo = FakeMypageRepository().apply {
+            profileResult = ProfileResult.Success(
+                com.jigmnnaga.domain.model.MyProfile(
+                    memberId = 1L, nickname = "기존닉네임", email = null, profileImageUrl = null
+                )
+            )
+        }
+        val repo = FakeHomeRepository()
+        val vm = viewModel(repo, mypageRepo)
+        assertEquals("기존닉네임", vm.uiState.value.profileNickname)
+
+        mypageRepo.profileResult = ProfileResult.Success(
+            com.jigmnnaga.domain.model.MyProfile(
+                memberId = 1L, nickname = "새닉네임", email = null, profileImageUrl = null
+            )
+        )
+        vm.refresh()
+
+        assertEquals("새닉네임", vm.uiState.value.profileNickname)
+    }
+
+    @Test
+    fun `refresh 성공 후 초대 알림 개수가 갱신된다`() = runTest {
+        val repo = FakeHomeRepository().apply {
+            inviteResult = PendingInviteCountResult.Success(2)
+        }
+        val vm = viewModel(repo)
+        assertEquals(2, vm.uiState.value.pendingInviteCount)
+
+        repo.inviteResult = PendingInviteCountResult.Success(5)
+        vm.refresh()
+
+        assertEquals(5, vm.uiState.value.pendingInviteCount)
     }
 
     // ── 참여자 프로필 색상 매핑 ───────────────────────────────────────────────────
