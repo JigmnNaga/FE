@@ -53,7 +53,8 @@ private val HeaderHeight = 15.dp
 @Composable
 internal fun HostConfirmationDateTimeBody(
     state: HostConfirmationUiState,
-    onSelectCell: (Int, Int) -> Unit
+    onSelectCell: (Int, Int) -> Unit,
+    onChangeConfirmedTime: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing4)) {
         Text(
@@ -71,7 +72,7 @@ internal fun HostConfirmationDateTimeBody(
         ScheduleStatusCard(state.members)
     }
     state.heatmap?.let { map ->
-        TimetableCard(map, state.timeSelection, onSelectCell)
+        TimetableCard(map, state.timeSelection, state.confirmedTime, state.isEditing, onSelectCell, onChangeConfirmedTime)
     }
 }
 
@@ -154,7 +155,10 @@ private fun MemberGroup(title: String, members: List<HostConfirmationMember>) {
 private fun TimetableCard(
     map: HostConfirmationHeatmap,
     selection: HostConfirmationTimeSelection?,
-    onSelectCell: (Int, Int) -> Unit
+    confirmedTime: String?,
+    editable: Boolean,
+    onSelectCell: (Int, Int) -> Unit,
+    onChangeConfirmedTime: (String) -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(AppDimens.ButtonCornerRadius),
@@ -228,25 +232,24 @@ private fun TimetableCard(
             Legend()
             selection?.let { current ->
                 map.rows.getOrNull(current.row)?.let { row ->
-                    ConfirmedTimeBlock(defaultTime = row.startTime, key = current)
+                    ConfirmedTimeBlock(time = confirmedTime ?: row.startTime, enabled = editable, onChange = onChangeConfirmedTime)
                 }
             }
         }
     }
 }
 
-/** 시간표에서 고른 칸의 시작 시각을 기본값으로 보여 주고, 5분 단위로 바꿀 수 있다. 저장 연결은 별도 이슈. */
+/** 확정 시각을 보여 주고, 누르면 5분 단위 선택 창을 연다. 기본값은 고른 칸의 시작 시각이다. */
 @Composable
-private fun ConfirmedTimeBlock(defaultTime: String, key: Any) {
-    var confirmedTime by remember(key, defaultTime) { mutableStateOf(defaultTime) }
+private fun ConfirmedTimeBlock(time: String, enabled: Boolean, onChange: (String) -> Unit) {
     var pickerVisible by remember { mutableStateOf(false) }
-    ConfirmedTimeSection(time = confirmedTime, onClick = { pickerVisible = true })
+    ConfirmedTimeSection(time = time, enabled = enabled, onClick = { pickerVisible = true })
     if (pickerVisible) {
         ConfirmedTimePickerDialog(
-            initialTime = confirmedTime,
+            initialTime = time,
             onDismiss = { pickerVisible = false },
             onApply = {
-                confirmedTime = it
+                onChange(it)
                 pickerVisible = false
             }
         )

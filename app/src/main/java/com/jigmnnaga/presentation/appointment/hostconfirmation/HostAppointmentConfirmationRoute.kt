@@ -76,6 +76,7 @@ fun HostAppointmentConfirmationRoute(
             onEditDateTime = viewModel::onEditDateTime,
             onEditPlace = viewModel::onEditPlace,
             onSelectTimeCell = viewModel::onSelectTimeCell,
+            onChangeConfirmedTime = viewModel::onChangeConfirmedTime,
             onSelectPlace = viewModel::onSelectPlace,
             onOpenDetailLocation = viewModel::onOpenDetailLocation,
             onSelectDetailLocation = viewModel::onSelectDetailLocation,

@@ -125,7 +125,15 @@ class HostConfirmationViewModel(
             if (!isEditing) return@edit this
             if (columnIndex !in map.columns.indices || rowIndex !in map.rows.indices) return@edit this
             val tapped = HostConfirmationTimeSelection(columnIndex, rowIndex)
-            copy(timeSelection = if (timeSelection == tapped) null else tapped)
+            copy(timeSelection = if (timeSelection == tapped) null else tapped, confirmedTime = null)
+        }
+    }
+
+    /** 확정 시각을 5분 단위 "HH:mm"으로 바꾼다. 고른 칸이 없거나 형식이 맞지 않으면 무시한다. 저장은 [onSave]에서 한다. */
+    fun onChangeConfirmedTime(time: String) {
+        edit {
+            if (!isEditing || timeSelection == null || !time.isValidConfirmedTime()) return@edit this
+            copy(confirmedTime = time)
         }
     }
 
@@ -166,7 +174,7 @@ class HostConfirmationViewModel(
         detailResults = emptyMap()
         edit {
             when (step) {
-                HostConfirmationStep.DATE_TIME -> copy(isEditing = true, timeSelection = null)
+                HostConfirmationStep.DATE_TIME -> copy(isEditing = true, timeSelection = null, confirmedTime = null)
                 HostConfirmationStep.PLACE ->
                     copy(isEditing = true, placeChoices = placeChoices.map { it.copy(selected = false) })
                 HostConfirmationStep.DETAIL_LOCATION ->
@@ -233,10 +241,10 @@ class HostConfirmationViewModel(
     private fun saveDateTime(repository: ConfirmationRepository, state: HostConfirmationUiState) {
         val map = state.heatmap
         val selection = state.timeSelection
-        // 서버는 날짜와 시작 시각만 받는다.
+        // 서버는 날짜와 "HH:mm" 시각을 받는다. 시각은 고른 칸의 시작 시각이거나 선택 창에서 고른 5분 단위 값이다.
         val target = if (map != null && selection != null) {
             val date = map.columns.getOrNull(selection.columnIndex)?.id
-            val time = map.rows.getOrNull(selection.row)?.startTime
+            val time = state.confirmedTime ?: map.rows.getOrNull(selection.row)?.startTime
             if (date != null && time != null) date to time else null
         } else {
             null
@@ -358,6 +366,11 @@ class HostConfirmationViewModel(
                                 map?.presetSelection(confirmedDateTime)
                             } else {
                                 timeSelection.takeIf { map != null && it.fitsIn(map) }
+                            },
+                            confirmedTime = if (dateTime.confirmed && !isEditing) {
+                                map?.presetTime(confirmedDateTime)
+                            } else {
+                                confirmedTime
                             }
                         )
                     }
@@ -503,7 +516,10 @@ class HostConfirmationViewModel(
     /** 확정된 값을 선택된 채로 되돌려 놓는다. 선택 화면을 열 때마다 다시 맞춘다. */
     private fun HostConfirmationUiState.showingConfirmed(step: HostConfirmationStep): HostConfirmationUiState =
         when (step) {
-            HostConfirmationStep.DATE_TIME -> copy(timeSelection = heatmap?.presetSelection(confirmedDateTime))
+            HostConfirmationStep.DATE_TIME -> copy(
+                timeSelection = heatmap?.presetSelection(confirmedDateTime),
+                confirmedTime = heatmap?.presetTime(confirmedDateTime)
+            )
             HostConfirmationStep.PLACE -> copy(
                 placeChoices = placeChoices.map { it.copy(selected = it.id == confirmedLocationId?.toString()) }
             )
@@ -571,12 +587,28 @@ private fun SearchedPlace.toConfirmDetailPlace(): ConfirmDetailPlace? {
 private fun HostConfirmationTimeSelection?.fitsIn(map: HostConfirmationHeatmap): Boolean =
     this != null && columnIndex in map.columns.indices && row in map.rows.indices
 
-/** 이미 확정된 날짜·시작 시각의 칸 하나를 골라 둔다. 시간표에 없으면 null. */
+/** 이미 확정된 날짜·시각이 들어 있는 칸 하나를 골라 둔다. 5분 단위 시각(13:05)은 그 시각이 속한 칸(13:00)이다. 시간표에 없으면 null. */
 private fun HostConfirmationHeatmap.presetSelection(preset: Pair<String, String>?): HostConfirmationTimeSelection? {
     preset ?: return null
     val column = columns.indexOfFirst { it.id == preset.first }
-    val row = rows.indexOfFirst { it.startTime == preset.second }
+    val time = preset.second.take(HH_MM_LENGTH)
+    val row = rows.indexOfFirst { time >= it.startTime && (it.endTime <= it.startTime || time < it.endTime) }
     return if (column >= 0 && row >= 0) HostConfirmationTimeSelection(column, row) else null
+}
+
+/** 확정된 시각이 고른 칸의 시작 시각과 다를 때만 그 시각("HH:mm")을 돌려준다. */
+private fun HostConfirmationHeatmap.presetTime(preset: Pair<String, String>?): String? {
+    val selection = presetSelection(preset) ?: return null
+    val time = preset?.second?.take(HH_MM_LENGTH) ?: return null
+    return time.takeIf { it != rows[selection.row].startTime }
+}
+
+private const val HH_MM_LENGTH = 5
+
+private fun String.isValidConfirmedTime(): Boolean {
+    val match = Regex("""(\d{2}):(\d{2})""").matchEntire(this) ?: return false
+    val (hour, minute) = match.destructured
+    return hour.toInt() in 0..23 && minute.toInt() in 0..55 && minute.toInt() % 5 == 0
 }
 
 /** 서버의 날짜별 시간표를 화면용 시간표로 바꾼다. 칸이 하나도 없으면 null. */

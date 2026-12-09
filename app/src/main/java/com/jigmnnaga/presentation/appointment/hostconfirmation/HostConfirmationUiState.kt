@@ -70,6 +70,8 @@ data class HostConfirmationUiState(
     /** 날짜·시간 선택 화면의 시간표. 불러오기 전이거나 응답이 없으면 null. */
     val heatmap: HostConfirmationHeatmap? = null,
     val timeSelection: HostConfirmationTimeSelection? = null,
+    /** 선택 창에서 고른 확정 시각("HH:mm", 5분 단위). null이면 고른 칸의 시작 시각을 쓴다. */
+    val confirmedTime: String? = null,
     val members: List<HostConfirmationMember> = emptyList(),
     val placeChoices: List<HostConfirmationChoice> = emptyList(),
     val detailLocationChoices: List<HostConfirmationChoice> = emptyList(),
@@ -97,6 +99,8 @@ data class HostConfirmationActions(
     val onEditPlace: () -> Unit,
     /** 시간표 칸을 눌렀을 때. (날짜 열 번호, 행 번호) */
     val onSelectTimeCell: (Int, Int) -> Unit,
+    /** 확정 시각 선택 창에서 "적용"을 눌렀을 때. "HH:mm" */
+    val onChangeConfirmedTime: (String) -> Unit,
     val onSelectPlace: (String) -> Unit,
     val onOpenDetailLocation: () -> Unit,
     val onSelectDetailLocation: (String) -> Unit,
