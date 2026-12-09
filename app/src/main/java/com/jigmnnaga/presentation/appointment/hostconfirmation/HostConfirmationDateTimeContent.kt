@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -222,7 +226,30 @@ private fun TimetableCard(
                 }
             }
             Legend()
+            selection?.let { current ->
+                map.rows.getOrNull(current.row)?.let { row ->
+                    ConfirmedTimeBlock(defaultTime = row.startTime, key = current)
+                }
+            }
         }
+    }
+}
+
+/** 시간표에서 고른 칸의 시작 시각을 기본값으로 보여 주고, 5분 단위로 바꿀 수 있다. 저장 연결은 별도 이슈. */
+@Composable
+private fun ConfirmedTimeBlock(defaultTime: String, key: Any) {
+    var confirmedTime by remember(key, defaultTime) { mutableStateOf(defaultTime) }
+    var pickerVisible by remember { mutableStateOf(false) }
+    ConfirmedTimeSection(time = confirmedTime, onClick = { pickerVisible = true })
+    if (pickerVisible) {
+        ConfirmedTimePickerDialog(
+            initialTime = confirmedTime,
+            onDismiss = { pickerVisible = false },
+            onApply = {
+                confirmedTime = it
+                pickerVisible = false
+            }
+        )
     }
 }
 

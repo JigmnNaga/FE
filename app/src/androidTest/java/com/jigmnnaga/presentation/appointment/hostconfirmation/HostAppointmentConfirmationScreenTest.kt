@@ -333,6 +333,59 @@ class HostAppointmentConfirmationScreenTest {
         }
     }
 
+    @Test
+    fun confirmedTimeDefaultsToSelectedCellAndPickerAppliesFiveMinuteStep() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = confirmedTimeState(),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithTag("confirmed-time-value").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("14:00").assertIsDisplayed()
+        composeRule.onNodeWithTag("confirmed-time-value").performClick()
+        composeRule.onNodeWithTag("confirmed-time-picker").assertIsDisplayed()
+        composeRule.onNodeWithTag("confirmed-time-minute-15").performClick()
+        composeRule.onNodeWithTag("confirmed-time-apply").performClick()
+        composeRule.onNodeWithTag("confirmed-time-picker").assertDoesNotExist()
+        composeRule.onNodeWithText("14:15").assertIsDisplayed()
+        composeRule.onNodeWithTag("confirmed-time-hint").assertIsDisplayed()
+    }
+
+    @Test
+    fun confirmedTimePickerCancelKeepsPreviousValue() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                HostAppointmentConfirmationScreen(
+                    state = confirmedTimeState(),
+                    actions = testActions()
+                )
+            }
+        }
+        composeRule.onNodeWithTag("confirmed-time-value").performScrollTo().performClick()
+        composeRule.onNodeWithTag("confirmed-time-minute-10").performClick()
+        composeRule.onNodeWithTag("confirmed-time-cancel").performClick()
+        composeRule.onNodeWithTag("confirmed-time-picker").assertDoesNotExist()
+        composeRule.onNodeWithText("14:00").assertIsDisplayed()
+    }
+
+    private fun confirmedTimeState() = HostConfirmationUiState(
+        step = HostConfirmationStep.DATE_TIME,
+        appointmentTitle = "약속",
+        heatmap = HostConfirmationHeatmap(
+            monthLabel = "2026년 6월",
+            columns = listOf(HostConfirmationHeatmapColumn("2026-06-15", "15일 (월)")),
+            rows = listOf(
+                HostConfirmationHeatmapRow("13:00", "14:00", listOf(1)),
+                HostConfirmationHeatmapRow("14:00", "15:00", listOf(2))
+            )
+        ),
+        timeSelection = HostConfirmationTimeSelection(0, 1),
+        canSave = true
+    )
+
     private fun testActions(
         onEditDateTime: () -> Unit = {},
         onEditPlace: () -> Unit = {},
