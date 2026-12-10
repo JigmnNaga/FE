@@ -1,6 +1,7 @@
 package com.jigmnnaga.presentation.appointment.route
 
 import com.jigmnnaga.domain.model.AppointmentDetail
+import com.jigmnnaga.domain.model.AppointmentMember
 import com.jigmnnaga.domain.model.AppointmentMemberRole
 import com.jigmnnaga.domain.model.AppointmentTravelMode
 import com.jigmnnaga.domain.model.MemberDepartureStatus
@@ -19,7 +20,8 @@ data class RouteMemberLabels(
  * 출발 위치를 고른 뒤 이동 API로 받아 오므로 처음에는 비어 있다.
  * 서버 응답에는 내 멤버 ID가 없을 수 있어서, [myMemberId]를 알 수 없으면 방장일 때만 방장 멤버를 "나"로 본다.
  * 친구 카드는 약속 상세가 알려 준 출발 상태(출발 전·이동 중·도착)로 처음부터 맞게 그린다.
- * 내 카드는 이 화면의 단계가 정하므로 항상 출발 전으로 시작한다.
+ * 내 카드는 이 화면의 단계가 정하므로 항상 출발 전으로 시작한다. 이미 출발했거나 도착했다면([RouteUiState.myDepartureStatus])
+ * [RouteViewModel]이 화면을 열 때 서버에서 이동 경로를 받아 그 상태로 되돌린다.
  */
 internal fun AppointmentDetail.toRouteUiState(
     memberSummary: String,
@@ -27,12 +29,15 @@ internal fun AppointmentDetail.toRouteUiState(
     myMemberId: Long?,
     travelLabels: RouteTravelLabels = RouteTravelLabels()
 ): RouteUiState {
-    val routeMembers = members.map { member ->
-        val isMe = if (myMemberId != null) {
+    val isMeOf: (AppointmentMember) -> Boolean = { member ->
+        if (myMemberId != null) {
             member.memberId == myMemberId
         } else {
             myRole == AppointmentMemberRole.HOST && member.role == AppointmentMemberRole.HOST
         }
+    }
+    val routeMembers = members.map { member ->
+        val isMe = isMeOf(member)
         val planned = if (isMe) null else member.travelMode?.toRouteTransport()
         val status = if (isMe) RouteMemberStatus.NOT_STARTED else member.departureStatus.toRouteStatus()
         RouteMemberUiState(
@@ -64,7 +69,10 @@ internal fun AppointmentDetail.toRouteUiState(
         destinationLongitude = destination?.second,
         meetingTimeLabel = RouteTime.formatClockText(confirmedTime),
         meetingDate = confirmedDate,
-        members = routeMembers
+        members = routeMembers,
+        myDepartureStatus = myDepartureStatus,
+        myPlannedTransport = myTravelMode?.toRouteTransport(),
+        myArrivedAt = members.firstOrNull(isMeOf)?.arrivedAt
     )
 }
 

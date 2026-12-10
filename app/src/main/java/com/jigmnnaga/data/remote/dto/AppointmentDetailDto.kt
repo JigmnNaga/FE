@@ -22,6 +22,7 @@ data class AppointmentDetailDto(
     val myAttendanceStatus: String? = null,
     val myNotificationEnabled: Boolean = false,
     val myTravelMode: String? = null,
+    val myDepartureStatus: String? = null,
     val joinedCount: Int = 0,
     val scheduleSubmittedCount: Int = 0,
     val members: List<AppointmentMemberDto> = emptyList()

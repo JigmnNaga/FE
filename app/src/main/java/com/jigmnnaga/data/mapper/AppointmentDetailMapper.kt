@@ -34,7 +34,8 @@ internal fun AppointmentDetailDto.toDomain(): AppointmentDetail = AppointmentDet
     myTravelMode = myTravelMode?.toEnum(AppointmentTravelMode.OTHER),
     joinedCount = joinedCount,
     scheduleSubmittedCount = scheduleSubmittedCount,
-    members = members.map { it.toDomain() }
+    members = members.map { it.toDomain() },
+    myDepartureStatus = myDepartureStatus.toEnum(MemberDepartureStatus.UNKNOWN)
 )
 
 private fun AppointmentLocationDto.toDomain(): AppointmentLocation = AppointmentLocation(

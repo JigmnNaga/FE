@@ -76,6 +76,9 @@ class RouteRealtimeViewModelTest {
             appointmentId: Long, latitude: Double, longitude: Double
         ): TravelResult<TravelOptions> = TravelResult.Success(TravelOptions())
 
+        override suspend fun getEstimatedTime(appointmentId: Long): TravelResult<TravelOptions> =
+            TravelResult.Success(TravelOptions())
+
         override suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>> {
             gate?.await()
             return locations

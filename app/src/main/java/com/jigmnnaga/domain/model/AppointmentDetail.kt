@@ -75,7 +75,9 @@ data class AppointmentDetail(
     val myTravelMode: AppointmentTravelMode?,
     val joinedCount: Int,
     val scheduleSubmittedCount: Int,
-    val members: List<AppointmentMember>
+    val members: List<AppointmentMember>,
+    /** 내가 출발했는지(출발 전·이동 중·도착). 서버가 알려 주지 않으면 [MemberDepartureStatus.UNKNOWN]이다. */
+    val myDepartureStatus: MemberDepartureStatus = MemberDepartureStatus.UNKNOWN
 )
 
 /** 약속 상세 조회 결과. */
