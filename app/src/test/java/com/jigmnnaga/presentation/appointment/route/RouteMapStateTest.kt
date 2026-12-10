@@ -14,14 +14,18 @@ class RouteMapStateTest {
         name: String,
         isMe: Boolean = false,
         latitude: Double? = null,
-        longitude: Double? = null
+        longitude: Double? = null,
+        profileColor: String? = null,
+        profileImageUrl: String? = null
     ) = RouteMemberUiState(
         id = id,
         name = name,
         isMe = isMe,
         description = "",
         latitude = latitude,
-        longitude = longitude
+        longitude = longitude,
+        profileColor = profileColor,
+        profileImageUrl = profileImageUrl
     )
 
     private fun option(path: List<TravelCoordinate>) = RouteOptionUiState(
@@ -37,14 +41,14 @@ class RouteMapStateTest {
         val state = RouteUiState(destinationLatitude = 37.5)
 
         assertNull(state.destinationPoint())
-        assertEquals(emptyList<Any>(), state.toMapMarkers("나"))
+        assertEquals(emptyList<Any>(), state.toMapMarkers())
     }
 
     @Test
     fun `약속 장소 좌표가 있으면 도착지 마커를 만든다`() {
         val state = RouteUiState(destinationLatitude = 37.5, destinationLongitude = 127.0)
 
-        val markers = state.toMapMarkers("나")
+        val markers = state.toMapMarkers()
 
         assertEquals(1, markers.size)
         assertEquals(DestinationMarkerId, markers[0].id)
@@ -54,33 +58,43 @@ class RouteMapStateTest {
     }
 
     @Test
-    fun `위치를 보낸 친구만 마커가 되고 이름 첫 글자를 라벨로 쓴다`() {
+    fun `위치를 보낸 친구만 마커가 되고 그 친구의 프로필을 담는다`() {
         val state = RouteUiState(
             destinationLatitude = 37.5,
             destinationLongitude = 127.0,
             members = listOf(
-                member("2", "태양", latitude = 37.51, longitude = 127.01),
+                member(
+                    "2", "태양", latitude = 37.51, longitude = 127.01,
+                    profileColor = "PEACH", profileImageUrl = "https://example.com/sun.png"
+                ),
                 member("3", "하은")
             )
         )
 
-        val friends = state.toMapMarkers("나").filter { it.kind == AppMapMarkerKind.FRIEND }
+        val friends = state.toMapMarkers().filter { it.kind == AppMapMarkerKind.FRIEND }
 
         assertEquals(1, friends.size)
         assertEquals(FriendMarkerIdPrefix + "2", friends[0].id)
-        assertEquals("태", friends[0].label)
+        assertEquals("PEACH", friends[0].profileColor)
+        assertEquals("https://example.com/sun.png", friends[0].profileImageUrl)
     }
 
     @Test
     fun `내 좌표가 있으면 내 마커는 그 좌표를 쓴다`() {
         val state = RouteUiState(
-            members = listOf(member("1", "나", isMe = true, latitude = 37.4, longitude = 127.2)),
+            members = listOf(
+                member(
+                    "1", "나", isMe = true, latitude = 37.4, longitude = 127.2,
+                    profileColor = "SAGE", profileImageUrl = "https://example.com/me.png"
+                )
+            ),
             startLocation = RouteStartLocation("s", RouteStartKind.BASIC, "집", latitude = 37.0, longitude = 127.0)
         )
 
         assertEquals(AppMapPoint(37.4, 127.2), state.myMapPoint())
-        val me = state.toMapMarkers("나").single { it.kind == AppMapMarkerKind.ME }
-        assertEquals("나", me.label)
+        val me = state.toMapMarkers().single { it.kind == AppMapMarkerKind.ME }
+        assertEquals("SAGE", me.profileColor)
+        assertEquals("https://example.com/me.png", me.profileImageUrl)
         assertEquals(37.4, me.latitude, 0.0)
     }
 
@@ -99,7 +113,7 @@ class RouteMapStateTest {
         val state = RouteUiState(members = listOf(member("1", "나", isMe = true)))
 
         assertNull(state.myMapPoint())
-        assertEquals(0, state.toMapMarkers("나").count { it.kind == AppMapMarkerKind.ME })
+        assertEquals(0, state.toMapMarkers().count { it.kind == AppMapMarkerKind.ME })
     }
 
     @Test
@@ -118,5 +132,19 @@ class RouteMapStateTest {
     @Test
     fun `보여 줄 경로가 없으면 경로선도 비어 있다`() {
         assertEquals(emptyList<AppMapPoint>(), RouteUiState().mapRoutePoints())
+    }
+
+    @Test
+    fun `내 좌표 대신 출발 위치를 써도 내 마커에는 내 프로필을 담는다`() {
+        val state = RouteUiState(
+            members = listOf(member("1", "나", isMe = true, profileColor = "LIME")),
+            startLocation = RouteStartLocation("s", RouteStartKind.BASIC, "집", latitude = 37.0, longitude = 127.0)
+        )
+
+        val me = state.toMapMarkers().single { it.kind == AppMapMarkerKind.ME }
+
+        assertEquals(37.0, me.latitude, 0.0)
+        assertEquals("LIME", me.profileColor)
+        assertNull(me.profileImageUrl)
     }
 }

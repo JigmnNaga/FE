@@ -44,4 +44,25 @@ class AppMapViewTest {
 
         assertEquals(AppMapCameraTarget.Fit(listOf(a, b)), cameraTargetOf(listOf(a, b, a)))
     }
+
+    @Test
+    fun `프로필 사진 주소는 비어 있는 것을 빼고 중복 없이 모은다`() {
+        val markers = listOf(
+            AppMapMarker("a", 37.5, 127.0, AppMapMarkerKind.ME, profileImageUrl = "https://example.com/a.png"),
+            AppMapMarker("b", 37.5, 127.0, AppMapMarkerKind.FRIEND, profileImageUrl = "https://example.com/a.png"),
+            AppMapMarker("c", 37.5, 127.0, AppMapMarkerKind.FRIEND, profileImageUrl = "  "),
+            AppMapMarker("d", 37.5, 127.0, AppMapMarkerKind.FRIEND, profileImageUrl = null),
+            AppMapMarker("e", 37.5, 127.0, AppMapMarkerKind.FRIEND, profileImageUrl = "https://example.com/e.png")
+        )
+
+        assertEquals(
+            listOf("https://example.com/a.png", "https://example.com/e.png"),
+            markers.profileImageUrls()
+        )
+    }
+
+    @Test
+    fun `마커가 없으면 프로필 사진 주소도 없다`() {
+        assertEquals(emptyList<String>(), emptyList<AppMapMarker>().profileImageUrls())
+    }
 }

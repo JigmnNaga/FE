@@ -2,10 +2,13 @@ package com.jigmnnaga.core.designsystem.component.map
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,12 +24,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.jigmnnaga.BuildConfig
 import com.jigmnnaga.R
+import com.jigmnnaga.core.designsystem.component.profileBackgroundOf
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.kakao.vectormap.KakaoMap
 import com.kakao.vectormap.KakaoMapReadyCallback
@@ -46,24 +54,33 @@ import com.kakao.vectormap.route.RouteLineStyles
 enum class AppMapMarkerKind {
     DEFAULT,
 
-    /** 내 위치. "나" 글자가 들어간 진한 원. */
+    /** 내 위치. 내 프로필 사진(없으면 프로필 색 위의 기본 아이콘)이 들어간 원. */
     ME,
 
-    /** 친구 위치. 이름 첫 글자가 들어간 흰 원. */
+    /** 친구 위치. 그 친구의 프로필 사진(없으면 프로필 색 위의 기본 아이콘)이 들어간 원. */
     FRIEND,
 
-    /** 약속 장소. 장소 아이콘이 들어간 핀. */
+    /** 약속 장소. 위치 아이콘 윤곽을 그대로 따르는 한 덩어리 핀. */
     DESTINATION
 }
 
-/** 지도에 표시할 마커 한 개. 좌표는 위도·경도(WGS84)입니다. [label]은 원 안에 쓸 글자 한 자 정도입니다. */
+/**
+ * 지도에 표시할 마커 한 개. 좌표는 위도·경도(WGS84)입니다.
+ * [profileColor]는 서버가 내려 주는 프로필 색상 이름, [profileImageUrl]은 프로필 사진 주소이며
+ * 내 위치·친구 마커([AppMapMarkerKind.ME], [AppMapMarkerKind.FRIEND])에서만 씁니다.
+ */
 data class AppMapMarker(
     val id: String,
     val latitude: Double,
     val longitude: Double,
     val kind: AppMapMarkerKind = AppMapMarkerKind.DEFAULT,
-    val label: String? = null
+    val profileColor: String? = null,
+    val profileImageUrl: String? = null
 )
+
+/** 프로필 사진을 내려받을 주소 목록. 비어 있는 주소는 빼고 중복은 한 번만 담습니다. */
+fun List<AppMapMarker>.profileImageUrls(): List<String> =
+    mapNotNull { it.profileImageUrl?.takeIf { url -> url.isNotBlank() } }.distinct()
 
 /** 위도·경도 한 점(WGS84). */
 data class AppMapPoint(
@@ -146,6 +163,19 @@ fun AppMapView(
     val mapView = remember { MapView(context) }
     val styleCache = remember(context) { HashMap<String, LabelStyles>() }
 
+    // 프로필 사진은 내려받는 동안 기본 모양으로 그리고, 받는 대로 마커를 다시 그린다. 실패하면 기본 모양을 그대로 쓴다.
+    var photos by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    val photoUrls = markers.profileImageUrls()
+    LaunchedEffect(photoUrls) {
+        val loader = SingletonImageLoader.get(context)
+        val sizePx = (ME_SIZE_DP * context.resources.displayMetrics.density).toInt()
+        photoUrls.filter { it !in photos }.forEach { url ->
+            val request = ImageRequest.Builder(context).data(url).size(sizePx, sizePx).allowHardware(false).build()
+            val bitmap = (loader.execute(request) as? SuccessResult)?.image?.toBitmap()
+            if (bitmap != null) photos = photos + (url to bitmap)
+        }
+    }
+
     DisposableEffect(mapView, lifecycleOwner) {
         mapView.start(
             object : MapLifeCycleCallback() {
@@ -183,7 +213,7 @@ fun AppMapView(
     }
 
     // 지도 준비가 끝났거나 마커·경로가 바뀔 때마다 마커와 경로선을 다시 그린다.
-    DisposableEffect(kakaoMap, markers, routePath, routeColor) {
+    DisposableEffect(kakaoMap, markers, routePath, routeColor, photos) {
         val map = kakaoMap
         if (map != null) {
             val routeLayer = map.routeLineManager?.layer
@@ -206,9 +236,11 @@ fun AppMapView(
             val labelLayer = map.labelManager?.layer
             labelLayer?.removeAll()
             markers.forEach { marker ->
-                val styles = styleCache.getOrPut("${marker.kind}|${marker.label.orEmpty()}") {
+                val photo = marker.profileImageUrl?.let { photos[it] }
+                val styleKey = "${marker.kind}|${marker.profileColor.orEmpty()}|${marker.profileImageUrl.orEmpty()}|${photo != null}"
+                val styles = styleCache.getOrPut(styleKey) {
                     LabelStyles.from(
-                        LabelStyle.from(createMarkerBitmap(context, marker.kind, marker.label))
+                        LabelStyle.from(createMarkerBitmap(context, marker, photo))
                             .setAnchorPoint(0.5f, marker.kind.anchorY())
                     )
                 }
@@ -259,93 +291,133 @@ fun AppMapView(
 /** 핀 모양은 아래 끝이 좌표에 닿고, 원 모양은 가운데가 좌표에 닿는다. */
 private fun AppMapMarkerKind.anchorY(): Float = if (this == AppMapMarkerKind.DESTINATION) 1f else 0.5f
 
-private fun createMarkerBitmap(context: Context, kind: AppMapMarkerKind, label: String?): Bitmap {
+private fun createMarkerBitmap(context: Context, marker: AppMapMarker, photo: Bitmap?): Bitmap {
     val density = context.resources.displayMetrics.density
-    return when (kind) {
-        AppMapMarkerKind.DESTINATION -> createDestinationBitmap(context, density)
-        AppMapMarkerKind.ME -> createCircleBitmap(
-            context, density, ME_SIZE_DP, label,
-            fill = AppColors.MainGreen.Green700.toArgb(),
-            border = AndroidColor.WHITE,
-            borderDp = 3f,
-            textColor = AppColors.MainGreen.Green200.toArgb()
+    return when (marker.kind) {
+        AppMapMarkerKind.DESTINATION -> createDestinationBitmap(density)
+        AppMapMarkerKind.ME -> createProfileBitmap(
+            context, density, ME_SIZE_DP,
+            background = profileBackgroundOf(marker.profileColor, isMe = true).toArgb(),
+            ring = AppColors.MainGreen.Green700.toArgb(),
+            ringDp = 3f,
+            photo = photo
         )
-        AppMapMarkerKind.FRIEND -> createCircleBitmap(
-            context, density, FRIEND_SIZE_DP, label,
-            fill = AndroidColor.WHITE,
-            border = AppColors.MainGreen.Green400.toArgb(),
-            borderDp = 2f,
-            textColor = AppColors.MainGreen.Green700.toArgb()
+        AppMapMarkerKind.FRIEND -> createProfileBitmap(
+            context, density, FRIEND_SIZE_DP,
+            background = profileBackgroundOf(marker.profileColor).toArgb(),
+            ring = AndroidColor.WHITE,
+            ringDp = 2.5f,
+            photo = photo
         )
-        AppMapMarkerKind.DEFAULT -> createCircleBitmap(
-            context, density, MARKER_SIZE_DP, null,
-            fill = MARKER_FILL_COLOR,
-            border = MARKER_BORDER_COLOR,
-            borderDp = MARKER_BORDER_DP.toFloat(),
-            textColor = AndroidColor.WHITE
-        )
+        AppMapMarkerKind.DEFAULT -> createDotBitmap(density)
     }
 }
 
-private fun createCircleBitmap(
+private fun createDotBitmap(density: Float): Bitmap {
+    val size = (MARKER_SIZE_DP * density).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val center = size / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = MARKER_BORDER_COLOR
+    canvas.drawCircle(center, center, center, paint)
+    paint.color = MARKER_FILL_COLOR
+    canvas.drawCircle(center, center, center - MARKER_BORDER_DP * density, paint)
+    return bitmap
+}
+
+/**
+ * 프로필 원형 마커. 사진이 있으면 원 안을 사진으로 채우고(가운데를 잘라 맞춤),
+ * 없으면 [background] 색 위에 앱의 프로필 아이콘을 그린다. 앱의 ProfileAvatar와 같은 모양이다.
+ */
+private fun createProfileBitmap(
     context: Context,
     density: Float,
     sizeDp: Int,
-    label: String?,
-    fill: Int,
-    border: Int,
-    borderDp: Float,
-    textColor: Int
+    background: Int,
+    ring: Int,
+    ringDp: Float,
+    photo: Bitmap?
 ): Bitmap {
     val size = (sizeDp * density).toInt().coerceAtLeast(1)
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val center = size / 2f
+    val inner = center - ringDp * density
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.color = border
+    paint.color = ring
     canvas.drawCircle(center, center, center, paint)
-    paint.color = fill
-    canvas.drawCircle(center, center, center - borderDp * density, paint)
-    if (!label.isNullOrBlank()) {
-        paint.color = textColor
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = size * LABEL_TEXT_RATIO
-        ResourcesCompat.getFont(context, R.font.noto_sans_kr_bold)?.let { paint.typeface = it }
-        val baseline = center - (paint.ascent() + paint.descent()) / 2f
-        canvas.drawText(label.take(1), center, baseline, paint)
+
+    if (photo != null && photo.width > 0 && photo.height > 0) {
+        val scale = maxOf(2f * inner / photo.width, 2f * inner / photo.height)
+        val matrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(center - photo.width * scale / 2f, center - photo.height * scale / 2f)
+        }
+        val shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        shader.setLocalMatrix(matrix)
+        paint.shader = shader
+        canvas.drawCircle(center, center, inner, paint)
+        paint.shader = null
+    } else {
+        paint.color = background
+        canvas.drawCircle(center, center, inner, paint)
+        ContextCompat.getDrawable(context, R.drawable.profile)?.mutate()?.let { icon ->
+            icon.setTint(AppColors.MainGreen.Green200.toArgb())
+            val clip = Path().apply { addCircle(center, center, inner, Path.Direction.CW) }
+            canvas.save()
+            canvas.clipPath(clip)
+            icon.setBounds((center - inner).toInt(), (center - inner).toInt(), (center + inner).toInt(), (center + inner).toInt())
+            icon.draw(canvas)
+            canvas.restore()
+        }
     }
     return bitmap
 }
 
-/** 진한 원 안에 장소 아이콘을 넣고 아래로 뾰족한 꼬리를 단 핀. */
-private fun createDestinationBitmap(context: Context, density: Float): Bitmap {
-    val width = (DESTINATION_SIZE_DP * density).toInt().coerceAtLeast(1)
-    val tail = (DESTINATION_TAIL_DP * density).toInt()
-    val bitmap = Bitmap.createBitmap(width, width + tail, Bitmap.Config.ARGB_8888)
+/**
+ * 도착지 핀. 위치 아이콘(Material place) 윤곽을 그대로 따르는 한 덩어리 모양에 흰 테두리를 두르고,
+ * 가운데에 흰 점을 둔다. 아래 끝이 좌표에 닿는다.
+ */
+private fun createDestinationBitmap(density: Float): Bitmap {
+    val pad = DESTINATION_STROKE_DP * density
+    val unit = DESTINATION_WIDTH_DP * density / PIN_VIEWBOX_WIDTH
+    val width = (DESTINATION_WIDTH_DP * density + pad * 2).toInt().coerceAtLeast(1)
+    val height = (PIN_VIEWBOX_HEIGHT * unit + pad * 2).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val radius = width / 2f
+
+    // 아이콘 좌표(x 5..19, y 2..22)를 비트맵 좌표로 옮기고 확대한다.
+    val matrix = Matrix().apply {
+        setScale(unit, unit)
+        postTranslate(pad - PIN_VIEWBOX_LEFT * unit, pad - PIN_VIEWBOX_TOP * unit)
+    }
+    val pin = Path().apply {
+        moveTo(12f, 2f)
+        cubicTo(8.13f, 2f, 5f, 5.13f, 5f, 9f)
+        cubicTo(5f, 14.25f, 12f, 22f, 12f, 22f)
+        cubicTo(12f, 22f, 19f, 14.25f, 19f, 9f)
+        cubicTo(19f, 5.13f, 15.87f, 2f, 12f, 2f)
+        close()
+        transform(matrix)
+    }
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val color = AppColors.MainGreen.Green900.toArgb()
+    paint.style = Paint.Style.STROKE
+    paint.strokeJoin = Paint.Join.ROUND
+    paint.strokeWidth = pad * 2
+    paint.color = AndroidColor.WHITE
+    canvas.drawPath(pin, paint)
+    paint.style = Paint.Style.FILL
+    paint.color = AppColors.MainGreen.Green900.toArgb()
+    canvas.drawPath(pin, paint)
 
     paint.color = AndroidColor.WHITE
-    canvas.drawCircle(radius, radius, radius, paint)
-    paint.color = color
-    canvas.drawCircle(radius, radius, radius - 2f * density, paint)
-
-    val pointer = Path().apply {
-        moveTo(radius - 6f * density, width - 3f * density)
-        lineTo(radius, (width + tail).toFloat())
-        lineTo(radius + 6f * density, width - 3f * density)
-        close()
-    }
-    canvas.drawPath(pointer, paint)
-
-    ContextCompat.getDrawable(context, R.drawable.place)?.mutate()?.let { icon ->
-        icon.setTint(AndroidColor.WHITE)
-        val half = (DESTINATION_ICON_DP * density / 2f).toInt()
-        icon.setBounds(radius.toInt() - half, radius.toInt() - half, radius.toInt() + half, radius.toInt() + half)
-        icon.draw(canvas)
-    }
+    canvas.drawCircle(
+        pad + (12f - PIN_VIEWBOX_LEFT) * unit,
+        pad + (9f - PIN_VIEWBOX_TOP) * unit,
+        PIN_HOLE_RADIUS * unit,
+        paint
+    )
     return bitmap
 }
 
@@ -357,11 +429,14 @@ private const val MARKER_BORDER_DP = 3
 private const val MARKER_FILL_COLOR = 0xFF566149.toInt()
 private const val MARKER_BORDER_COLOR = 0xFFF7F9ED.toInt()
 private const val ME_SIZE_DP = 34
-private const val FRIEND_SIZE_DP = 32
-private const val DESTINATION_SIZE_DP = 36
-private const val DESTINATION_TAIL_DP = 8
-private const val DESTINATION_ICON_DP = 22
-private const val LABEL_TEXT_RATIO = 0.42f
+private const val FRIEND_SIZE_DP = 30
+private const val DESTINATION_WIDTH_DP = 28f
+private const val DESTINATION_STROKE_DP = 1.5f
+private const val PIN_VIEWBOX_LEFT = 5f
+private const val PIN_VIEWBOX_TOP = 2f
+private const val PIN_VIEWBOX_WIDTH = 14f
+private const val PIN_VIEWBOX_HEIGHT = 20f
+private const val PIN_HOLE_RADIUS = 3.2f
 private const val ROUTE_WIDTH_DP = 5f
 private const val ROUTE_STROKE_DP = 1.5f
-private const val FIT_PADDING_DP = 48
+private const val FIT_PADDING_DP = 80
