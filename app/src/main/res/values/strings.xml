@@ -79,9 +79,8 @@
     <string name="appointment_deadline_helper">응답 기한은 첫 약속 후보일(%1$s) 당일까지 선택할 수 있어요.</string>
     <string name="appointment_deadline_until">%1$s까지</string>
     <string name="appointment_deadline_custom_hint">날짜 선택</string>
-    <string name="appointment_deadline_sheet_title">응답 기한 날짜 선택</string>
-    <string name="appointment_deadline_sheet_range">%1$s~%2$s만 선택할 수 있어요.</string>
-    <string name="appointment_deadline_sheet_first_date">• 선택한 날 23:59까지 응답을 받을 수 있어요.</string>
+    <string name="appointment_deadline_range">%1$s~%2$s만 선택할 수 있어요.</string>
+    <string name="appointment_deadline_first_date">• 선택한 날 23:59까지 응답을 받을 수 있어요.</string>
     <string name="appointment_summary_deadline">응답 기한</string>
     <string name="appointment_invite_link_helper">약속방에서도 초대 링크를 다시 공유할 수 있어요.</string>
     <string name="appointment_create_button">약속방 생성</string>
