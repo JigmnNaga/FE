@@ -683,6 +683,7 @@
     <string name="route_options_failed_title">이동 경로를 불러오지 못했어요</string>
     <string name="route_options_failed_body">네트워크 상태를 확인하고 다시 시도해 주세요.</string>
     <string name="route_options_retry">다시 시도</string>
+    <string name="route_location_sharing_disabled">마이페이지에서 위치 공유를 꺼 두어 위치를 공유할 수 없습니다.</string>
     <string name="route_estimate_loading">경로 확인 중…</string>
     <string name="route_estimate_unknown">도착 예정 시간 확인 불가</string>
     <string name="route_estimate_meeting">약속 %1$s</string>
