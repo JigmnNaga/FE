@@ -33,9 +33,9 @@ internal fun RouteUiState.myMapPoint(): AppMapPoint? {
 
 /**
  * 지도에 올릴 마커. 약속 장소, 위치를 보낸 친구, 나 순서로 담는다.
- * [myLabel]은 내 마커에 쓸 글자("나")이고, 친구 마커에는 이름의 첫 글자를 쓴다.
+ * 내 마커와 친구 마커에는 각자의 프로필 색과 프로필 사진 주소를 함께 넘긴다.
  */
-internal fun RouteUiState.toMapMarkers(myLabel: String): List<AppMapMarker> = buildList {
+internal fun RouteUiState.toMapMarkers(): List<AppMapMarker> = buildList {
     destinationPoint()?.let {
         add(AppMapMarker(DestinationMarkerId, it.latitude, it.longitude, AppMapMarkerKind.DESTINATION))
     }
@@ -49,13 +49,24 @@ internal fun RouteUiState.toMapMarkers(myLabel: String): List<AppMapMarker> = bu
                     latitude = latitude,
                     longitude = longitude,
                     kind = AppMapMarkerKind.FRIEND,
-                    label = member.name.firstOrNull()?.toString()
+                    profileColor = member.profileColor,
+                    profileImageUrl = member.profileImageUrl
                 )
             )
         }
     }
     myMapPoint()?.let {
-        add(AppMapMarker(MyMarkerId, it.latitude, it.longitude, AppMapMarkerKind.ME, myLabel))
+        val me = members.firstOrNull { member -> member.isMe }
+        add(
+            AppMapMarker(
+                id = MyMarkerId,
+                latitude = it.latitude,
+                longitude = it.longitude,
+                kind = AppMapMarkerKind.ME,
+                profileColor = me?.profileColor,
+                profileImageUrl = me?.profileImageUrl
+            )
+        )
     }
 }
 

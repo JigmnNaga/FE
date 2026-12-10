@@ -191,7 +191,6 @@ private fun MapLabel(text: String, color: Color, fontSize: Int, modifier: Modifi
 @Composable
 internal fun RouteOverviewMap(state: RouteUiState, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.route_map_area)
-    val meLabel = stringResource(R.string.route_me)
     var mapStatus by remember { mutableStateOf(AppMapStatus.LOADING) }
     BoxWithConstraints(
         modifier = modifier
@@ -203,7 +202,7 @@ internal fun RouteOverviewMap(state: RouteUiState, modifier: Modifier = Modifier
     ) {
         if (shouldShowRealMap(state, mapStatus)) {
             AppMapView(
-                markers = state.toMapMarkers(meLabel),
+                markers = state.toMapMarkers(),
                 onStatusChange = { mapStatus = it },
                 modifier = Modifier.fillMaxSize()
             )
@@ -273,7 +272,6 @@ internal fun RouteMap(
             ?: RouteTransport.BUS
     }
     val routeColor = if (arrived) AppColors.Monotone.Gray300 else AppColors.MainGreen.Green700
-    val meLabel = stringResource(R.string.route_me)
     var mapStatus by remember { mutableStateOf(AppMapStatus.LOADING) }
     // 내 위치 버튼을 누를 때마다 1씩 늘려서 지도에 "내 위치로 이동"을 새로 요청한다.
     var focusToken by remember { mutableIntStateOf(0) }
@@ -289,7 +287,7 @@ internal fun RouteMap(
     ) {
         if (shouldShowRealMap(state, mapStatus)) {
             AppMapView(
-                markers = state.toMapMarkers(meLabel),
+                markers = state.toMapMarkers(),
                 routePath = state.mapRoutePoints(),
                 routeColor = routeColor,
                 focus = if (focusToken > 0) state.myMapPoint()?.let { AppMapFocus(it, focusToken) } else null,
