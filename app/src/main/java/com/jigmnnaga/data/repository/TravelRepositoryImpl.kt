@@ -6,6 +6,7 @@ import com.jigmnnaga.data.remote.api.TravelApi
 import com.jigmnnaga.data.remote.dto.ApiErrorBody
 import com.jigmnnaga.data.remote.dto.DepartureLocationRequestDto
 import com.jigmnnaga.data.remote.dto.TravelModeRequestDto
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOptions
 import com.jigmnnaga.domain.model.TravelRejectReason
@@ -46,6 +47,15 @@ class TravelRepositoryImpl @Inject constructor(
         longitude: Double
     ) = request(
         call = { auth -> api.getTravelOptions(auth, appointmentId, latitude, longitude) },
+        onSuccess = { response ->
+            response.body()?.data?.toDomain()
+                ?.let { TravelResult.Success(it) }
+                ?: TravelResult.Failure(retryable = false)
+        }
+    )
+
+    override suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>> = request(
+        call = { auth -> api.getLocations(auth, appointmentId) },
         onSuccess = { response ->
             response.body()?.data?.toDomain()
                 ?.let { TravelResult.Success(it) }

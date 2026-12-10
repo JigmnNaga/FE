@@ -1,5 +1,6 @@
 package com.jigmnnaga.domain.repository
 
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOptions
 import com.jigmnnaga.domain.model.TravelResult
@@ -19,6 +20,9 @@ interface TravelRepository {
         latitude: Double,
         longitude: Double
     ): TravelResult<TravelOptions>
+
+    /** 약속방에 들어올 때 지도에 바로 그릴 수 있는 참여자(나 포함)의 최신 위치와 도착 예정을 조회한다. */
+    suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>>
 
     /** 가려는 이동수단과 그 예상 소요 시간(분)을 저장한다. */
     suspend fun selectTravelMode(

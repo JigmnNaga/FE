@@ -9,6 +9,7 @@ import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationResult
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.MemberLocationUpdate
 import com.jigmnnaga.domain.model.PlaceSearchPage
 import com.jigmnnaga.domain.model.PlaceSearchResult
@@ -77,12 +78,14 @@ class RouteViewModel(
     private var serverArrivalMillis: Long? = null
     private var shareJob: Job? = null
     private val realtimeJobs = mutableListOf<Job>()
+    private var locationSnapshot: List<MemberLocationSnapshot> = emptyList()
     private var lastSentMillis: Long? = null
     private val myMemberId: String? = initialState.members.firstOrNull { it.isMe }?.id
 
     init {
         refreshDepartureOpen()
         startRealtime()
+        loadLocationSnapshot()
     }
 
     /** 오늘이 약속 당일인지 다시 확인해 "지금 출발하기"를 열거나 닫는다. 약속 날짜를 모르면 열어 둔다. */
@@ -117,6 +120,8 @@ class RouteViewModel(
             )
         }
         refreshDepartureOpen()
+        // 멤버 목록이 늦게 채워진 경우를 위해 이미 받아 둔 입장 시 위치를 다시 맞춘다.
+        applyLocationSnapshot()
         if (meetingChanged) {
             val state = _uiState.value
             val start = state.startLocation
@@ -312,19 +317,64 @@ class RouteViewModel(
 
     private fun isMe(memberId: Long): Boolean = myMemberId != null && myMemberId == memberId.toString()
 
+    /**
+     * 약속방에 들어올 때 한 번 서버에서 받아 지도에 바로 그린다. 실패해도 실시간 소식으로 이어서 받으므로 따로 알리지 않는다.
+     * 받은 값은 멤버 목록이 늦게 채워져도 다시 맞출 수 있게 보관한다.
+     */
+    private fun loadLocationSnapshot() {
+        val repository = travelRepository ?: return
+        viewModelScope.launch {
+            val result = repository.getLocations(appointmentId)
+            if (result is TravelResult.Success) {
+                locationSnapshot = result.value
+                applyLocationSnapshot()
+            }
+        }
+    }
+
+    /**
+     * 입장 시 받은 위치를 반영한다. 이미 실시간으로 더 새 위치를 받은 멤버(좌표가 있는 멤버)는 건드리지 않는다.
+     * 내 도착 예정은 이동 중일 때만 반영된다([onEtaUpdate]).
+     */
+    private fun applyLocationSnapshot() {
+        locationSnapshot.forEach { snapshot ->
+            val update = snapshot.location
+            _uiState.update { state ->
+                if (isMe(update.memberId)) {
+                    state.copy(
+                        members = state.members.map { member ->
+                            if (member.isMe && member.latitude == null && member.longitude == null) {
+                                member.copy(latitude = update.latitude, longitude = update.longitude)
+                            } else {
+                                member
+                            }
+                        }
+                    )
+                } else {
+                    state.updateFriend(update.memberId.toString()) { member ->
+                        if (member.latitude != null && member.longitude != null) member else member.locatedBy(update)
+                    }
+                }
+            }
+            snapshot.eta?.let(::onEtaUpdate)
+        }
+    }
+
     /** 친구의 위치 소식. 이동 중이면 이동수단과 함께 "이동 중"으로, 도착했으면 "도착 완료"로 바꾼다. */
     private fun onLocationUpdate(update: MemberLocationUpdate) {
         if (isMe(update.memberId)) return
         _uiState.update { state ->
-            state.updateFriend(update.memberId.toString()) { member ->
-                val located = member.copy(latitude = update.latitude, longitude = update.longitude)
-                when {
-                    member.status == RouteMemberStatus.ARRIVED -> located
-                    update.departureStatus == MemberDepartureStatus.DEPARTED -> located.asMoving(travelLabels)
-                    update.departureStatus == MemberDepartureStatus.ARRIVED -> located.asArrived(travelLabels)
-                    else -> located
-                }
-            }
+            state.updateFriend(update.memberId.toString()) { member -> member.locatedBy(update) }
+        }
+    }
+
+    private fun RouteMemberUiState.locatedBy(update: MemberLocationUpdate): RouteMemberUiState {
+        val located = copy(latitude = update.latitude, longitude = update.longitude)
+        return when {
+            status == RouteMemberStatus.ARRIVED -> located
+            update.departureStatus == MemberDepartureStatus.DEPARTED -> located.asMoving(travelLabels)
+            update.departureStatus == MemberDepartureStatus.ARRIVED -> located.asArrived(travelLabels)
+            else -> located
         }
     }
 

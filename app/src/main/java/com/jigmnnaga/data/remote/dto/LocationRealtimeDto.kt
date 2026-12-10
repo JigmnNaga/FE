@@ -47,3 +47,22 @@ data class LocationSharingEndedDto(
     val reason: String? = null,
     val endedAt: String? = null
 )
+
+/** `GET /api/v1/appointments/{id}/locations` — 지금 지도에 그릴 수 있는 참여자(나 포함)만 온다. */
+@Serializable
+data class LocationSnapshotDto(
+    val members: List<LocationSnapshotMemberDto>? = null
+)
+
+@Serializable
+data class LocationSnapshotMemberDto(
+    val memberId: Long,
+    val latitude: Double,
+    val longitude: Double,
+    val updatedAt: String? = null,
+    val estimatedArrivalTime: String? = null,
+    val remainingMinutes: Int? = null,
+    val calculatedAt: String? = null,
+    val expectedLatenessMinutes: Int? = null,
+    val isExpectedLate: Boolean? = null
+)
