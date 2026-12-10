@@ -1,0 +1,122 @@
+package com.jigmnnaga.presentation.appointment.route
+
+import com.jigmnnaga.core.designsystem.component.map.AppMapMarkerKind
+import com.jigmnnaga.core.designsystem.component.map.AppMapPoint
+import com.jigmnnaga.domain.model.TravelCoordinate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class RouteMapStateTest {
+
+    private fun member(
+        id: String,
+        name: String,
+        isMe: Boolean = false,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ) = RouteMemberUiState(
+        id = id,
+        name = name,
+        isMe = isMe,
+        description = "",
+        latitude = latitude,
+        longitude = longitude
+    )
+
+    private fun option(path: List<TravelCoordinate>) = RouteOptionUiState(
+        transport = RouteTransport.BUS,
+        title = "버스",
+        durationLabel = "20분",
+        summary = "",
+        path = path
+    )
+
+    @Test
+    fun `약속 장소 좌표가 없으면 지도 지점도 없다`() {
+        val state = RouteUiState(destinationLatitude = 37.5)
+
+        assertNull(state.destinationPoint())
+        assertEquals(emptyList<Any>(), state.toMapMarkers("나"))
+    }
+
+    @Test
+    fun `약속 장소 좌표가 있으면 도착지 마커를 만든다`() {
+        val state = RouteUiState(destinationLatitude = 37.5, destinationLongitude = 127.0)
+
+        val markers = state.toMapMarkers("나")
+
+        assertEquals(1, markers.size)
+        assertEquals(DestinationMarkerId, markers[0].id)
+        assertEquals(AppMapMarkerKind.DESTINATION, markers[0].kind)
+        assertEquals(37.5, markers[0].latitude, 0.0)
+        assertEquals(127.0, markers[0].longitude, 0.0)
+    }
+
+    @Test
+    fun `위치를 보낸 친구만 마커가 되고 이름 첫 글자를 라벨로 쓴다`() {
+        val state = RouteUiState(
+            destinationLatitude = 37.5,
+            destinationLongitude = 127.0,
+            members = listOf(
+                member("2", "태양", latitude = 37.51, longitude = 127.01),
+                member("3", "하은")
+            )
+        )
+
+        val friends = state.toMapMarkers("나").filter { it.kind == AppMapMarkerKind.FRIEND }
+
+        assertEquals(1, friends.size)
+        assertEquals(FriendMarkerIdPrefix + "2", friends[0].id)
+        assertEquals("태", friends[0].label)
+    }
+
+    @Test
+    fun `내 좌표가 있으면 내 마커는 그 좌표를 쓴다`() {
+        val state = RouteUiState(
+            members = listOf(member("1", "나", isMe = true, latitude = 37.4, longitude = 127.2)),
+            startLocation = RouteStartLocation("s", RouteStartKind.BASIC, "집", latitude = 37.0, longitude = 127.0)
+        )
+
+        assertEquals(AppMapPoint(37.4, 127.2), state.myMapPoint())
+        val me = state.toMapMarkers("나").single { it.kind == AppMapMarkerKind.ME }
+        assertEquals("나", me.label)
+        assertEquals(37.4, me.latitude, 0.0)
+    }
+
+    @Test
+    fun `내 좌표가 없으면 고른 출발 위치를 내 위치로 쓴다`() {
+        val state = RouteUiState(
+            members = listOf(member("1", "나", isMe = true)),
+            startLocation = RouteStartLocation("s", RouteStartKind.BASIC, "집", latitude = 37.0, longitude = 127.0)
+        )
+
+        assertEquals(AppMapPoint(37.0, 127.0), state.myMapPoint())
+    }
+
+    @Test
+    fun `내 좌표도 출발 위치도 없으면 내 위치는 없다`() {
+        val state = RouteUiState(members = listOf(member("1", "나", isMe = true)))
+
+        assertNull(state.myMapPoint())
+        assertEquals(0, state.toMapMarkers("나").count { it.kind == AppMapMarkerKind.ME })
+    }
+
+    @Test
+    fun `경로선은 보여 줄 옵션의 좌표를 그대로 옮긴다`() {
+        val state = RouteUiState(
+            options = listOf(option(listOf(TravelCoordinate(37.0, 127.0), TravelCoordinate(37.1, 127.1)))),
+            selectedTransport = RouteTransport.BUS
+        )
+
+        assertEquals(
+            listOf(AppMapPoint(37.0, 127.0), AppMapPoint(37.1, 127.1)),
+            state.mapRoutePoints()
+        )
+    }
+
+    @Test
+    fun `보여 줄 경로가 없으면 경로선도 비어 있다`() {
+        assertEquals(emptyList<AppMapPoint>(), RouteUiState().mapRoutePoints())
+    }
+}

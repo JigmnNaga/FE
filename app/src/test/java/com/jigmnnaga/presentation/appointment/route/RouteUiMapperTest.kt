@@ -11,6 +11,7 @@ import com.jigmnnaga.domain.model.AppointmentMember
 import com.jigmnnaga.domain.model.AppointmentMemberRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -173,5 +174,40 @@ class RouteUiMapperTest {
         val me = state.members.single { it.isMe }
         assertEquals(RouteMemberStatus.NOT_STARTED, me.status)
         assertEquals("이동 경로를 설정해주세요.", me.description)
+    }
+
+    @Test
+    fun `약속 장소 좌표는 상세 장소를 우선 쓴다`() {
+        val base = detail()
+        val withBoth = base.copy(
+            confirmedLocation = AppointmentLocation(3L, "강남역", null, null, 37.1, 127.1),
+            detailPlace = AppointmentDetailPlace("카공카페", null, 37.2, 127.2)
+        )
+
+        val state = withBoth.toRouteUiState("3명", labels, myMemberId = 1L)
+
+        assertEquals(37.2, state.destinationLatitude!!, 0.0)
+        assertEquals(127.2, state.destinationLongitude!!, 0.0)
+    }
+
+    @Test
+    fun `상세 장소 좌표가 없으면 확정 장소 좌표를 쓴다`() {
+        val fallback = detail().copy(
+            confirmedLocation = AppointmentLocation(3L, "강남역", null, null, 37.1, 127.1),
+            detailPlace = AppointmentDetailPlace("카공카페", null, null, null)
+        )
+
+        val state = fallback.toRouteUiState("3명", labels, myMemberId = 1L)
+
+        assertEquals(37.1, state.destinationLatitude!!, 0.0)
+        assertEquals(127.1, state.destinationLongitude!!, 0.0)
+    }
+
+    @Test
+    fun `어느 장소에도 좌표가 없으면 약속 장소 좌표는 비어 있다`() {
+        val state = detail().toRouteUiState("3명", labels, myMemberId = 1L)
+
+        assertNull(state.destinationLatitude)
+        assertNull(state.destinationLongitude)
     }
 }

@@ -198,7 +198,8 @@ private fun TravelOption.toRouteOption(
         estimateNote = estimateNote(appointmentMillis, gap, labels),
         travelSteps = steps,
         startName = startName,
-        destinationName = destinationName
+        destinationName = destinationName,
+        path = path
     )
 }
 
