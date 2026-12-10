@@ -228,7 +228,7 @@ private fun OverviewBody(state: RouteUiState, onMyCardClick: () -> Unit) {
         modifier = Modifier.padding(horizontal = AppDimens.Spacing20),
         verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
     ) {
-        RouteOverviewMap()
+        RouteOverviewMap(state)
         MeetingTimeCard(state)
         Row(
             modifier = Modifier.fillMaxWidth(),

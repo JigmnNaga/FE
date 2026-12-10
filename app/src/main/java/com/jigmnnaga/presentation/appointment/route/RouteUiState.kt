@@ -41,7 +41,9 @@ data class RouteOptionUiState(
     /** 약속 이동 단계의 구간 목록을 출발 시각 기준으로 다시 만들 때 쓰는 서버 구간과 이름. */
     val travelSteps: List<com.jigmnnaga.domain.model.TravelStep> = emptyList(),
     val startName: String? = null,
-    val destinationName: String? = null
+    val destinationName: String? = null,
+    /** 서버가 알려 준 대표 경로의 좌표. 지도에 경로선으로 그린다. 없으면 선을 그리지 않는다. */
+    val path: List<com.jigmnnaga.domain.model.TravelCoordinate> = emptyList()
 )
 
 enum class RouteMemberStatus { NOT_STARTED, MOVING, ARRIVED }
@@ -137,6 +139,9 @@ data class RouteUiState(
     val appointmentTitle: String = "",
     val memberSummary: String = "",
     val destinationName: String = "",
+    /** 약속 장소 좌표. 세부 장소가 있으면 그 좌표, 없으면 확정된 장소 좌표다. 서버가 주지 않으면 null이다. */
+    val destinationLatitude: Double? = null,
+    val destinationLongitude: Double? = null,
     val stage: RouteStage = RouteStage.OVERVIEW,
     val meetingTimeLabel: String = "",
     val meetingTimeNote: String = "",
@@ -172,6 +177,14 @@ data class RouteUiState(
 
     val selectedOption: RouteOptionUiState?
         get() = options.firstOrNull { it.transport == selectedTransport }
+
+    /** 지도에 경로선을 그릴 옵션. 이동 중에는 고른 이동수단, 선택 단계에서는 펼친 옵션, 고른 옵션, 첫 옵션 순서로 쓴다. */
+    val mapRouteOption: RouteOptionUiState?
+        get() = if (stage == RouteStage.MOVING) {
+            selectedOption
+        } else {
+            options.firstOrNull { it.transport == expandedTransport } ?: selectedOption ?: options.firstOrNull()
+        }
 
     /**
      * 경로 선택 단계에서 "지금 출발하기"를 누를 수 있는지. 이동수단을 골라야 하고 이동 정보가 있어야 한다.

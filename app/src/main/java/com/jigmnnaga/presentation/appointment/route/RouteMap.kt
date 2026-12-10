@@ -22,6 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +42,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
+import com.jigmnnaga.core.designsystem.component.map.AppMapFocus
+import com.jigmnnaga.core.designsystem.component.map.AppMapStatus
+import com.jigmnnaga.core.designsystem.component.map.AppMapView
+import com.jigmnnaga.core.designsystem.component.map.isMapSupported
 import com.jigmnnaga.core.designsystem.theme.AppColors
 
 // Figma 지도 프레임(412dp 폭)의 좌표를 그대로 쓰고, 가로는 실제 폭에 맞춰 늘이거나 줄인다.
@@ -153,6 +163,17 @@ private fun DrawScope.drawRoute(points: List<Offset>, color: Color, widthDp: Flo
     )
 }
 
+/**
+ * 카카오맵을 쓸 수 있는지. 앱 키가 없거나, 미리보기 환경이거나, 약속 장소 좌표를 모르거나, 지도 인증에 실패했으면
+ * false라서 아래 그림 지도로 대신 보여 준다.
+ */
+@Composable
+private fun shouldShowRealMap(state: RouteUiState, status: AppMapStatus): Boolean =
+    !LocalInspectionMode.current &&
+        isMapSupported() &&
+        state.destinationPoint() != null &&
+        status != AppMapStatus.UNAVAILABLE
+
 @Composable
 private fun MapLabel(text: String, color: Color, fontSize: Int, modifier: Modifier = Modifier) {
     Text(
@@ -163,10 +184,15 @@ private fun MapLabel(text: String, color: Color, fontSize: Int, modifier: Modifi
     )
 }
 
-/** 초기화면(ROU-001-01)의 작은 지도. 내 위치(노란 핀)에서 약속 장소(진한 핀)까지 점선을 잇는다. */
+/**
+ * 초기화면(ROU-001-01)의 작은 지도. 카카오맵을 쓸 수 있으면 약속 장소를 지도에 보여 주고,
+ * 쓸 수 없으면 내 위치(노란 핀)에서 약속 장소(진한 핀)까지 점선을 잇는 그림을 보여 준다.
+ */
 @Composable
-internal fun RouteOverviewMap(modifier: Modifier = Modifier) {
+internal fun RouteOverviewMap(state: RouteUiState, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.route_map_area)
+    val meLabel = stringResource(R.string.route_me)
+    var mapStatus by remember { mutableStateOf(AppMapStatus.LOADING) }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -175,23 +201,31 @@ internal fun RouteOverviewMap(modifier: Modifier = Modifier) {
             .semantics { contentDescription = description }
             .testTag("route-map-overview")
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawCityBase()
-            drawRoute(
-                points = listOf(
-                    designPoint(98f, 112f),
-                    designPoint(130f, 92f),
-                    designPoint(168f, 88f),
-                    designPoint(188f, 70f)
-                ),
-                color = AppColors.Monotone.Gray400,
-                widthDp = 2f,
-                dotted = true
+        if (shouldShowRealMap(state, mapStatus)) {
+            AppMapView(
+                markers = state.toMapMarkers(meLabel),
+                onStatusChange = { mapStatus = it },
+                modifier = Modifier.fillMaxSize()
             )
+        } else {
+            Canvas(Modifier.fillMaxSize()) {
+                drawCityBase()
+                drawRoute(
+                    points = listOf(
+                        designPoint(98f, 112f),
+                        designPoint(130f, 92f),
+                        designPoint(168f, 88f),
+                        designPoint(188f, 70f)
+                    ),
+                    color = AppColors.Monotone.Gray400,
+                    widthDp = 2f,
+                    dotted = true
+                )
+            }
+            val k = maxWidth.value / MapDesignWidth
+            MapPin(color = AppColors.Icon.Yellow, label = stringResource(R.string.route_me), modifier = Modifier.at(88f, 100f, k))
+            MapPin(color = AppColors.MainGreen.Green900, label = null, modifier = Modifier.at(176f, 42f, k))
         }
-        val k = maxWidth.value / MapDesignWidth
-        MapPin(color = AppColors.Icon.Yellow, label = stringResource(R.string.route_me), modifier = Modifier.at(88f, 100f, k))
-        MapPin(color = AppColors.MainGreen.Green900, label = null, modifier = Modifier.at(176f, 42f, k))
     }
 }
 
@@ -239,6 +273,10 @@ internal fun RouteMap(
             ?: RouteTransport.BUS
     }
     val routeColor = if (arrived) AppColors.Monotone.Gray300 else AppColors.MainGreen.Green700
+    val meLabel = stringResource(R.string.route_me)
+    var mapStatus by remember { mutableStateOf(AppMapStatus.LOADING) }
+    // 내 위치 버튼을 누를 때마다 1씩 늘려서 지도에 "내 위치로 이동"을 새로 요청한다.
+    var focusToken by remember { mutableIntStateOf(0) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -249,77 +287,90 @@ internal fun RouteMap(
             .semantics { contentDescription = description }
             .testTag("route-map")
     ) {
-        val k = maxWidth.value / MapDesignWidth
-        Canvas(Modifier.fillMaxSize()) {
-            drawCityBase()
-            // 걷는 구간은 점선, 탈것 구간은 실선으로 그린다.
-            drawRoute(
-                points = listOf(
-                    designPoint(84f, 170f), designPoint(116f, 170f), designPoint(116f, 158f)
-                ),
-                color = routeColor,
-                widthDp = 3f,
-                dotted = true
+        if (shouldShowRealMap(state, mapStatus)) {
+            AppMapView(
+                markers = state.toMapMarkers(meLabel),
+                routePath = state.mapRoutePoints(),
+                routeColor = routeColor,
+                focus = if (focusToken > 0) state.myMapPoint()?.let { AppMapFocus(it, focusToken) } else null,
+                onStatusChange = { mapStatus = it },
+                modifier = Modifier.fillMaxSize()
             )
-            drawRoute(
-                points = listOf(
-                    designPoint(116f, 158f), designPoint(116f, 124f),
-                    designPoint(274f, 124f), designPoint(274f, 100f)
-                ),
-                color = routeColor,
-                widthDp = 5f,
-                dotted = false
-            )
-            drawRoute(
-                points = listOf(
-                    designPoint(274f, 100f), designPoint(274f, 84f), designPoint(318f, 84f)
-                ),
-                color = routeColor,
-                widthDp = 3f,
-                dotted = true
-            )
-        }
-        MapLabel("역삼동", AppColors.Monotone.Gray600, 11, Modifier.at(24f, 47f, k))
-        MapLabel("테헤란로", AppColors.Monotone.Gray600, 10, Modifier.at(151f, 143f, k))
-        MapLabel("근린공원", AppColors.MainGreen.Green900, 10, Modifier.at(306f, 194f, k))
-
-        RoutePoint(Modifier.at(111f, 153f, k))
-        RoutePoint(Modifier.at(269f, 95f, k))
-
-        if (moving == null) {
-            TransportWaypoint(badgeTransport, Modifier.at(182f, 108f, k))
-        }
-
-        DestinationMarker(state.destinationName, Modifier.at(300f, 42f, k), labelModifier = Modifier.at(224f, 16f, k))
-
-        when {
-            moving == null -> MyLocationBadge(
-                iconRes = R.drawable.my_location,
-                text = stringResource(R.string.route_current_location),
-                modifier = Modifier.at(21f, 132f, k)
-            )
-            arrived -> ArrivedBadge(Modifier.at(272f, 88f, k))
-            else -> MyLocationBadge(
-                iconRes = moving.myTransport.iconRes(),
-                text = moving.myMapLabel,
-                modifier = Modifier.at(130f, 78f, k)
-            )
-        }
-
-        if (moving != null) {
-            state.members.filter { !it.isMe }.forEachIndexed { index, member ->
-                val transport = member.transport ?: return@forEachIndexed
-                val offset = if (index == 0) Offset(24f, 12f) else Offset(224f, 184f)
-                FriendChip(
-                    text = "${member.name} · ${transport.shortLabel()}",
-                    iconRes = transport.iconRes(),
-                    modifier = Modifier.at(offset.x, offset.y, k)
+        } else {
+            val k = maxWidth.value / MapDesignWidth
+            Canvas(Modifier.fillMaxSize()) {
+                drawCityBase()
+                // 걷는 구간은 점선, 탈것 구간은 실선으로 그린다.
+                drawRoute(
+                    points = listOf(
+                        designPoint(84f, 170f), designPoint(116f, 170f), designPoint(116f, 158f)
+                    ),
+                    color = routeColor,
+                    widthDp = 3f,
+                    dotted = true
+                )
+                drawRoute(
+                    points = listOf(
+                        designPoint(116f, 158f), designPoint(116f, 124f),
+                        designPoint(274f, 124f), designPoint(274f, 100f)
+                    ),
+                    color = routeColor,
+                    widthDp = 5f,
+                    dotted = false
+                )
+                drawRoute(
+                    points = listOf(
+                        designPoint(274f, 100f), designPoint(274f, 84f), designPoint(318f, 84f)
+                    ),
+                    color = routeColor,
+                    widthDp = 3f,
+                    dotted = true
                 )
             }
-        }
+            MapLabel("역삼동", AppColors.Monotone.Gray600, 11, Modifier.at(24f, 47f, k))
+            MapLabel("테헤란로", AppColors.Monotone.Gray600, 10, Modifier.at(151f, 143f, k))
+            MapLabel("근린공원", AppColors.MainGreen.Green900, 10, Modifier.at(306f, 194f, k))
 
+            RoutePoint(Modifier.at(111f, 153f, k))
+            RoutePoint(Modifier.at(269f, 95f, k))
+
+            if (moving == null) {
+                TransportWaypoint(badgeTransport, Modifier.at(182f, 108f, k))
+            }
+
+            DestinationMarker(state.destinationName, Modifier.at(300f, 42f, k), labelModifier = Modifier.at(224f, 16f, k))
+
+            when {
+                moving == null -> MyLocationBadge(
+                    iconRes = R.drawable.my_location,
+                    text = stringResource(R.string.route_current_location),
+                    modifier = Modifier.at(21f, 132f, k)
+                )
+                arrived -> ArrivedBadge(Modifier.at(272f, 88f, k))
+                else -> MyLocationBadge(
+                    iconRes = moving.myTransport.iconRes(),
+                    text = moving.myMapLabel,
+                    modifier = Modifier.at(130f, 78f, k)
+                )
+            }
+
+            if (moving != null) {
+                state.members.filter { !it.isMe }.forEachIndexed { index, member ->
+                    val transport = member.transport ?: return@forEachIndexed
+                    val offset = if (index == 0) Offset(24f, 12f) else Offset(224f, 184f)
+                    FriendChip(
+                        text = "${member.name} · ${transport.shortLabel()}",
+                        iconRes = transport.iconRes(),
+                        modifier = Modifier.at(offset.x, offset.y, k)
+                    )
+                }
+            }
+        }
         MyLocationButton(
-            onClick = onMyLocationClick,
+            onClick = {
+                focusToken++
+                onMyLocationClick()
+            },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 12.dp)

@@ -109,6 +109,8 @@ class RouteViewModel(
                 appointmentTitle = latest.appointmentTitle,
                 memberSummary = latest.memberSummary,
                 destinationName = latest.destinationName,
+                destinationLatitude = latest.destinationLatitude,
+                destinationLongitude = latest.destinationLongitude,
                 meetingTimeLabel = latest.meetingTimeLabel,
                 meetingDate = latest.meetingDate,
                 members = mergeMembers(state.members, latest.members)
@@ -272,6 +274,14 @@ class RouteViewModel(
                 if (last == null || now - last >= locationSendIntervalMillis) {
                     lastSentMillis = now
                     realtime.sendLocation(appointmentId, coordinates.latitude, coordinates.longitude)
+                    // 서버는 내 위치를 나에게 돌려주지 않아서, 지도에 내 마커를 그리려고 보낸 위치를 내 카드에 적어 둔다.
+                    _uiState.update { state ->
+                        state.copy(
+                            members = state.members.map {
+                                if (it.isMe) it.copy(latitude = coordinates.latitude, longitude = coordinates.longitude) else it
+                            }
+                        )
+                    }
                 }
             }
         }

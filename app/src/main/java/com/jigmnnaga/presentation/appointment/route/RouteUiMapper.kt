@@ -54,14 +54,34 @@ internal fun AppointmentDetail.toRouteUiState(
         )
     }.sortedByDescending { it.isMe }
 
+    val destination = destinationCoordinates()
+
     return RouteUiState(
         appointmentTitle = title,
         memberSummary = memberSummary,
         destinationName = placeSummary().orEmpty(),
+        destinationLatitude = destination?.first,
+        destinationLongitude = destination?.second,
         meetingTimeLabel = RouteTime.formatClockText(confirmedTime),
         meetingDate = confirmedDate,
         members = routeMembers
     )
+}
+
+/**
+ * 서버가 이동 경로의 도착지로 쓰는 좌표와 같은 값. 세부 장소 좌표가 있으면 그것을, 없으면 확정된 장소 좌표를 쓴다.
+ * 어느 쪽도 좌표가 없으면 null이다.
+ */
+private fun AppointmentDetail.destinationCoordinates(): Pair<Double, Double>? {
+    val detail = detailPlace
+    val detailLat = detail?.latitude
+    val detailLng = detail?.longitude
+    if (detailLat != null && detailLng != null) return detailLat to detailLng
+    val place = confirmedLocation
+    val placeLat = place?.latitude
+    val placeLng = place?.longitude
+    if (placeLat != null && placeLng != null) return placeLat to placeLng
+    return null
 }
 
 private fun MemberDepartureStatus.toRouteStatus(): RouteMemberStatus = when (this) {
