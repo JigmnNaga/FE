@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -81,6 +82,7 @@ fun MypageScreen(
     onDefaultLocationClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     onWithdrawClick: () -> Unit = {},
+    onStatsRetry: () -> Unit = {},
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {}
 ) {
@@ -137,13 +139,17 @@ fun MypageScreen(
                 profileColorIndex = state.profileColorIndex,
                 onEditClick = onEditProfileClick
             )
-            StatsRow(
-                totalAppointments = state.totalAppointments,
-                onTimeCount = state.onTimeCount,
-                lateCount = state.lateCount,
-                onTimeRateText = state.onTimeRateText,
-                onTimeRatePercent = state.onTimeRatePercent
-            )
+            if (state.statsError != null) {
+                StatsErrorSection(onRetry = onStatsRetry)
+            } else {
+                StatsRow(
+                    totalAppointments = state.totalAppointments,
+                    onTimeCount = state.onTimeCount,
+                    lateCount = state.lateCount,
+                    onTimeRateText = state.onTimeRateText,
+                    onTimeRatePercent = state.onTimeRatePercent
+                )
+            }
         }
 
         // 경계 곡선: Figma imgIcon6 — Green200 아치가 아래로 휘어 내려감
@@ -320,6 +326,54 @@ private fun ProfileRow(
     }
 }
 
+
+// ─────────────────────────────────────────
+// 통계 오류 섹션
+// ─────────────────────────────────────────
+
+@Composable
+private fun StatsErrorSection(
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(142.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "통계를 불러오지 못했어요",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppColors.Monotone.Gray600,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        // 최소 터치 영역 48×48dp, 시각적 크기 38dp (Figma Circle Button)
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onRetry),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(AppColors.MainGreen.Green200, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.refresh),
+                    contentDescription = "다시 시도",
+                    modifier = Modifier.size(24.dp),
+                    colorFilter = ColorFilter.tint(AppColors.Monotone.SoftBlack)
+                )
+            }
+        }
+    }
+}
 
 // ─────────────────────────────────────────
 // 통계 행
@@ -874,12 +928,46 @@ private fun MypageScreenLongNamePreview() {
     }
 }
 
-@Preview(showSystemUi = true, name = "통계 데이터 0인 화면")
+@Preview(showSystemUi = true, name = "집계 대상 약속 없음 (- 표시)")
 @Composable
-private fun MypageScreenZeroStatsPreview() {
+private fun MypageScreenNoStatsPreview() {
     JigmnnagaTheme {
         MypageScreen(
-            state = MypageUiState.PreviewZeroStats,
+            state = MypageUiState.PreviewNoStats,
+            onBackClick = {},
+            onEditProfileClick = {},
+            onNotificationSettingsClick = {},
+            onLocationSharingSettingsClick = {},
+            onHelpClick = {},
+            onTermsClick = {},
+            onPrivacyClick = {}
+        )
+    }
+}
+
+@Preview(showSystemUi = true, name = "모두 지각 (0.00% 표시)")
+@Composable
+private fun MypageScreenZeroRatePreview() {
+    JigmnnagaTheme {
+        MypageScreen(
+            state = MypageUiState.PreviewZeroRate,
+            onBackClick = {},
+            onEditProfileClick = {},
+            onNotificationSettingsClick = {},
+            onLocationSharingSettingsClick = {},
+            onHelpClick = {},
+            onTermsClick = {},
+            onPrivacyClick = {}
+        )
+    }
+}
+
+@Preview(showSystemUi = true, name = "통계 API 실패 (인라인 오류)")
+@Composable
+private fun MypageScreenStatsErrorPreview() {
+    JigmnnagaTheme {
+        MypageScreen(
+            state = MypageUiState.PreviewStatsError,
             onBackClick = {},
             onEditProfileClick = {},
             onNotificationSettingsClick = {},

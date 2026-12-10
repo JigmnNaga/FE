@@ -55,7 +55,7 @@ fun MypageRoute(
         }
     }
 
-    // 프로필 로드 실패 → 전체 화면 오류 표시. 통계 오류는 프로필이 표시된 경우 무시한다.
+    // 프로필 로드 실패 → 전체 화면 오류 표시. 통계 오류는 StatsErrorSection 인라인으로 표시된다.
     state.profileError?.let { errorType ->
         ErrorScreen(
             type = errorType,
@@ -90,6 +90,7 @@ fun MypageRoute(
         onPrivacyClick = onPrivacyClick,
         onLogoutClick = onLogoutClick,
         onWithdrawClick = { showWithdrawalDialog = true },
+        onStatsRetry = viewModel::retryStats,
         isRefreshing = state.isProfileLoading || state.isStatsLoading,
         onRefresh = viewModel::load,
         modifier = modifier

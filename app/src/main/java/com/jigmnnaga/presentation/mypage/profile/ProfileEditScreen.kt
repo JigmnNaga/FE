@@ -103,8 +103,7 @@ fun ProfileEditScreen(
                         onColorSelect = onColorSelect
                     )
                     ProfileInfoSection(
-                        joinDate = state.joinDate,
-                        totalAppointments = state.totalAppointments
+                        joinDate = state.joinDate
                     )
                 }
             }
@@ -334,7 +333,6 @@ private fun ProfileColorSection(
 @Composable
 private fun ProfileInfoSection(
     joinDate: String,
-    totalAppointments: Int,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -364,11 +362,6 @@ private fun ProfileInfoSection(
                 label = "가입일",
                 value = joinDate,
                 valueColor = AppColors.Monotone.SoftBlack
-            )
-            ProfileInfoRow(
-                label = "함께한 약속",
-                value = "${totalAppointments}회",
-                valueColor = AppColors.MainGreen.Green700
             )
         }
     }
