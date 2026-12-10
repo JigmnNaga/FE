@@ -20,6 +20,11 @@ data class MypageUiState(
     val totalAppointments: Int = 0,
     val onTimeCount: Int = 0,
     val lateCount: Int = 0,
+    /**
+     * BE에서 내려준 제때 도착률 (0.0~100.0).
+     * 집계 대상 약속이 없으면 null, 모두 지각이면 0.0.
+     */
+    val onTimeRate: Double? = null,
     val isProfileLoading: Boolean = false,
     val isStatsLoading: Boolean = false,
     /** null이면 정상, non-null이면 오류 유형. */
@@ -28,15 +33,21 @@ data class MypageUiState(
     val statsError: ErrorType? = null,
     val loginRequired: Boolean = false
 ) {
-    /** 제때 도착률 (0~100). 약속이 0개면 0f. */
+    /**
+     * 차트용 도착률 (0~100 Float).
+     * onTimeRate가 null(집계 대상 약속 없음)이면 0f를 반환해 빈 아크를 그린다.
+     */
     val onTimeRatePercent: Float
-        get() = if (totalAppointments == 0) 0f
-                else (onTimeCount.toFloat() / totalAppointments.toFloat()) * 100f
+        get() = onTimeRate?.toFloat() ?: 0f
 
-    /** 제때 도착률 텍스트 (예: "95.65%"). 약속이 0개면 "0%". */
+    /**
+     * 도착률 표시 텍스트.
+     * - onTimeRate == null : "-" (집계 대상 약속 없음)
+     * - onTimeRate == 0.0  : "0.00%" (모두 지각)
+     * - 그 외              : "XX.XX%"
+     */
     val onTimeRateText: String
-        get() = if (totalAppointments == 0) "0%"
-                else String.format(Locale.US, "%.2f%%", onTimeRatePercent)
+        get() = onTimeRate?.let { String.format(Locale.US, "%.2f%%", it) } ?: "-"
 
     companion object {
         /** Preview: 기본 마이페이지 화면 */
@@ -46,7 +57,8 @@ data class MypageUiState(
             profileInitial = "나",
             totalAppointments = 23,
             onTimeCount = 22,
-            lateCount = 1
+            lateCount = 1,
+            onTimeRate = 95.65
         )
 
         /** Preview: 프로필 이미지(이니셜)가 없는 화면 */
@@ -56,7 +68,8 @@ data class MypageUiState(
             profileInitial = null,
             totalAppointments = 23,
             onTimeCount = 22,
-            lateCount = 1
+            lateCount = 1,
+            onTimeRate = 95.65
         )
 
         /** Preview: 긴 닉네임 및 이메일 */
@@ -66,17 +79,38 @@ data class MypageUiState(
             profileInitial = "매",
             totalAppointments = 23,
             onTimeCount = 22,
-            lateCount = 1
+            lateCount = 1,
+            onTimeRate = 95.65
         )
 
-        /** Preview: 통계 데이터가 0인 화면 */
-        val PreviewZeroStats = MypageUiState(
+        /** Preview: 집계 대상 약속 없음 (onTimeRate == null) */
+        val PreviewNoStats = MypageUiState(
             nickname = "김지금",
             email = "jigeum@kakao.com",
             profileInitial = "나",
             totalAppointments = 0,
             onTimeCount = 0,
-            lateCount = 0
+            lateCount = 0,
+            onTimeRate = null
+        )
+
+        /** Preview: 모두 지각 (onTimeRate == 0.0) */
+        val PreviewZeroRate = MypageUiState(
+            nickname = "김지금",
+            email = "jigeum@kakao.com",
+            profileInitial = "나",
+            totalAppointments = 3,
+            onTimeCount = 0,
+            lateCount = 3,
+            onTimeRate = 0.0
+        )
+
+        /** Preview: 통계 API 실패 */
+        val PreviewStatsError = MypageUiState(
+            nickname = "김지금",
+            email = "jigeum@kakao.com",
+            profileInitial = "나",
+            statsError = ErrorType.Service
         )
     }
 }

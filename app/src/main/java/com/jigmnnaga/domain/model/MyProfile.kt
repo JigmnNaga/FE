@@ -13,7 +13,7 @@ data class MyStats(
     val totalCount: Int,
     val onTimeCount: Int,
     val lateCount: Int,
-    /** 서버에서 내려준 제때 도착률 (0.0~1.0). 약속이 0개면 null. */
+    /** 서버에서 내려준 제때 도착률 (0.0~100.0). 약속이 0개면 null. */
     val onTimeRate: Double?
 )
 

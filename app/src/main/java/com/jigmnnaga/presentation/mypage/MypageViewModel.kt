@@ -73,6 +73,11 @@ class MypageViewModel(
         }
     }
 
+    fun retryStats() {
+        if (_uiState.value.isStatsLoading) return
+        loadStats()
+    }
+
     private fun loadStats() {
         _uiState.update { it.copy(isStatsLoading = true, statsError = null) }
         viewModelScope.launch {
@@ -85,6 +90,7 @@ class MypageViewModel(
                             totalAppointments = stats.totalCount,
                             onTimeCount = stats.onTimeCount,
                             lateCount = stats.lateCount,
+                            onTimeRate = stats.onTimeRate,
                             statsError = null
                         )
                     }

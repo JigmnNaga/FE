@@ -9,7 +9,6 @@ data class ProfileEditUiState(
     val pendingPreviewUri: String? = null,
     val isPendingDelete: Boolean = false,
     val joinDate: String = "",
-    val totalAppointments: Int = 0,
     /** 선택된 프로필 색상 인덱스 (0~6). */
     val selectedProfileColor: Int = 0,
     /** 최초 로드 시 프로필 색상 인덱스 (저장 여부 판단 기준). */
@@ -41,7 +40,6 @@ data class ProfileEditUiState(
             nickname = "김지금",
             originalNickname = "김지금",
             joinDate = "2026. 04. 12",
-            totalAppointments = 23,
             isSaveEnabled = true
         )
 
@@ -49,7 +47,6 @@ data class ProfileEditUiState(
             nickname = "",
             originalNickname = "",
             joinDate = "2026. 04. 12",
-            totalAppointments = 0,
             isSaveEnabled = false
         )
     }

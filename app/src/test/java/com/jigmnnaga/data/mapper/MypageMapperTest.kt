@@ -1,5 +1,6 @@
 package com.jigmnnaga.data.mapper
 
+import com.jigmnnaga.data.remote.dto.AppointmentStatsResponseDto
 import com.jigmnnaga.data.remote.dto.MyInfoResponseDto
 import com.jigmnnaga.domain.model.MyProfile
 import org.junit.Assert.assertEquals
@@ -74,5 +75,54 @@ class MypageMapperTest {
             ),
             profile
         )
+    }
+
+    // ─────────────────────────────────────────
+    // AppointmentStatsResponseDto.toDomain()
+    // ─────────────────────────────────────────
+
+    @Test
+    fun `통계 DTO를 도메인 모델로 변환할 때 onTimeRate 66_67이 그대로 전달된다`() {
+        val dto = AppointmentStatsResponseDto(
+            totalCount = 3,
+            onTimeCount = 2,
+            lateCount = 1,
+            onTimeRate = 66.67
+        )
+
+        val stats = dto.toDomain()
+
+        assertEquals(3, stats.totalCount)
+        assertEquals(2, stats.onTimeCount)
+        assertEquals(1, stats.lateCount)
+        assertEquals(66.67, stats.onTimeRate)
+    }
+
+    @Test
+    fun `통계 DTO를 도메인 모델로 변환할 때 onTimeRate 0_0이 그대로 전달된다`() {
+        val dto = AppointmentStatsResponseDto(
+            totalCount = 3,
+            onTimeCount = 0,
+            lateCount = 3,
+            onTimeRate = 0.0
+        )
+
+        val stats = dto.toDomain()
+
+        assertEquals(0.0, stats.onTimeRate)
+    }
+
+    @Test
+    fun `통계 DTO를 도메인 모델로 변환할 때 onTimeRate null이 그대로 전달된다`() {
+        val dto = AppointmentStatsResponseDto(
+            totalCount = 0,
+            onTimeCount = 0,
+            lateCount = 0,
+            onTimeRate = null
+        )
+
+        val stats = dto.toDomain()
+
+        assertNull(stats.onTimeRate)
     }
 }
