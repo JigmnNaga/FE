@@ -54,6 +54,15 @@ class TravelRepositoryImpl @Inject constructor(
         }
     )
 
+    override suspend fun getEstimatedTime(appointmentId: Long) = request(
+        call = { auth -> api.getEstimatedTime(auth, appointmentId) },
+        onSuccess = { response ->
+            response.body()?.data?.toDomain()
+                ?.let { TravelResult.Success(it) }
+                ?: TravelResult.Failure(retryable = false)
+        }
+    )
+
     override suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>> = request(
         call = { auth -> api.getLocations(auth, appointmentId) },
         onSuccess = { response ->

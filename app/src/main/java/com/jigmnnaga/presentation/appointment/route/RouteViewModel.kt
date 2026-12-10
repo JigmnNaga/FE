@@ -82,11 +82,76 @@ class RouteViewModel(
     private var lastSentMillis: Long? = null
     private val myMemberId: String? = initialState.members.firstOrNull { it.isMe }?.id
 
+    private var restoreJob: Job? = null
+
     init {
         refreshDepartureOpen()
         startRealtime()
         loadLocationSnapshot()
+        restoreMyMovement()
     }
+
+    /**
+     * 이미 출발했거나 도착한 뒤 약속방에 다시 들어왔을 때 내 이동 상태를 되돌린다.
+     * 서버가 내 출발 위치로 계산한 이동수단별 경로를 받아, 내가 고른 이동수단의 경로로 이동 중(또는 도착 완료) 화면을 만든다.
+     * 출발 위치를 다시 등록하지 않으므로 서버가 출발 위치 변경을 거절(409)하지 않는다.
+     * 서버가 출발 시각을 알려 주지 않아 이동 중 남은 시간은 지금을 기준으로 한 근사값이며, 실시간 도착 예정을 받으면 정확해진다.
+     * 실패하면 내 카드에 안내를 보여 주고, 카드를 누르면 다시 시도한다.
+     */
+    private fun restoreMyMovement() {
+        val repository = travelRepository ?: return
+        val start = _uiState.value
+        if (!start.needsRestore) return
+        restoreJob?.cancel()
+        _uiState.update { it.copy(restoreStatus = RouteRequestStatus.LOADING).withMyCardNote(travelLabels.restoreLoading) }
+        restoreJob = viewModelScope.launch {
+            val found = (repository.getEstimatedTime(appointmentId) as? TravelResult.Success)?.value
+            val options = found?.toRouteOptions(null, travelLabels).orEmpty()
+            val planned = start.myPlannedTransport
+            val option = if (planned != null) options.firstOrNull { it.transport == planned } else options.firstOrNull()
+            if (found == null || option == null) {
+                _uiState.update { it.copy(restoreStatus = RouteRequestStatus.FAILED).withMyCardNote(travelLabels.restoreFailed) }
+                return@launch
+            }
+            val now = nowMillis()
+            appointmentMillis = RouteTime.parseServer(found.appointmentDateTime)
+            departedAtMillis = now
+            movingOption = option
+            serverArrivalMillis = null
+            _uiState.update {
+                it.copy(options = options, selectedTransport = option.transport)
+                    .restored(option.toMoving(now, now, travelLabels))
+            }
+            if (start.myDepartureStatus == MemberDepartureStatus.ARRIVED) {
+                applyMyArrival(RouteTime.parseServer(start.myArrivedAt) ?: now)
+            } else {
+                startMovingTicker()
+                startLocationSharing()
+            }
+            // 입장 시 받아 둔 내 도착 예정이 있으면 이제 반영한다.
+            applyLocationSnapshot()
+        }
+    }
+
+    /** 복원 중이거나 복원에 실패한 동안 내 카드에 보여 줄 한 줄. 상태 칩은 이미 출발한 상태에 맞춰 둔다. */
+    private fun RouteUiState.withMyCardNote(note: String): RouteUiState = copy(
+        members = members.map { member ->
+            if (member.isMe) {
+                member.copy(
+                    status = if (myDepartureStatus == MemberDepartureStatus.ARRIVED) {
+                        RouteMemberStatus.ARRIVED
+                    } else {
+                        RouteMemberStatus.MOVING
+                    },
+                    statusLabel = null,
+                    description = note,
+                    transport = myPlannedTransport
+                )
+            } else {
+                member
+            }
+        }
+    )
 
     /** 오늘이 약속 당일인지 다시 확인해 "지금 출발하기"를 열거나 닫는다. 약속 날짜를 모르면 열어 둔다. */
     private fun refreshDepartureOpen() {
@@ -131,6 +196,12 @@ class RouteViewModel(
 
     /** 초기화면에서 내 카드를 눌렀을 때. */
     fun onMyCardClick() {
+        // 이미 출발한 상태면 경로를 새로 고르지 않는다. 복원에 실패했을 때만 눌러서 다시 시도한다.
+        val current = _uiState.value
+        if (current.needsRestore && travelRepository != null) {
+            if (current.restoreStatus == RouteRequestStatus.FAILED) restoreMyMovement()
+            return
+        }
         refreshDepartureOpen()
         _uiState.update { it.openRouteSelection() }
     }

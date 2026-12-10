@@ -38,6 +38,13 @@ interface TravelApi {
         @Query("longitude") longitude: Double
     ): Response<ApiResponse<TravelOptionsDto>>
 
+    /** 미리 등록한 내 출발 위치에서 약속 장소까지 이동수단별 경로를 조회한다. 출발한 뒤에도 쓸 수 있다. */
+    @GET("api/v1/appointments/{appointmentId}/travel/estimated-time")
+    suspend fun getEstimatedTime(
+        @Header("Authorization") authorization: String?,
+        @Path("appointmentId") appointmentId: Long
+    ): Response<ApiResponse<TravelOptionsDto>>
+
     @PUT("api/v1/appointments/{appointmentId}/travel/mode")
     suspend fun selectTravelMode(
         @Header("Authorization") authorization: String?,

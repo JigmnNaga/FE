@@ -210,4 +210,31 @@ class RouteUiMapperTest {
         assertNull(state.destinationLatitude)
         assertNull(state.destinationLongitude)
     }
+
+    @Test
+    fun `약속 상세가 알려 준 내 출발 상태와 이동수단과 도착 시각을 이동 화면 상태에 담는다`() {
+        val base = detail()
+        val withMe = base.copy(
+            myDepartureStatus = MemberDepartureStatus.ARRIVED,
+            myTravelMode = AppointmentTravelMode.TAXI,
+            members = base.members.map {
+                if (it.memberId == 1L) it.copy(arrivedAt = "2026-11-20T16:10:00") else it
+            }
+        )
+
+        val state = withMe.toRouteUiState("3명", labels, myMemberId = 1L)
+
+        assertEquals(MemberDepartureStatus.ARRIVED, state.myDepartureStatus)
+        assertEquals(RouteTransport.TAXI, state.myPlannedTransport)
+        assertEquals("2026-11-20T16:10:00", state.myArrivedAt)
+        assertTrue(state.needsRestore)
+    }
+
+    @Test
+    fun `출발 전이거나 상태를 모르면 복원이 필요 없다`() {
+        val state = detail().toRouteUiState("3명", labels, myMemberId = 1L)
+
+        assertEquals(MemberDepartureStatus.UNKNOWN, state.myDepartureStatus)
+        assertFalse(state.needsRestore)
+    }
 }
