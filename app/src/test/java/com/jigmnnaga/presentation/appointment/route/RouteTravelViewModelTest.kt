@@ -7,6 +7,7 @@ import com.jigmnnaga.domain.model.TravelRejectReason
 import com.jigmnnaga.domain.model.TravelResult
 import com.jigmnnaga.domain.model.TravelStep
 import com.jigmnnaga.domain.model.TravelStepType
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.repository.TravelRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,6 +76,10 @@ class RouteTravelViewModelTest {
         ): TravelResult<TravelOptions> {
             calls += "options:$appointmentId:$latitude,$longitude"
             return options
+        }
+
+        override suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>> {
+            return TravelResult.Success(emptyList())
         }
 
         override suspend fun selectTravelMode(

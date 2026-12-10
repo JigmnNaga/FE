@@ -2,6 +2,7 @@ package com.jigmnnaga.data.remote.api
 
 import com.jigmnnaga.data.remote.dto.ApiResponse
 import com.jigmnnaga.data.remote.dto.DepartureLocationRequestDto
+import com.jigmnnaga.data.remote.dto.LocationSnapshotDto
 import com.jigmnnaga.data.remote.dto.TravelModeRequestDto
 import com.jigmnnaga.data.remote.dto.TravelOptionsDto
 import retrofit2.Response
@@ -21,6 +22,13 @@ interface TravelApi {
         @Path("appointmentId") appointmentId: Long,
         @Body request: DepartureLocationRequestDto
     ): Response<Unit>
+
+    /** 지금 지도에 그릴 수 있는 참여자(출발했고, 위치 공유 중이며, 최근 10분 안에 위치를 보낸 사람. 나 포함)의 위치와 도착 예정. */
+    @GET("api/v1/appointments/{appointmentId}/locations")
+    suspend fun getLocations(
+        @Header("Authorization") authorization: String?,
+        @Path("appointmentId") appointmentId: Long
+    ): Response<ApiResponse<LocationSnapshotDto>>
 
     @GET("api/v1/appointments/{appointmentId}/travel/options")
     suspend fun getTravelOptions(

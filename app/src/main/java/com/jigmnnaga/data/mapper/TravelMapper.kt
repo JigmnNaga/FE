@@ -1,9 +1,15 @@
 package com.jigmnnaga.data.mapper
 
+import com.jigmnnaga.data.remote.dto.LocationSnapshotDto
+import com.jigmnnaga.data.remote.dto.LocationSnapshotMemberDto
 import com.jigmnnaga.data.remote.dto.TravelCoordinateDto
 import com.jigmnnaga.data.remote.dto.TravelOptionDto
 import com.jigmnnaga.data.remote.dto.TravelOptionsDto
 import com.jigmnnaga.data.remote.dto.TravelStepDto
+import com.jigmnnaga.domain.model.MemberDepartureStatus
+import com.jigmnnaga.domain.model.MemberEtaUpdate
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
+import com.jigmnnaga.domain.model.MemberLocationUpdate
 import com.jigmnnaga.domain.model.TravelCoordinate
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOption
@@ -49,3 +55,31 @@ fun TravelStepDto.toDomain(): TravelStep = TravelStep(
 )
 
 fun TravelCoordinateDto.toDomain(): TravelCoordinate = TravelCoordinate(latitude, longitude)
+
+fun LocationSnapshotDto.toDomain(): List<MemberLocationSnapshot> = members.orEmpty().map { it.toDomain() }
+
+fun LocationSnapshotMemberDto.toDomain(): MemberLocationSnapshot {
+    val hasEta = estimatedArrivalTime != null || remainingMinutes != null || calculatedAt != null ||
+        expectedLatenessMinutes != null || isExpectedLate != null
+    return MemberLocationSnapshot(
+        location = MemberLocationUpdate(
+            memberId = memberId,
+            latitude = latitude,
+            longitude = longitude,
+            departureStatus = MemberDepartureStatus.DEPARTED,
+            updatedAt = updatedAt
+        ),
+        eta = if (hasEta) {
+            MemberEtaUpdate(
+                memberId = memberId,
+                estimatedArrivalTime = estimatedArrivalTime,
+                remainingMinutes = remainingMinutes,
+                calculatedAt = calculatedAt,
+                expectedLatenessMinutes = expectedLatenessMinutes,
+                isExpectedLate = isExpectedLate
+            )
+        } else {
+            null
+        }
+    )
+}
