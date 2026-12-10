@@ -599,4 +599,104 @@ class RouteRealtimeViewModelTest {
         assertEquals("이동 중", vm.friend("2").description)
         assertNull(vm.friend("2").transport)
     }
+
+    // ---- 위치 공유 꺼짐 ----
+
+    @Test
+    fun `친구가 위치 공유를 직접 끄면 지도의 마커만 지우고 이동 중 상태는 그대로 둔다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(37.5, vm.friend("2").latitude!!, 0.0)
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.USER_REQUEST))
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("2").latitude)
+        assertNull(vm.friend("2").longitude)
+        assertEquals(RouteMemberStatus.MOVING, vm.friend("2").status)
+        assertFalse(vm.uiState.value.locationSharingDisabledNotice)
+    }
+
+    @Test
+    fun `친구가 설정에서 위치 공유를 끄면 마커를 지우되 내게 안내하지는 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        realtime.locations.tryEmit(location(3L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("2").latitude)
+        assertEquals(RouteMemberStatus.MOVING, vm.friend("2").status)
+        assertEquals(37.5, vm.friend("3").latitude!!, 0.0)
+        assertFalse(vm.uiState.value.locationSharingDisabledNotice)
+    }
+
+    @Test
+    fun `도착해서 끝난 공유는 도착한 자리의 마커를 지우지 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.ARRIVED))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(37.5, vm.friend("2").latitude!!, 0.0)
+    }
+
+    @Test
+    fun `서버가 설정 때문에 내 위치를 거절하면 전송을 멈추고 내 마커를 지우며 안내를 한 번만 띄운다`() {
+        val vm = vm()
+        vm.depart()
+        myPositions.tryEmit(RouteCoordinates(37.1, 127.1))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, realtime.sent.size)
+        assertEquals(37.1, vm.friend("1").latitude!!, 0.0)
+
+        realtime.errors.tryEmit(LocationShareError.SETTING_DISABLED)
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("1").latitude)
+        assertEquals(true, vm.uiState.value.locationSharingDisabledNotice)
+        now += 10_000L
+        myPositions.tryEmit(RouteCoordinates(37.2, 127.2))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, realtime.sent.size)
+
+        vm.onLocationSharingNoticeShown()
+        realtime.errors.tryEmit(LocationShareError.SETTING_DISABLED)
+        dispatcher.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.locationSharingDisabledNotice)
+    }
+
+    @Test
+    fun `내 위치 공유가 설정 때문에 끝났다는 소식을 받으면 전송을 멈추고 안내를 띄운다`() {
+        val vm = vm()
+        vm.depart()
+
+        realtime.ends.tryEmit(LocationShareEnd(1L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+        myPositions.tryEmit(RouteCoordinates(37.1, 127.1))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(true, vm.uiState.value.locationSharingDisabledNotice)
+        assertTrue(realtime.sent.isEmpty())
+        // 설정이 꺼졌어도 이동 중 상태와 화면 단계는 그대로다.
+        assertEquals(RouteStage.MOVING, vm.uiState.value.stage)
+    }
+
+    @Test
+    fun `공유가 끝난 친구의 입장 시 위치는 약속 정보가 바뀌어도 다시 그려지지 않는다`() {
+        val travel = FakeTravel(locations = TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(RouteSampleData.overview, travel)
+        assertEquals(36.0, vm.friend("2").latitude!!, 0.0)
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+        vm.onAppointmentInfoChanged(RouteSampleData.overview)
+
+        assertNull(vm.friend("2").latitude)
+    }
 }

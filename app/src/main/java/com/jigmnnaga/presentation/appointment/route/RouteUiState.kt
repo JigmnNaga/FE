@@ -176,7 +176,9 @@ data class RouteUiState(
     /** 내가 도착한 시각(서버 문자열). 도착 상태를 되돌릴 때 쓴다. */
     val myArrivedAt: String? = null,
     /** 출발 후 다시 들어왔을 때 내 이동 경로를 되돌리는 요청 상태. */
-    val restoreStatus: RouteRequestStatus = RouteRequestStatus.IDLE
+    val restoreStatus: RouteRequestStatus = RouteRequestStatus.IDLE,
+    /** 마이페이지에서 위치 공유를 꺼 두어 내 위치를 보내지 못한다는 안내를 한 번 보여 줘야 하는지. */
+    val locationSharingDisabledNotice: Boolean = false
 ) {
     /** 이미 출발했거나 도착해서 내 이동 상태를 되돌려야 하는지. */
     val needsRestore: Boolean

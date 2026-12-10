@@ -3,6 +3,7 @@ package com.jigmnnaga.presentation.appointment.route
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.LocationShareEnd
+import com.jigmnnaga.domain.model.LocationShareEndReason
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
 import com.jigmnnaga.domain.model.MemberDeparture
@@ -83,6 +84,7 @@ class RouteViewModel(
     private val myMemberId: String? = initialState.members.firstOrNull { it.isMe }?.id
 
     private var restoreJob: Job? = null
+    private var sharingDisabledNoticed = false
 
     init {
         refreshDepartureOpen()
@@ -489,12 +491,50 @@ class RouteViewModel(
 
     /** 내 위치 공유가 끝났으면(직접 껐거나 도착) 더 보내지 않는다. 친구의 공유 종료는 마지막 상태를 그대로 둔다. */
     private fun onSharingEnd(end: LocationShareEnd) {
-        if (isMe(end.memberId)) stopLocationSharing()
+        val mine = isMe(end.memberId)
+        if (mine) stopLocationSharing()
+        when (end.reason) {
+            // 위치 공유를 직접 끄거나 설정에서 꺼서 끝났다. 그 멤버의 마커를 지도에서 지운다.
+            LocationShareEndReason.USER_REQUEST -> removeMarker(end.memberId)
+            LocationShareEndReason.SETTING_DISABLED -> {
+                removeMarker(end.memberId)
+                if (mine) showSharingDisabledNotice()
+            }
+            // 도착해서 끝난 경우는 도착한 자리를 그대로 둔다.
+            LocationShareEndReason.ARRIVED, LocationShareEndReason.UNKNOWN -> Unit
+        }
     }
+
+    /** 멤버의 마지막 위치를 지워 지도에서 마커를 없앤다. 이동 상태와 카드는 그대로 두고, 입장 시 받아 둔 위치도 함께 뺀다. */
+    private fun removeMarker(memberId: Long) {
+        locationSnapshot = locationSnapshot.filterNot { it.location.memberId == memberId }
+        _uiState.update { state ->
+            state.copy(
+                members = state.members.map { member ->
+                    if (member.id == memberId.toString()) member.copy(latitude = null, longitude = null) else member
+                }
+            )
+        }
+    }
+
+    /** 마이페이지 설정 때문에 내 위치를 보낼 수 없다는 안내를 화면에 한 번 보여 주도록 표시한다. */
+    private fun showSharingDisabledNotice() {
+        if (sharingDisabledNoticed) return
+        sharingDisabledNoticed = true
+        _uiState.update { it.copy(locationSharingDisabledNotice = true) }
+    }
+
+    /** 위치 공유 꺼짐 안내를 화면에 보여 주었다. */
+    fun onLocationSharingNoticeShown() = _uiState.update { it.copy(locationSharingDisabledNotice = false) }
 
     /** 서버가 내 위치를 거절했을 때. 너무 자주 보낸 경우와 출발 전 오류는 다음 갱신에서 풀리므로 계속 보낸다. */
     private fun onShareError(error: LocationShareError) {
         when (error) {
+            LocationShareError.SETTING_DISABLED -> {
+                stopLocationSharing()
+                _uiState.value.members.firstOrNull { it.isMe }?.id?.toLongOrNull()?.let(::removeMarker)
+                showSharingDisabledNotice()
+            }
             LocationShareError.SHARING_STOPPED, LocationShareError.OTHER -> stopLocationSharing()
             LocationShareError.NOT_DEPARTED, LocationShareError.TOO_FREQUENT -> Unit
         }
