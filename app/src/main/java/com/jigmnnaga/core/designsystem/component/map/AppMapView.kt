@@ -9,6 +9,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
+import android.view.MotionEvent
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -285,8 +288,33 @@ fun AppMapView(
         }
     }
 
-    AndroidView(factory = { mapView }, modifier = modifier)
+    AndroidView(
+        factory = { viewContext ->
+            ParentScrollBlockingLayout(viewContext).apply {
+                addView(
+                    mapView,
+                    ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                )
+            }
+        },
+        modifier = modifier
+    )
 }
+
+/**
+ * 지도를 감싸는 컨테이너. 스크롤되는 화면 안에 지도를 두면 위아래 드래그를 바깥 스크롤이 가져가서
+ * 지도가 좌우로만 움직이므로, 지도를 터치하는 동안에는 바깥 스크롤이 터치를 가로채지 못하게 한다.
+ */
+private class ParentScrollBlockingLayout(context: Context) : FrameLayout(context) {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> parent?.requestDisallowInterceptTouchEvent(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+}
+
 
 /** 핀 모양은 아래 끝이 좌표에 닿고, 원 모양은 가운데가 좌표에 닿는다. */
 private fun AppMapMarkerKind.anchorY(): Float = if (this == AppMapMarkerKind.DESTINATION) 1f else 0.5f
