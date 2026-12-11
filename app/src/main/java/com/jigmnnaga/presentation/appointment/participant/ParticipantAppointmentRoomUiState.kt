@@ -18,7 +18,9 @@ data class ParticipantRoomMemberUiState(
     val isCurrentUser: Boolean = false,
     val hasResponded: Boolean = false,
     val profileColor: String? = null,
-    val profileImageUrl: String? = null
+    val profileImageUrl: String? = null,
+    /** 이 약속의 방장이면 true. 약속방 관리의 멤버 현황에서 이름 옆에 "방장" 표시를 붙인다. */
+    val isHost: Boolean = false
 )
 
 data class ParticipantRoomMessageUiState(
