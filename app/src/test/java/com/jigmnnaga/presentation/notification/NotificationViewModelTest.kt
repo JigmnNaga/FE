@@ -83,9 +83,9 @@ class NotificationViewModelTest {
 
         val state = vm.state.value
         assertEquals(NotificationLoadStatus.LOADED, state.loadStatus)
-        assertEquals(1, state.invites.size)
-        assertEquals(1, state.activities.size)
-        assertEquals("태양", state.invites[0].inviterName)
+        assertEquals(listOf(1L, 2L), state.items.map { it.id })
+        assertEquals(ActivityNotificationType.INVITED, state.items[0].type)
+        assertEquals("태양님이 '모임1' 약속에 초대했어요", state.items[0].message)
     }
 
     @Test
@@ -121,7 +121,7 @@ class NotificationViewModelTest {
         vm.loadMore()
 
         assertEquals(listOf<Long?>(null, 1L), repo.requestedCursors)
-        assertEquals(listOf(2L, 1L, 0L), vm.state.value.invites.map { it.id })
+        assertEquals(listOf(2L, 1L, 0L), vm.state.value.items.map { it.id })
         assertEquals(false, vm.state.value.hasNext)
     }
 
@@ -143,7 +143,7 @@ class NotificationViewModelTest {
         vm.onNotificationClick(1)
 
         assertEquals(listOf(1L), repo.readIds)
-        assertEquals(InviteNotificationStatus.HANDLED, vm.state.value.invites[0].status)
+        assertEquals(false, vm.state.value.items[0].unread)
         assertEquals(NotificationEvent.OpenAppointment(101L), vm.event.value)
     }
 
@@ -187,7 +187,7 @@ class NotificationViewModelTest {
 
         vm.onNotificationClick(1)
 
-        assertEquals(InviteNotificationStatus.PENDING, vm.state.value.invites[0].status)
+        assertEquals(true, vm.state.value.items[0].unread)
     }
 
     @Test
@@ -197,15 +197,6 @@ class NotificationViewModelTest {
         vm.load()
         vm.onNotificationClick(1)
         assertNull(vm.event.value)
-    }
-
-    @Test
-    fun `탭을 바꾸면 선택 탭이 바뀐다`() {
-        repo.pages.add(page(item(1)))
-        val vm = viewModel()
-        vm.load()
-        vm.onTabSelect(NotificationTab.ACTIVITY)
-        assertEquals(NotificationTab.ACTIVITY, vm.state.value.selectedTab)
     }
 
     @Test
@@ -222,7 +213,7 @@ class NotificationViewModelTest {
 
         realtime.flow.tryEmit(item(3))
 
-        assertEquals(listOf(3L, 2L, 1L), vm.state.value.invites.map { it.id })
+        assertEquals(listOf(3L, 2L, 1L), vm.state.value.items.map { it.id })
     }
 
     @Test
@@ -233,7 +224,7 @@ class NotificationViewModelTest {
 
         realtime.flow.tryEmit(item(1))
 
-        assertEquals(listOf(1L, 2L), vm.state.value.invites.map { it.id })
+        assertEquals(listOf(1L, 2L), vm.state.value.items.map { it.id })
     }
 
     @Test
@@ -242,7 +233,7 @@ class NotificationViewModelTest {
 
         realtime.flow.tryEmit(item(3))
 
-        assertEquals(emptyList<Long>(), vm.state.value.invites.map { it.id })
+        assertEquals(emptyList<Long>(), vm.state.value.items.map { it.id })
     }
 
     @Test
@@ -253,7 +244,7 @@ class NotificationViewModelTest {
         vm.refresh()
 
         assertEquals(NotificationLoadStatus.LOADED, vm.state.value.loadStatus)
-        assertEquals(listOf(1L), vm.state.value.invites.map { it.id })
+        assertEquals(listOf(1L), vm.state.value.items.map { it.id })
     }
 
     @Test
@@ -266,7 +257,7 @@ class NotificationViewModelTest {
         vm.refresh()
 
         assertEquals(NotificationLoadStatus.LOADED, vm.state.value.loadStatus)
-        assertEquals(listOf(2L, 1L), vm.state.value.invites.map { it.id })
+        assertEquals(listOf(2L, 1L), vm.state.value.items.map { it.id })
     }
 
     @Test
@@ -280,7 +271,7 @@ class NotificationViewModelTest {
 
         vm.refresh()
 
-        assertEquals(listOf(5L, 4L, 3L, 2L, 1L), vm.state.value.invites.map { it.id })
+        assertEquals(listOf(5L, 4L, 3L, 2L, 1L), vm.state.value.items.map { it.id })
         assertEquals(false, vm.state.value.hasNext)
     }
 
@@ -294,6 +285,6 @@ class NotificationViewModelTest {
         vm.refresh()
 
         assertEquals(NotificationLoadStatus.LOADED, vm.state.value.loadStatus)
-        assertEquals(listOf(1L), vm.state.value.invites.map { it.id })
+        assertEquals(listOf(1L), vm.state.value.items.map { it.id })
     }
 }

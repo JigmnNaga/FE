@@ -35,7 +35,7 @@ fun NotificationRoute(
     }
 
     // 초기 로드 실패 → 전체 화면 오류 표시
-    state.loadError?.takeIf { state.isCurrentTabEmpty }?.let { errorType ->
+    state.loadError?.takeIf { state.isEmpty }?.let { errorType ->
         ErrorScreen(type = errorType, onActionClick = viewModel::load)
         return
     }
@@ -43,9 +43,7 @@ fun NotificationRoute(
     NotificationScreen(
         state = state,
         onBackClick = onBack,
-        onTabSelect = viewModel::onTabSelect,
-        onInviteConfirmClick = viewModel::onNotificationClick,
-        onActivityClick = viewModel::onNotificationClick,
+        onItemClick = viewModel::onNotificationClick,
         onLoadMore = viewModel::loadMore,
         onRetryClick = viewModel::load
     )
