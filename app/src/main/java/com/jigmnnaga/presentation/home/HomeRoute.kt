@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jigmnnaga.di.HomeEntryPoint
+import com.jigmnnaga.presentation.notification.rememberHasUnreadNotification
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.serialization.Serializable
 
@@ -91,6 +92,8 @@ fun HomeRoute(
         )
     }
 
+    val hasUnreadNotification = rememberHasUnreadNotification()
+
     HomeScreen(
         state = uiState,
         onTabSelect = viewModel::selectTab,
@@ -103,6 +106,7 @@ fun HomeRoute(
         onRetry = viewModel::refresh,
         isRefreshing = uiState.isRefreshing,
         onRefresh = viewModel::refresh,
+        hasUnreadNotification = hasUnreadNotification,
         modifier = modifier
     )
 }

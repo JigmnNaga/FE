@@ -31,13 +31,15 @@ data class InviteNotificationItem(
  *
  * @param message "지우가 도착했어요"처럼 알림 본문
  * @param subtitle "금요일 저녁 모임 · 32분 전"처럼 약속명과 시간을 합친 문구
+ * @param unread 아직 읽지 않은 알림이면 true. 제목을 굵게 하고 오른쪽에 점을 보여 준다.
  */
 data class ActivityNotificationItem(
     val id: Long,
     val type: ActivityNotificationType,
     val message: String,
     val subtitle: String,
-    val appointmentId: Long? = null
+    val appointmentId: Long? = null,
+    val unread: Boolean = false
 )
 
 /** 알림 목록을 서버에서 가져오는 상태. */

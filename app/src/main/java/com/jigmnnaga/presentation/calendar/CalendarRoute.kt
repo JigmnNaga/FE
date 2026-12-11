@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jigmnnaga.di.CalendarEntryPoint
+import com.jigmnnaga.presentation.notification.rememberHasUnreadNotification
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.serialization.Serializable
 
@@ -64,6 +65,8 @@ fun CalendarRoute(
         }
     }
 
+    val hasUnreadNotification = rememberHasUnreadNotification()
+
     CalendarScreen(
         state = uiState,
         onPrevMonth = viewModel::goToPrevMonth,
@@ -75,6 +78,7 @@ fun CalendarRoute(
         onHomeClick = onHomeClick,
         onNotificationClick = onNotificationClick,
         onProfileClick = onProfileClick,
-        modifier = modifier
+        modifier = modifier,
+        hasUnreadNotification = hasUnreadNotification
     )
 }

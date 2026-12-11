@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.AppNotification
 import com.jigmnnaga.domain.model.NotificationResult
+import com.jigmnnaga.domain.repository.NotificationRealtime
 import com.jigmnnaga.domain.repository.NotificationRepository
 import com.jigmnnaga.presentation.common.error.ErrorType
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +21,7 @@ sealed interface NotificationEvent {
 
 class NotificationViewModel(
     private val repository: NotificationRepository,
+    private val realtime: NotificationRealtime,
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
@@ -29,6 +32,7 @@ class NotificationViewModel(
     private var loadError: ErrorType? = null
     private var selectedTab = NotificationTab.INVITE
     private var isLoadingMore = false
+    private var loadJob: Job? = null
 
     private val _state = MutableStateFlow(NotificationUiState(loadStatus = NotificationLoadStatus.LOADING))
     val state: StateFlow<NotificationUiState> = _state.asStateFlow()
@@ -36,12 +40,18 @@ class NotificationViewModel(
     private val _event = MutableStateFlow<NotificationEvent?>(null)
     val event: StateFlow<NotificationEvent?> = _event.asStateFlow()
 
-    /** 첫 페이지부터 다시 불러온다. 화면에 들어올 때와 "다시 시도"에서 쓴다. */
+    init {
+        // 화면을 보는 동안 새 알림이 오면 목록 맨 위에 바로 끼워 넣는다.
+        realtime.connect()
+        viewModelScope.launch { realtime.incoming().collect(::onIncoming) }
+    }
+
+    /** 첫 페이지부터 다시 불러온다. 처음 들어올 때와 "다시 시도"에서 쓴다. */
     fun load() {
         loadStatus = NotificationLoadStatus.LOADING
         loadError = null
         render()
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             when (val result = repository.getNotifications(cursor = null, size = PAGE_SIZE)) {
                 is NotificationResult.Success -> {
                     notifications = result.value.items
@@ -60,6 +70,35 @@ class NotificationViewModel(
                 }
             }
             render()
+        }
+    }
+
+    /**
+     * 화면이 다시 보일 때 목록을 최신으로 맞춘다. 이미 불러온 목록은 로딩 표시 없이 첫 페이지만 새로 받아 앞에 합치고,
+     * 아직 못 불러왔으면 [load]와 같다.
+     */
+    fun refresh() {
+        if (loadStatus != NotificationLoadStatus.LOADED) {
+            if (loadJob?.isActive != true) load()
+            return
+        }
+        viewModelScope.launch {
+            when (val result = repository.getNotifications(cursor = null, size = PAGE_SIZE)) {
+                is NotificationResult.Success -> {
+                    val fresh = result.value
+                    val oldestFresh = fresh.items.minOfOrNull { it.id }
+                    // 첫 페이지보다 더 불러온 오래된 알림은 그대로 두어 스크롤 위치와 다음 페이지 커서를 지킨다.
+                    val tail = if (oldestFresh == null) emptyList() else notifications.filter { it.id < oldestFresh }
+                    notifications = fresh.items + tail
+                    if (tail.isEmpty()) {
+                        nextCursor = fresh.nextCursor
+                        hasNext = fresh.hasNext
+                    }
+                    render()
+                }
+                NotificationResult.LoginRequired -> _event.value = NotificationEvent.LoginRequired
+                is NotificationResult.Failure -> Unit
+            }
         }
     }
 
@@ -99,6 +138,13 @@ class NotificationViewModel(
 
     fun consumeEvent() {
         _event.value = null
+    }
+
+    /** 실시간으로 받은 알림을 목록 맨 위에 넣는다. 이미 있는 알림이면 자리를 맨 위로 옮기고 내용을 바꾼다. */
+    private fun onIncoming(notification: AppNotification) {
+        if (loadStatus != NotificationLoadStatus.LOADED) return
+        notifications = listOf(notification) + notifications.filter { it.id != notification.id }
+        render()
     }
 
     private fun markRead(target: AppNotification) {

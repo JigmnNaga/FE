@@ -72,6 +72,12 @@ class NotificationUiMapperTest {
     }
 
     @Test
+    fun `활동 알림은 읽지 않았으면 안 읽음 표시가 켜진다`() {
+        assertEquals(true, notification(type = NotificationType.KICKED, read = false).toActivityItem(now).unread)
+        assertEquals(false, notification(type = NotificationType.KICKED, read = true).toActivityItem(now).unread)
+    }
+
+    @Test
     fun `초대는 초대 탭, 나머지는 활동 탭으로 나뉜다`() {
         val (invites, activities) = listOf(
             notification(id = 1, type = NotificationType.INVITED, title = "a"),

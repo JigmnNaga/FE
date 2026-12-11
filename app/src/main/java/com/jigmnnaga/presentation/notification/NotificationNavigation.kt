@@ -45,7 +45,7 @@ object NotificationNavigationGraph : AppNavigationGraph {
     private fun notificationViewModelFactory(context: Context) = viewModelFactory {
         initializer {
             val entryPoint = EntryPointAccessors.fromApplication(context, NotificationEntryPoint::class.java)
-            NotificationViewModel(entryPoint.notificationRepository())
+            NotificationViewModel(entryPoint.notificationRepository(), entryPoint.notificationRealtime())
         }
     }
 }
