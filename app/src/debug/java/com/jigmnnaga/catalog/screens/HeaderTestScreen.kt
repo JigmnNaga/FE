@@ -48,7 +48,6 @@ fun HeaderTestScreen() {
         MainHeader(
             onNotificationClick = {},
             onProfileClick = {},
-            profileLabel = "나",
             modifier = Modifier.fillMaxWidth()
         )
 

@@ -55,7 +55,6 @@ class DesignSystemResponsiveLayoutTest {
                         MainHeader(
                             onNotificationClick = {},
                             onProfileClick = {},
-                            profileLabel = "민지",
                             modifier = Modifier.testTag("main-header")
                         )
                         MeetingHeader(

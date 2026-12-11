@@ -101,7 +101,9 @@ fun CalendarScreen(
         MainHeader(
             onNotificationClick = onNotificationClick,
             onProfileClick = onProfileClick,
-            profileLabel = "나",
+            profileNickname = state.profileNickname,
+            profileImageUrl = state.profileImageUrl,
+            profileColorIndex = state.profileColorIndex,
             modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
         )
 

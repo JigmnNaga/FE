@@ -49,7 +49,10 @@ fun CalendarRoute(
                         applicationContext,
                         CalendarEntryPoint::class.java
                     )
-                    CalendarViewModel(entryPoint.calendarRepository())
+                    CalendarViewModel(
+                        repository = entryPoint.calendarRepository(),
+                        mypageRepository = entryPoint.mypageRepository()
+                    )
                 }
             }
         }

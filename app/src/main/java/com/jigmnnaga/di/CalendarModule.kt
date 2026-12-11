@@ -2,6 +2,7 @@ package com.jigmnnaga.di
 
 import com.jigmnnaga.data.repository.CalendarRepositoryImpl
 import com.jigmnnaga.domain.repository.CalendarRepository
+import com.jigmnnaga.domain.repository.MypageRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.EntryPoint
@@ -33,4 +34,5 @@ abstract class CalendarModule {
 @InstallIn(SingletonComponent::class)
 interface CalendarEntryPoint {
     fun calendarRepository(): CalendarRepository
+    fun mypageRepository(): MypageRepository
 }

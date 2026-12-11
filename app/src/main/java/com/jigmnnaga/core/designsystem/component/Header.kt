@@ -2,7 +2,6 @@ package com.jigmnnaga.core.designsystem.component
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,32 +30,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
-import coil3.compose.AsyncImage
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.theme.AppColors
-import com.jigmnnaga.core.designsystem.component.profileBackgroundOf
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
 
-// 좌우 20dp inset은 부모 담당. 헤더는 68dp 콘텐츠 영역만 담당. 프로필 라벨은 원 안에 첫 글자만 표시한다.
+// 좌우 20dp inset은 부모 담당. 헤더는 68dp 콘텐츠 영역만 담당.
 @Composable
 fun MainHeader(
     onNotificationClick: () -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
-    profileLabel: String? = null,
+    profileNickname: String? = null,
     profileImageUrl: String? = null,
     profileColorIndex: Int = 0
 ) {
-    val profileBackground = profileBackgroundOf(profileColorIndex, isMe = true)
+    val profileDesc = stringResource(R.string.profile_description)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -90,36 +85,16 @@ fun MainHeader(
             contentColor = AppColors.MainGreen.Green700
         )
         Spacer(Modifier.width(AppDimens.Spacing8))
-        if (profileImageUrl != null) {
-            Box(
-                modifier = Modifier
-                    .size(AppDimens.HeaderActionSize)
-                    .clip(CircleShape)
-                    .background(profileBackground, CircleShape)
-                    .clickable(onClick = onProfileClick),
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = profileImageUrl,
-                    contentDescription = stringResource(R.string.profile_description),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        } else {
-            CircleButton(
-                contentDescription = stringResource(R.string.profile_description),
-                onClick = onProfileClick,
-                width = AppDimens.HeaderActionSize,
-                height = AppDimens.HeaderActionSize,
-                icon = painterResource(R.drawable.profile),
-                iconSize = AppDimens.HeaderActionSize,
-                text = null,
-                textSize = MaterialTheme.typography.titleSmall.fontSize,
-                backgroundColor = profileBackground,
-                contentColor = AppColors.MainGreen.Green200
-            )
-        }
+        ProfileAvatar(
+            name = profileNickname,
+            modifier = Modifier
+                .semantics(mergeDescendants = true) { contentDescription = profileDesc }
+                .clickable(onClick = onProfileClick),
+            size = AppDimens.HeaderActionSize,
+            profileColorIndex = profileColorIndex,
+            profileImageUrl = profileImageUrl,
+            isMe = true
+        )
     }
 }
 
@@ -289,7 +264,7 @@ private fun MainHeaderPreview() {
     JigmnnagaTheme {
         Column {
             MainHeader(onNotificationClick = {}, onProfileClick = {})
-            MainHeader(onNotificationClick = {}, onProfileClick = {}, profileLabel = "나")
+            MainHeader(onNotificationClick = {}, onProfileClick = {}, profileNickname = "나길동")
         }
     }
 }

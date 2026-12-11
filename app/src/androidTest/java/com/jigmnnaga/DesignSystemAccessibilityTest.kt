@@ -172,13 +172,13 @@ class DesignSystemAccessibilityTest {
     }
 
     @Test
-    fun mainHeaderUsesFallbackForNullEmptyAndWhitespaceProfileNames() {
+    fun mainHeaderProfileAvatarIsAccessibleWithOrWithoutNickname() {
         composeRule.setContent {
             JigmnnagaTheme {
                 Column {
-                    MainHeader(onNotificationClick = {}, onProfileClick = {}, profileLabel = null)
-                    MainHeader(onNotificationClick = {}, onProfileClick = {}, profileLabel = "")
-                    MainHeader(onNotificationClick = {}, onProfileClick = {}, profileLabel = "   ")
+                    MainHeader(onNotificationClick = {}, onProfileClick = {}, profileNickname = null)
+                    MainHeader(onNotificationClick = {}, onProfileClick = {}, profileNickname = "")
+                    MainHeader(onNotificationClick = {}, onProfileClick = {}, profileNickname = "민지")
                 }
             }
         }
@@ -187,14 +187,13 @@ class DesignSystemAccessibilityTest {
     }
 
     @Test
-    fun mainHeaderShowsFirstCharacterOfProfileName() {
+    fun mainHeaderProfileAvatarHasClickAction() {
         composeRule.setContent {
             JigmnnagaTheme {
-                MainHeader(onNotificationClick = {}, onProfileClick = {}, profileLabel = "민지")
+                MainHeader(onNotificationClick = {}, onProfileClick = {}, profileNickname = "민지")
             }
         }
         composeRule.onNodeWithContentDescription("프로필").assertHasClickAction()
-        composeRule.onNodeWithText("민").assertExists()
     }
 
     @Test
