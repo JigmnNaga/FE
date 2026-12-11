@@ -32,6 +32,15 @@ class NotificationRepositoryImpl @Inject constructor(
         }
     )
 
+    override suspend fun getUnreadCount(): NotificationResult<Long> = request(
+        call = { auth -> api.getUnreadCount(auth) },
+        onSuccess = { response ->
+            response.body()?.data?.count
+                ?.let { NotificationResult.Success(it) }
+                ?: NotificationResult.Failure(retryable = false)
+        }
+    )
+
     override suspend fun readNotification(notificationId: Long): NotificationResult<Unit> = request(
         call = { auth -> api.readNotification(auth, notificationId) },
         onSuccess = { NotificationResult.Success(Unit) }

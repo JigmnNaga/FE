@@ -112,6 +112,27 @@ class NotificationScreenTest {
     }
 
     @Test
+    fun unreadActivityShowsDotAndReadActivityDoesNot() {
+        show(
+            NotificationUiState(
+                selectedTab = NotificationTab.ACTIVITY,
+                activities = listOf(
+                    ActivityNotificationItem(
+                        1, ActivityNotificationType.DEPARTED, "민준이 출발했어요", "스터디 모임 · 14분 전", unread = true
+                    ),
+                    ActivityNotificationItem(
+                        2, ActivityNotificationType.ARRIVED, "지우가 도착했어요", "금요일 저녁 모임 · 32분 전", unread = false
+                    )
+                )
+            )
+        )
+
+        // 알림 행 전체가 하나로 합쳐져 있어서 안쪽 점은 합치지 않은 트리에서 찾는다.
+        composeRule.onNodeWithTag("notification-activity-unread-1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("notification-activity-unread-2", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun singleActivityHasNoDivider() {
         show(NotificationUiState(selectedTab = NotificationTab.ACTIVITY, activities = activities))
 

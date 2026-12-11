@@ -37,7 +37,8 @@ internal fun AppNotification.toActivityItem(nowMillis: Long): ActivityNotificati
         type = type.toActivityType(),
         message = title,
         subtitle = subtitle,
-        appointmentId = appointmentId
+        appointmentId = appointmentId,
+        unread = !read
     )
 }
 

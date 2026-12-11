@@ -79,7 +79,8 @@ fun CalendarScreen(
     onHomeClick: () -> Unit,
     onNotificationClick: () -> Unit,
     onProfileClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hasUnreadNotification: Boolean = false
 ) {
     // 오류 발생 시 전체 화면 오류 페이지 표시
     if (!state.isLoading && state.error != null) {
@@ -102,6 +103,7 @@ fun CalendarScreen(
             onNotificationClick = onNotificationClick,
             onProfileClick = onProfileClick,
             profileLabel = "나",
+            hasUnreadNotification = hasUnreadNotification,
             modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
         )
 

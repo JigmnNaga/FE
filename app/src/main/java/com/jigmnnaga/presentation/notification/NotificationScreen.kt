@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -414,6 +415,8 @@ private fun ActivityNotificationRow(
             Text(
                 text = item.message,
                 style = MaterialTheme.typography.bodyMedium,
+                // Figma(HOM-003-03): 안 읽은 알림은 제목을 굵게 하고 오른쪽 끝에 점을 둔다. 읽은 알림은 그대로.
+                fontWeight = if (item.unread) FontWeight.Bold else null,
                 color = AppColors.Monotone.SoftBlack
             )
             Text(
@@ -421,6 +424,17 @@ private fun ActivityNotificationRow(
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 16.5.sp),
                 color = AppColors.Monotone.Gray400,
                 modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        if (item.unread) {
+            val unreadDescription = stringResource(R.string.notification_unread_item_description)
+            Box(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .size(8.dp)
+                    .background(AppColors.Danger.Red600, CircleShape)
+                    .semantics { contentDescription = unreadDescription }
+                    .testTag("notification-activity-unread-${item.id}")
             )
         }
     }
