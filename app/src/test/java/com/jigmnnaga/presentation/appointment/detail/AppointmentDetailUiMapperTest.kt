@@ -216,6 +216,19 @@ class AppointmentDetailUiMapperTest {
     }
 
     @Test
+    fun `참여자 약속방 멤버는 역할이 방장일 때만 방장으로 표시된다`() {
+        val state = detail(myRole = AppointmentMemberRole.MEMBER).toParticipantRoomUiState(labels)
+        assertEquals(listOf("나", "태양", "하은"), state.members.map { it.name })
+        assertEquals(listOf(true, false, false), state.members.map { it.isHost })
+    }
+
+    @Test
+    fun `참여자 관리 화면의 멤버에도 방장 표시가 담긴다`() {
+        val state = detail(myRole = AppointmentMemberRole.MEMBER).toParticipantManagementUiState(labels)
+        assertEquals(listOf(true, false, false), state.members.map { it.isHost })
+    }
+
+    @Test
     fun `참여자 관리 화면에 약속 정보와 멤버와 내 알림 설정이 담긴다`() {
         val state = detail(confirmed = true, myRole = AppointmentMemberRole.MEMBER)
             .copy(myNotificationEnabled = true)

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -169,6 +170,41 @@ class ParticipantAppointmentRoomScreenTest {
         composeRule.runOnIdle { assertEquals(1, leaveCount) }
         composeRule.onNodeWithTag("participant-room-notifications").performClick()
         composeRule.runOnIdle { assertEquals(false, changedNotificationState) }
+    }
+
+    @Test
+    fun managementScreenListsMembersVerticallyAndMarksOnlyTheHost() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                ParticipantAppointmentManagementScreen(
+                    state = ParticipantAppointmentManagementUiState(
+                        appointmentName = "중간고사 카공 모임",
+                        scheduleStatusLabel = "확정 전",
+                        members = listOf(
+                            ParticipantRoomMemberUiState("m1", "태양", hasResponded = true, isHost = true),
+                            ParticipantRoomMemberUiState("m2", "하은", hasResponded = false),
+                            ParticipantRoomMemberUiState("me", "나", isCurrentUser = true, hasResponded = true)
+                        ),
+                        myAvailabilitySummary = "3일 · 7시간 선택 완료"
+                    ),
+                    onBackClick = {}, onEditAvailabilityClick = {},
+                    onNotificationsEnabledChange = {}, onLeaveAppointmentClick = {}
+                )
+            }
+        }
+
+        val first = composeRule.onNodeWithTag("participant-management-member-m1").fetchSemanticsNode().boundsInRoot
+        val second = composeRule.onNodeWithTag("participant-management-member-m2").fetchSemanticsNode().boundsInRoot
+        val third = composeRule.onNodeWithTag("participant-management-member-me").fetchSemanticsNode().boundsInRoot
+        // 한 줄에 한 명씩, 위에서 아래로 쌓인다.
+        assertTrue(second.top >= first.bottom)
+        assertTrue(third.top >= second.bottom)
+        assertEquals(first.left, second.left, 1f)
+
+        composeRule.onNodeWithTag("participant-management-host-badge-m1").assertExists()
+        composeRule.onNodeWithTag("participant-management-host-badge-m2").assertDoesNotExist()
+        composeRule.onNodeWithTag("participant-management-host-badge-me").assertDoesNotExist()
+        composeRule.onNodeWithText("방장").assertExists()
     }
 
     @Test

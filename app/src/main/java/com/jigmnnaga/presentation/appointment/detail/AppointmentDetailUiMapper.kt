@@ -200,7 +200,8 @@ internal fun AppointmentDetail.toParticipantRoomUiState(labels: AppointmentDetai
                 isCurrentUser = isCurrentUser(it),
                 hasResponded = it.scheduleSubmitted,
                 profileColor = it.profileColor,
-                profileImageUrl = it.profileImageUrl
+                profileImageUrl = it.profileImageUrl,
+                isHost = it.role == AppointmentMemberRole.HOST
             )
         }
     )

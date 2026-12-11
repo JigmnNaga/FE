@@ -7,8 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -158,7 +155,6 @@ private fun AppointmentInfoSection(state: ParticipantAppointmentManagementUiStat
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MembersSection(state: ParticipantAppointmentManagementUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)) {
@@ -192,9 +188,9 @@ private fun MembersSection(state: ParticipantAppointmentManagementUiState) {
                             .padding(horizontal = 10.dp, vertical = AppDimens.Spacing4)
                     )
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                // Figma(APT-005-02·06): 멤버는 가로로 나열하지 않고 한 줄에 한 명씩 세로로 보여 준다.
+                Column(
+                    modifier = Modifier.fillMaxWidth().testTag("participant-management-members"),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     state.members.forEach { member ->
@@ -223,6 +219,7 @@ private fun MemberItem(member: ParticipantRoomMemberUiState, isConfirmed: Boolea
         stringResource(R.string.participant_management_member_no_response)
     }
     Row(
+        modifier = Modifier.fillMaxWidth().testTag("participant-management-member-${member.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
     ) {
@@ -235,16 +232,35 @@ private fun MemberItem(member: ParticipantRoomMemberUiState, isConfirmed: Boolea
             inactive = !member.isCurrentUser && !member.hasResponded
         )
         Column(
-            modifier = Modifier.widthIn(max = 120.dp),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
-                text = member.name,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
-                color = AppColors.Monotone.SoftBlack,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = member.name,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                    color = AppColors.Monotone.SoftBlack,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (member.isHost) {
+                    // Figma(APT-005-02·06): 방장은 이름 옆에 초록색 작은 알약으로 표시한다.
+                    Text(
+                        text = stringResource(R.string.host_room_host_badge),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        color = AppColors.MainGreen.Green700,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(AppColors.MainGreen.Green700.copy(alpha = 0.14f))
+                            .padding(horizontal = 7.dp, vertical = 1.dp)
+                            .testTag("participant-management-host-badge-${member.id}")
+                    )
+                }
+            }
             status?.let {
                 Text(
                     text = it,
