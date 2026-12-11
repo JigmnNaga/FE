@@ -97,7 +97,8 @@ class NotificationRepositoryImplTest {
                     data = NotificationPageDto(
                         notifications = listOf(
                             NotificationDto(1, "INVITED", "제목", "본문", 7L, false, null),
-                            NotificationDto(2, "NEW_TYPE", "t", "b", null, true, null)
+                            NotificationDto(2, "NEW_TYPE", "t", "b", null, true, null),
+                            NotificationDto(3, "LATE_EXPECTED", "t", "b", 7L, false, null)
                         ),
                         nextCursor = 1L,
                         hasNext = true
@@ -112,6 +113,7 @@ class NotificationRepositoryImplTest {
         assertEquals(5L, api.lastCursor)
         assertEquals(NotificationType.INVITED, page.items[0].type)
         assertEquals(NotificationType.OTHER, page.items[1].type)
+        assertEquals(NotificationType.LATE_EXPECTED, page.items[2].type)
         assertEquals(7L, page.items[0].appointmentId)
         assertTrue(page.hasNext)
         assertEquals(1L, page.nextCursor)

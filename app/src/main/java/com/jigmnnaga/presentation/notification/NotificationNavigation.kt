@@ -12,7 +12,6 @@ import com.jigmnnaga.core.navigation.AppNavigationGraph
 import com.jigmnnaga.core.navigation.AppNavigator
 import com.jigmnnaga.core.navigation.LoginReturnRegistry
 import com.jigmnnaga.di.NotificationEntryPoint
-import com.jigmnnaga.presentation.appointment.AppointmentRoomDestination
 import com.jigmnnaga.presentation.common.login.LoginRoute
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.serialization.Serializable
@@ -31,8 +30,8 @@ object NotificationNavigationGraph : AppNavigationGraph {
             NotificationRoute(
                 viewModel = viewModel,
                 onBack = { navigator.navigateBack() },
-                onOpenAppointment = { appointmentId ->
-                    navigator.navigate(AppointmentRoomDestination(appointmentId))
+                onOpenAppointment = { appointmentId, target ->
+                    navigator.navigate(target.toDestination(appointmentId))
                 },
                 onLoginRequired = { resumeAfterLogin ->
                     LoginReturnRegistry.request(resumeAfterLogin)

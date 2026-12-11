@@ -4,6 +4,8 @@ import com.jigmnnaga.domain.model.AppointmentAttendanceStatus
 import com.jigmnnaga.domain.model.AppointmentDateSelectionType
 import com.jigmnnaga.domain.model.AppointmentDetail
 import com.jigmnnaga.domain.model.AppointmentMemberRole
+import com.jigmnnaga.presentation.appointment.host.HostAppointmentRoomTab
+import com.jigmnnaga.presentation.appointment.participant.ParticipantAppointmentRoomTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,5 +51,21 @@ class AppointmentRoomRoutingTest {
         assertEquals(AppointmentRoomDestination(12L), " 12 ".toAppointmentRoomDestination())
         assertNull("abc".toAppointmentRoomDestination())
         assertNull("".toAppointmentRoomDestination())
+    }
+
+    @Test
+    fun `약속방은 따로 정하지 않으면 채팅 탭으로 열린다`() {
+        assertEquals(AppointmentRoomInitialTab.CHAT, AppointmentRoomDestination(7L).initialTab)
+    }
+
+    @Test
+    fun `처음 열 탭이 방장 약속방과 참여자 약속방의 같은 탭으로 바뀐다`() {
+        assertEquals(HostAppointmentRoomTab.CHAT, AppointmentRoomInitialTab.CHAT.toHostTab())
+        assertEquals(HostAppointmentRoomTab.MAP_STATUS, AppointmentRoomInitialTab.MAP_STATUS.toHostTab())
+        assertEquals(ParticipantAppointmentRoomTab.CHAT, AppointmentRoomInitialTab.CHAT.toParticipantTab())
+        assertEquals(
+            ParticipantAppointmentRoomTab.MAP_STATUS,
+            AppointmentRoomInitialTab.MAP_STATUS.toParticipantTab()
+        )
     }
 }

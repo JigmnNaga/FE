@@ -148,6 +148,37 @@ class NotificationViewModelTest {
     }
 
     @Test
+    fun `알림 종류에 맞는 화면으로 이동하게 한다`() {
+        repo.pages.add(
+            page(
+                item(1, NotificationType.SCHEDULE_INPUT_REQUESTED),
+                item(2, NotificationType.DEPARTED)
+            )
+        )
+        val vm = viewModel()
+        vm.load()
+
+        vm.onNotificationClick(1)
+        assertEquals(NotificationEvent.OpenAppointment(101L, NotificationTarget.DATE_TIME), vm.event.value)
+
+        vm.consumeEvent()
+        vm.onNotificationClick(2)
+        assertEquals(NotificationEvent.OpenAppointment(102L, NotificationTarget.ROOM_MAP_STATUS), vm.event.value)
+    }
+
+    @Test
+    fun `이동하지 않는 알림은 읽음 처리만 하고 이벤트를 보내지 않는다`() {
+        repo.pages.add(page(item(1, NotificationType.KICKED)))
+        val vm = viewModel()
+        vm.load()
+
+        vm.onNotificationClick(1)
+
+        assertEquals(listOf(1L), repo.readIds)
+        assertNull(vm.event.value)
+    }
+
+    @Test
     fun `읽음 처리에 실패하면 원래대로 되돌린다`() {
         repo.pages.add(page(item(1)))
         repo.readResult = NotificationResult.Failure(true)
