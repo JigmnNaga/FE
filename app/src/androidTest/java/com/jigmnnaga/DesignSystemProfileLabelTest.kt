@@ -1,9 +1,10 @@
 package com.jigmnnaga
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jigmnnaga.core.designsystem.component.MainHeader
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
@@ -17,26 +18,37 @@ class DesignSystemProfileLabelTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun mainHeaderShowsOnlyFirstCharacterOfLongProfileName() {
-        val longName = "김민지입니다아주아주긴이름"
+    fun mainHeaderShowsProfileAvatarWithNickname() {
         composeRule.setContent {
             JigmnnagaTheme {
-                MainHeader(onNotificationClick = {}, onProfileClick = {}, profileLabel = longName)
+                MainHeader(onNotificationClick = {}, onProfileClick = {}, profileNickname = "김민지입니다아주아주긴이름")
             }
         }
 
-        composeRule.onNodeWithText("김").assertExists()
-        composeRule.onAllNodesWithText(longName).assertCountEquals(0)
+        composeRule.onNodeWithContentDescription("프로필").assertExists()
+        composeRule.onNodeWithContentDescription("프로필").assertHasClickAction()
     }
 
     @Test
-    fun mainHeaderTrimsLeadingWhitespaceBeforeTakingFirstCharacter() {
+    fun mainHeaderShowsProfileAvatarWithLeadingWhitespaceNickname() {
         composeRule.setContent {
             JigmnnagaTheme {
-                MainHeader(onNotificationClick = {}, onProfileClick = {}, profileLabel = "  지민")
+                MainHeader(onNotificationClick = {}, onProfileClick = {}, profileNickname = "  지민")
             }
         }
 
-        composeRule.onNodeWithText("지").assertExists()
+        composeRule.onNodeWithContentDescription("프로필").assertExists()
+        composeRule.onNodeWithContentDescription("프로필").assertHasClickAction()
+    }
+
+    @Test
+    fun mainHeaderShowsProfileAvatarWithoutNickname() {
+        composeRule.setContent {
+            JigmnnagaTheme {
+                MainHeader(onNotificationClick = {}, onProfileClick = {})
+            }
+        }
+
+        composeRule.onAllNodesWithContentDescription("프로필").assertCountEquals(1)
     }
 }

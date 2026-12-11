@@ -97,14 +97,20 @@ fun CalendarScreen(
             .fillMaxSize()
             .background(AppColors.MainGreen.Green200)
     ) {
-        Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(
+            modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars)
+        )
 
         MainHeader(
             onNotificationClick = onNotificationClick,
             onProfileClick = onProfileClick,
-            profileLabel = "나",
+            profileNickname = state.profileNickname,
+            profileImageUrl = state.profileImageUrl,
+            profileColorIndex = state.profileColorIndex,
             hasUnreadNotification = hasUnreadNotification,
-            modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
+            modifier = Modifier.padding(
+                horizontal = AppDimens.HeaderHorizontalPadding
+            )
         )
 
         Column(
@@ -139,9 +145,12 @@ fun CalendarScreen(
             Spacer(modifier = Modifier.height(AppDimens.Spacing16))
 
             val monthAppointments = state.monthAppointments
+
             when {
                 state.isLoading -> CalendarLoadingState()
+
                 monthAppointments.isEmpty() -> CalendarEmptyState()
+
                 else -> AppointmentSection(
                     appointments = monthAppointments,
                     today = state.today,
@@ -156,7 +165,7 @@ fun CalendarScreen(
             selectedTab = BottomNavigationTab.SCHEDULE,
             onHomeClick = onHomeClick,
             onAddClick = onAddClick,
-            onScheduleClick = {},  // 이미 캘린더 화면이므로 미처리
+            onScheduleClick = {}, // 이미 캘린더 화면이므로 미처리
             modifier = Modifier.navigationBarsPadding()
         )
     }
@@ -180,7 +189,9 @@ private fun MonthNavigationRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         MonthNavButton(
-            contentDescription = stringResource(R.string.appointment_calendar_previous),
+            contentDescription = stringResource(
+                R.string.appointment_calendar_previous
+            ),
             onClick = onPrevClick
         )
 
@@ -196,7 +207,9 @@ private fun MonthNavigationRow(
         )
 
         MonthNavButton(
-            contentDescription = stringResource(R.string.appointment_calendar_next),
+            contentDescription = stringResource(
+                R.string.appointment_calendar_next
+            ),
             onClick = onNextClick,
             mirrorHorizontal = true
         )
@@ -222,7 +235,13 @@ private fun MonthNavButton(
             contentDescription = contentDescription,
             modifier = Modifier
                 .size(AppDimens.IconSmall)
-                .then(if (mirrorHorizontal) Modifier.scale(scaleX = -1f, scaleY = 1f) else Modifier),
+                .then(
+                    if (mirrorHorizontal) {
+                        Modifier.scale(scaleX = -1f, scaleY = 1f)
+                    } else {
+                        Modifier
+                    }
+                ),
             colorFilter = ColorFilter.tint(AppColors.Monotone.SoftBlack)
         )
     }
@@ -244,14 +263,31 @@ private fun CalendarCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp), clip = false)
-            .background(AppColors.Monotone.White, RoundedCornerShape(16.dp))
-            .border(0.567.dp, AppColors.Monotone.Gray100, RoundedCornerShape(16.dp))
+            .shadow(
+                elevation = 1.dp,
+                shape = RoundedCornerShape(16.dp),
+                clip = false
+            )
+            .background(
+                AppColors.Monotone.White,
+                RoundedCornerShape(16.dp)
+            )
+            .border(
+                0.567.dp,
+                AppColors.Monotone.Gray100,
+                RoundedCornerShape(16.dp)
+            )
             .clip(RoundedCornerShape(16.dp))
             // 카드 내부 패딩: 상하 대칭으로 통일
-            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)
+            .padding(
+                start = 12.dp,
+                end = 12.dp,
+                top = 16.dp,
+                bottom = 16.dp
+            )
     ) {
         CalendarDayHeader()
+
         CalendarDateGrid(
             displayMonth = displayMonth,
             today = today,
@@ -264,8 +300,13 @@ private fun CalendarCard(
 
 /** 요일 헤더 (일~토). 날짜 그리드와 동일한 7열 구조 사용. */
 @Composable
-private fun CalendarDayHeader(modifier: Modifier = Modifier) {
-    val weekdays = stringArrayResource(R.array.appointment_calendar_weekdays)
+private fun CalendarDayHeader(
+    modifier: Modifier = Modifier
+) {
+    val weekdays = stringArrayResource(
+        R.array.appointment_calendar_weekdays
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -277,6 +318,7 @@ private fun CalendarDayHeader(modifier: Modifier = Modifier) {
                 6 -> CalendarSaturdayColor
                 else -> AppColors.Monotone.Gray500
             }
+
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -285,7 +327,9 @@ private fun CalendarDayHeader(modifier: Modifier = Modifier) {
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = color
                 )
             }
@@ -307,9 +351,11 @@ private fun CalendarDateGrid(
     val totalCells = offset + dayCount
     val weekCount = (totalCells + 6) / 7
 
-    // 선택된 날짜가 현재 표시 월에 속할 때만 하이라이트. 월 이동 시 ViewModel이 null로 초기화한다.
+    // 선택된 날짜가 현재 표시 월에 속할 때만 하이라이트.
+    // 월 이동 시 ViewModel이 null로 초기화한다.
     val selectedDay: Int? = selectedDate?.takeIf {
-        it.year == displayMonth.year && it.month == displayMonth.month
+        it.year == displayMonth.year &&
+            it.month == displayMonth.month
     }?.day
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -323,21 +369,30 @@ private fun CalendarDateGrid(
                 for (slot in 0 until 7) {
                     val day = week * 7 + slot - offset + 1
                     val isValidDay = day in 1..dayCount
+
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .then(
-                                if (isValidDay) Modifier.clickable { onDateSelect(day) }
-                                else Modifier
+                                if (isValidDay) {
+                                    Modifier.clickable {
+                                        onDateSelect(day)
+                                    }
+                                } else {
+                                    Modifier
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isValidDay) {
-                            val isToday = displayMonth.year == today.year &&
+                            val isToday =
+                                displayMonth.year == today.year &&
                                     displayMonth.month == today.month &&
                                     day == today.day
+
                             val hasAppointment = day in appointmentDays
+
                             DateCellContent(
                                 day = day,
                                 dayOfWeekSlot = slot,
@@ -362,7 +417,7 @@ private fun CalendarDateGrid(
 @Composable
 private fun DateCellContent(
     day: Int,
-    dayOfWeekSlot: Int,  // 0=일, 6=토
+    dayOfWeekSlot: Int, // 0=일, 6=토
     isToday: Boolean,
     hasAppointment: Boolean,
     isSelected: Boolean,
@@ -378,7 +433,7 @@ private fun DateCellContent(
         else -> Color.Transparent
     }
 
-    // 텍스트 색상: 오늘(원형 배경 위)=White, 일요일=Red, 토요일=Blue, 평일=SoftBlack
+    // 텍스트 색상: 오늘=White, 일요일=Red, 토요일=Blue, 평일=SoftBlack
     val textColor = when {
         isToday -> AppColors.Monotone.White
         isSunday -> CalendarSundayColor
@@ -392,16 +447,23 @@ private fun DateCellContent(
             .background(circleBg, CircleShape)
             // 오늘 날짜는 Green600 배경으로 이미 선택 상태가 명확하므로 테두리 미적용
             .then(
-                if (isSelected && !isToday)
-                    Modifier.border(2.dp, AppColors.MainGreen.Green600, CircleShape)
-                else
+                if (isSelected && !isToday) {
+                    Modifier.border(
+                        2.dp,
+                        AppColors.MainGreen.Green600,
+                        CircleShape
+                    )
+                } else {
                     Modifier
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = day.toString(),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold
+            ),
             color = textColor,
             textAlign = TextAlign.Center
         )
@@ -413,14 +475,18 @@ private fun DateCellContent(
 // ─────────────────────────────────────────
 
 @Composable
-private fun CalendarLoadingState(modifier: Modifier = Modifier) {
+private fun CalendarLoadingState(
+    modifier: Modifier = Modifier
+) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(160.dp),
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(color = AppColors.MainGreen.Green600)
+        CircularProgressIndicator(
+            color = AppColors.MainGreen.Green600
+        )
     }
 }
 
@@ -429,7 +495,9 @@ private fun CalendarLoadingState(modifier: Modifier = Modifier) {
 // ─────────────────────────────────────────
 
 @Composable
-private fun CalendarEmptyState(modifier: Modifier = Modifier) {
+private fun CalendarEmptyState(
+    modifier: Modifier = Modifier
+) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -446,6 +514,7 @@ private fun CalendarEmptyState(modifier: Modifier = Modifier) {
                 color = AppColors.Monotone.Gray500,
                 textAlign = TextAlign.Center
             )
+
             Text(
                 text = stringResource(R.string.calendar_empty_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
@@ -467,14 +536,24 @@ private fun AppointmentSection(
     onAppointmentClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier.fillMaxWidth()
+    ) {
         Text(
-            text = stringResource(R.string.calendar_this_month_section_title),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            text = stringResource(
+                R.string.calendar_this_month_section_title
+            ),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold
+            ),
             color = AppColors.Monotone.SoftBlack
         )
+
         Spacer(modifier = Modifier.height(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             appointments.forEach { appointment ->
                 CalendarAppointmentCard(
                     appointment = appointment,
@@ -493,19 +572,36 @@ private fun CalendarAppointmentCard(
     onAppointmentClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isToday = appointment.year == today.year &&
+    val isToday =
+        appointment.year == today.year &&
             appointment.month == today.month &&
             appointment.day == today.day
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp), clip = false)
-            .background(AppColors.Monotone.White, RoundedCornerShape(16.dp))
-            .border(0.567.dp, AppColors.Monotone.Gray100, RoundedCornerShape(16.dp))
+            .shadow(
+                elevation = 1.dp,
+                shape = RoundedCornerShape(16.dp),
+                clip = false
+            )
+            .background(
+                AppColors.Monotone.White,
+                RoundedCornerShape(16.dp)
+            )
+            .border(
+                0.567.dp,
+                AppColors.Monotone.Gray100,
+                RoundedCornerShape(16.dp)
+            )
             .clip(RoundedCornerShape(16.dp))
-            .clickable { onAppointmentClick(appointment.id) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .clickable {
+                onAppointmentClick(appointment.id)
+            }
+            .padding(
+                horizontal = 16.dp,
+                vertical = 14.dp
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -521,11 +617,14 @@ private fun CalendarAppointmentCard(
         ) {
             Text(
                 text = appointment.title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold
+                ),
                 color = AppColors.Monotone.SoftBlack,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
             Text(
                 text = "${appointment.time} · ${appointment.location}",
                 style = MaterialTheme.typography.labelSmall,
@@ -535,7 +634,9 @@ private fun CalendarAppointmentCard(
             )
         }
 
-        CalendarParticipantAvatarGroup(participants = appointment.participants)
+        CalendarParticipantAvatarGroup(
+            participants = appointment.participants
+        )
     }
 }
 
@@ -546,9 +647,23 @@ private fun CalendarDateBox(
     isToday: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = if (isToday) AppColors.MainGreen.Green900 else AppColors.Monotone.Gray100
-    val labelColor = if (isToday) AppColors.SubYellow.Yellow600 else AppColors.Monotone.Gray500
-    val dayColor = if (isToday) AppColors.MainGreen.Green200 else AppColors.MainGreen.Green900
+    val bgColor = if (isToday) {
+        AppColors.MainGreen.Green900
+    } else {
+        AppColors.Monotone.Gray100
+    }
+
+    val labelColor = if (isToday) {
+        AppColors.SubYellow.Yellow600
+    } else {
+        AppColors.Monotone.Gray500
+    }
+
+    val dayColor = if (isToday) {
+        AppColors.MainGreen.Green200
+    } else {
+        AppColors.MainGreen.Green900
+    }
 
     Box(
         modifier = modifier
@@ -562,9 +677,12 @@ private fun CalendarDateBox(
         ) {
             Text(
                 text = dayLabel,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold
+                ),
                 color = labelColor
             )
+
             Text(
                 text = day.toString(),
                 // Figma: 18sp Black — 프로젝트에 Black weight 없어 Bold 사용
@@ -596,16 +714,37 @@ private fun CalendarParticipantAvatarGroup(
 
     Layout(
         modifier = modifier,
-        content = { visible.forEach { CalendarParticipantAvatar(it) } }
+        content = {
+            visible.forEach {
+                CalendarParticipantAvatar(it)
+            }
+        }
     ) { measurables, _ ->
         val sizePx = avatarSize.roundToPx()
         val overlapPx = overlap.roundToPx()
-        val placeables = measurables.map { it.measure(Constraints.fixed(sizePx, sizePx)) }
-        val totalWidth = if (placeables.isEmpty()) 0
-        else sizePx + (placeables.size - 1) * (sizePx - overlapPx)
-        layout(width = totalWidth, height = sizePx) {
+
+        val placeables = measurables.map {
+            it.measure(
+                Constraints.fixed(sizePx, sizePx)
+            )
+        }
+
+        val totalWidth = if (placeables.isEmpty()) {
+            0
+        } else {
+            sizePx + (placeables.size - 1) * (sizePx - overlapPx)
+        }
+
+        layout(
+            width = totalWidth,
+            height = sizePx
+        ) {
             placeables.forEachIndexed { index, placeable ->
-                placeable.placeRelative(x = index * (sizePx - overlapPx), y = 0, zIndex = index.toFloat())
+                placeable.placeRelative(
+                    x = index * (sizePx - overlapPx),
+                    y = 0,
+                    zIndex = index.toFloat()
+                )
             }
         }
     }
@@ -616,11 +755,19 @@ private fun CalendarParticipantAvatar(
     participant: CalendarParticipant,
     modifier: Modifier = Modifier
 ) {
-    val avatarBg = if (participant.isMe) AppColors.MainGreen.Green700 else AppColors.MainGreen.Green400
+    val avatarBg = if (participant.isMe) {
+        AppColors.MainGreen.Green700
+    } else {
+        AppColors.MainGreen.Green400
+    }
+
     Box(
         modifier = modifier
             .size(24.dp)
-            .background(AppColors.MainGreen.Green200, CircleShape)
+            .background(
+                AppColors.MainGreen.Green200,
+                CircleShape
+            )
             .padding(2.27.dp)
             .background(avatarBg, CircleShape)
             .clip(CircleShape),
@@ -649,10 +796,15 @@ private fun CalendarScreenEmptyPreview() {
     JigmnnagaTheme {
         CalendarScreen(
             state = CalendarUiState.PreviewEmpty,
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }
@@ -663,10 +815,15 @@ private fun CalendarScreenWithAppointmentsPreview() {
     JigmnnagaTheme {
         CalendarScreen(
             state = CalendarUiState.PreviewWithAppointments,
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }
@@ -677,10 +834,15 @@ private fun CalendarScreenTodayAtEndPreview() {
     JigmnnagaTheme {
         CalendarScreen(
             state = CalendarUiState.PreviewTodayAtEnd,
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }
@@ -691,10 +853,15 @@ private fun CalendarScreenEmptyMonthPreview() {
     JigmnnagaTheme {
         CalendarScreen(
             state = CalendarUiState.PreviewEmptyMonth,
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }
@@ -707,10 +874,15 @@ private fun CalendarScreenSelectedDatePreview() {
             state = CalendarUiState.PreviewWithAppointments.copy(
                 selectedDate = CalendarDate(2026, 9, 6)
             ),
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }
@@ -720,11 +892,18 @@ private fun CalendarScreenSelectedDatePreview() {
 private fun CalendarScreenLoadingPreview() {
     JigmnnagaTheme {
         CalendarScreen(
-            state = CalendarUiState.PreviewEmpty.copy(isLoading = true),
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            state = CalendarUiState.PreviewEmpty.copy(
+                isLoading = true
+            ),
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }
@@ -734,11 +913,21 @@ private fun CalendarScreenLoadingPreview() {
 private fun CalendarScreenNetworkErrorPreview() {
     JigmnnagaTheme {
         CalendarScreen(
-            state = CalendarUiState.PreviewEmpty.copy(error = CalendarError(retryable = true, isNetworkError = true)),
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            state = CalendarUiState.PreviewEmpty.copy(
+                error = CalendarError(
+                    retryable = true,
+                    isNetworkError = true
+                )
+            ),
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }
@@ -748,11 +937,21 @@ private fun CalendarScreenNetworkErrorPreview() {
 private fun CalendarScreenServiceErrorPreview() {
     JigmnnagaTheme {
         CalendarScreen(
-            state = CalendarUiState.PreviewEmpty.copy(error = CalendarError(retryable = true, isNetworkError = false)),
-            onPrevMonth = {}, onNextMonth = {},
-            onDateSelect = {}, onAppointmentClick = {}, onRetry = {},
-            onAddClick = {}, onHomeClick = {},
-            onNotificationClick = {}, onProfileClick = {}
+            state = CalendarUiState.PreviewEmpty.copy(
+                error = CalendarError(
+                    retryable = true,
+                    isNetworkError = false
+                )
+            ),
+            onPrevMonth = {},
+            onNextMonth = {},
+            onDateSelect = {},
+            onAppointmentClick = {},
+            onRetry = {},
+            onAddClick = {},
+            onHomeClick = {},
+            onNotificationClick = {},
+            onProfileClick = {}
         )
     }
 }

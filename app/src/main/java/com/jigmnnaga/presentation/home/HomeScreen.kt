@@ -121,7 +121,7 @@ fun HomeScreen(
         MainHeader(
             onNotificationClick = onNotificationClick,
             onProfileClick = onProfileClick,
-            profileLabel = state.profileNickname?.firstOrNull()?.toString() ?: "나",
+            profileNickname = state.profileNickname,
             profileImageUrl = state.profileImageUrl,
             profileColorIndex = state.profileColorIndex,
             hasUnreadNotification = hasUnreadNotification,
