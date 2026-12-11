@@ -7,12 +7,14 @@ import com.jigmnnaga.domain.model.MemberArrival
 import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.MemberLocationUpdate
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOptions
 import com.jigmnnaga.domain.model.TravelResult
 import com.jigmnnaga.domain.repository.LocationRealtime
 import com.jigmnnaga.domain.repository.TravelRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -61,7 +63,11 @@ class RouteRealtimeViewModelTest {
         }
     }
 
-    private class FakeTravel : TravelRepository {
+    private class FakeTravel(
+        var locations: TravelResult<List<MemberLocationSnapshot>> = TravelResult.Success(emptyList()),
+        /** 값이 있으면 입장 시 위치 조회가 이 신호를 받을 때까지 기다린다. */
+        var gate: CompletableDeferred<Unit>? = null
+    ) : TravelRepository {
         override suspend fun registerDepartureLocation(
             appointmentId: Long, name: String, latitude: Double, longitude: Double
         ): TravelResult<Unit> = TravelResult.Success(Unit)
@@ -69,6 +75,14 @@ class RouteRealtimeViewModelTest {
         override suspend fun getTravelOptions(
             appointmentId: Long, latitude: Double, longitude: Double
         ): TravelResult<TravelOptions> = TravelResult.Success(TravelOptions())
+
+        override suspend fun getEstimatedTime(appointmentId: Long): TravelResult<TravelOptions> =
+            TravelResult.Success(TravelOptions())
+
+        override suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>> {
+            gate?.await()
+            return locations
+        }
 
         override suspend fun selectTravelMode(
             appointmentId: Long, mode: TravelMode, durationMinutes: Int
@@ -94,11 +108,14 @@ class RouteRealtimeViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun vm(state: RouteUiState = RouteSampleData.selecting.selectTransport(RouteTransport.BUS)) =
+    private fun vm(
+        state: RouteUiState = RouteSampleData.selecting.selectTransport(RouteTransport.BUS),
+        travel: FakeTravel = FakeTravel()
+    ) =
         RouteViewModel(
             initialState = state,
             appointmentId = 7L,
-            travelRepository = FakeTravel(),
+            travelRepository = travel,
             nowMillis = { now },
             locationRealtime = realtime,
             locationUpdates = { myPositions },
@@ -500,5 +517,186 @@ class RouteRealtimeViewModelTest {
 
         assertEquals(RouteMemberStatus.MOVING, vm.friend("3").status)
         assertEquals("이동 중", vm.friend("3").description)
+    }
+
+    private fun snapshot(
+        memberId: Long,
+        latitude: Double = 36.0,
+        longitude: Double = 126.0,
+        eta: MemberEtaUpdate? = null
+    ) = MemberLocationSnapshot(
+        MemberLocationUpdate(memberId, latitude, longitude, MemberDepartureStatus.DEPARTED, "2026-11-20T16:14:00"),
+        eta
+    )
+
+    @Test
+    fun `입장 시 받은 친구 위치는 이동 중으로 바꾸고 좌표를 담는다`() {
+        val vm = vm(
+            RouteSampleData.overview,
+            FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        )
+
+        val friend = vm.friend("2")
+        assertEquals(RouteMemberStatus.MOVING, friend.status)
+        assertEquals(36.0, friend.latitude!!, 0.0)
+        assertEquals(126.0, friend.longitude!!, 0.0)
+        assertEquals(RouteMemberStatus.NOT_STARTED, vm.friend("3").status)
+    }
+
+    @Test
+    fun `입장 시 받은 내 위치는 내 좌표가 없을 때만 담는다`() {
+        val vm = vm(
+            RouteSampleData.overview,
+            FakeTravel(TravelResult.Success(listOf(snapshot(1L, 36.5, 126.5))))
+        )
+
+        val me = vm.uiState.value.members.first { it.isMe }
+        assertEquals(36.5, me.latitude!!, 0.0)
+        assertEquals(126.5, me.longitude!!, 0.0)
+    }
+
+    @Test
+    fun `입장 시 받은 위치가 늦게 와도 실시간으로 먼저 받은 위치를 덮어쓰지 않는다`() {
+        val gate = CompletableDeferred<Unit>()
+        val vm = vm(
+            RouteSampleData.overview,
+            FakeTravel(TravelResult.Success(listOf(snapshot(2L, 36.0, 126.0))), gate)
+        )
+
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+        gate.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(37.5, vm.friend("2").latitude!!, 0.0)
+        assertEquals(127.0, vm.friend("2").longitude!!, 0.0)
+    }
+
+    @Test
+    fun `입장 시 위치를 받지 못해도 화면은 그대로 두고 실시간 소식은 계속 받는다`() {
+        val vm = vm(
+            RouteSampleData.overview,
+            FakeTravel(TravelResult.Failure(retryable = true))
+        )
+        val before = vm.uiState.value.members
+
+        assertEquals(before, vm.uiState.value.members)
+
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(RouteMemberStatus.MOVING, vm.friend("2").status)
+    }
+
+    @Test
+    fun `입장 시 받은 친구의 도착 예정은 친구 카드를 바꾸지 않는다`() {
+        val eta = MemberEtaUpdate(2L, "2026-11-20T16:50:00", 35, "2026-11-20T16:15:00", 0, false)
+        val vm = vm(
+            RouteSampleData.overview,
+            FakeTravel(TravelResult.Success(listOf(snapshot(2L, eta = eta))))
+        )
+
+        assertEquals("이동 중", vm.friend("2").description)
+        assertNull(vm.friend("2").transport)
+    }
+
+    // ---- 위치 공유 꺼짐 ----
+
+    @Test
+    fun `친구가 위치 공유를 직접 끄면 지도의 마커만 지우고 이동 중 상태는 그대로 둔다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(37.5, vm.friend("2").latitude!!, 0.0)
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.USER_REQUEST))
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("2").latitude)
+        assertNull(vm.friend("2").longitude)
+        assertEquals(RouteMemberStatus.MOVING, vm.friend("2").status)
+        assertFalse(vm.uiState.value.locationSharingDisabledNotice)
+    }
+
+    @Test
+    fun `친구가 설정에서 위치 공유를 끄면 마커를 지우되 내게 안내하지는 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        realtime.locations.tryEmit(location(3L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("2").latitude)
+        assertEquals(RouteMemberStatus.MOVING, vm.friend("2").status)
+        assertEquals(37.5, vm.friend("3").latitude!!, 0.0)
+        assertFalse(vm.uiState.value.locationSharingDisabledNotice)
+    }
+
+    @Test
+    fun `도착해서 끝난 공유는 도착한 자리의 마커를 지우지 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.ARRIVED))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(37.5, vm.friend("2").latitude!!, 0.0)
+    }
+
+    @Test
+    fun `서버가 설정 때문에 내 위치를 거절하면 전송을 멈추고 내 마커를 지우며 안내를 한 번만 띄운다`() {
+        val vm = vm()
+        vm.depart()
+        myPositions.tryEmit(RouteCoordinates(37.1, 127.1))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, realtime.sent.size)
+        assertEquals(37.1, vm.friend("1").latitude!!, 0.0)
+
+        realtime.errors.tryEmit(LocationShareError.SETTING_DISABLED)
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("1").latitude)
+        assertEquals(true, vm.uiState.value.locationSharingDisabledNotice)
+        now += 10_000L
+        myPositions.tryEmit(RouteCoordinates(37.2, 127.2))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, realtime.sent.size)
+
+        vm.onLocationSharingNoticeShown()
+        realtime.errors.tryEmit(LocationShareError.SETTING_DISABLED)
+        dispatcher.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.locationSharingDisabledNotice)
+    }
+
+    @Test
+    fun `내 위치 공유가 설정 때문에 끝났다는 소식을 받으면 전송을 멈추고 안내를 띄운다`() {
+        val vm = vm()
+        vm.depart()
+
+        realtime.ends.tryEmit(LocationShareEnd(1L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+        myPositions.tryEmit(RouteCoordinates(37.1, 127.1))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(true, vm.uiState.value.locationSharingDisabledNotice)
+        assertTrue(realtime.sent.isEmpty())
+        // 설정이 꺼졌어도 이동 중 상태와 화면 단계는 그대로다.
+        assertEquals(RouteStage.MOVING, vm.uiState.value.stage)
+    }
+
+    @Test
+    fun `공유가 끝난 친구의 입장 시 위치는 약속 정보가 바뀌어도 다시 그려지지 않는다`() {
+        val travel = FakeTravel(locations = TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(RouteSampleData.overview, travel)
+        assertEquals(36.0, vm.friend("2").latitude!!, 0.0)
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+        vm.onAppointmentInfoChanged(RouteSampleData.overview)
+
+        assertNull(vm.friend("2").latitude)
     }
 }

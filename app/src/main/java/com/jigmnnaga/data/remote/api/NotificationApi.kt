@@ -20,6 +20,12 @@ interface NotificationApi {
         @Query("size") size: Int
     ): Response<ApiResponse<NotificationPageDto>>
 
+    /** 안 읽은 알림 수. 홈·달력 헤더 종 아이콘의 점 배지에 쓴다. */
+    @GET("api/v1/notifications/unread-count")
+    suspend fun getUnreadCount(
+        @Header("Authorization") authorization: String?
+    ): Response<ApiResponse<NotificationCountDto>>
+
     @PATCH("api/v1/notifications/{notificationId}/read")
     suspend fun readNotification(
         @Header("Authorization") authorization: String?,

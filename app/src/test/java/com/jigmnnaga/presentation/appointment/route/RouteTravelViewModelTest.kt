@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOption
 import com.jigmnnaga.domain.model.TravelOptions
@@ -7,6 +8,7 @@ import com.jigmnnaga.domain.model.TravelRejectReason
 import com.jigmnnaga.domain.model.TravelResult
 import com.jigmnnaga.domain.model.TravelStep
 import com.jigmnnaga.domain.model.TravelStepType
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.repository.TravelRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,6 +59,7 @@ class RouteTravelViewModelTest {
         var select: TravelResult<Unit> = TravelResult.Success(Unit)
         var depart: TravelResult<Unit> = TravelResult.Success(Unit)
         var arrive: TravelResult<Unit> = TravelResult.Success(Unit)
+        var estimated: TravelResult<TravelOptions> = options
 
         override suspend fun registerDepartureLocation(
             appointmentId: Long,
@@ -75,6 +78,15 @@ class RouteTravelViewModelTest {
         ): TravelResult<TravelOptions> {
             calls += "options:$appointmentId:$latitude,$longitude"
             return options
+        }
+
+        override suspend fun getEstimatedTime(appointmentId: Long): TravelResult<TravelOptions> {
+            calls += "estimated:$appointmentId"
+            return estimated
+        }
+
+        override suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>> {
+            return TravelResult.Success(emptyList())
         }
 
         override suspend fun selectTravelMode(
@@ -528,5 +540,117 @@ class RouteTravelViewModelTest {
         val vm = vmOn("2026-11-19")
 
         assertFalse(vm.uiState.value.departureOpen)
+    }
+
+    // ---- 출발 후 다시 들어온 경우의 상태 복원 ----
+
+    /** 이미 출발했거나 도착한 뒤 약속방에 다시 들어온 화면. 경로와 이동 정보는 비어 있다. */
+    private fun restoreVm(
+        status: MemberDepartureStatus,
+        planned: RouteTransport? = RouteTransport.BUS,
+        arrivedAt: String? = null,
+        settle: Boolean = true
+    ) = RouteViewModel(
+        initialState = RouteSampleData.overview.copy(
+            options = emptyList(),
+            moving = null,
+            myDepartureStatus = status,
+            myPlannedTransport = planned,
+            myArrivedAt = arrivedAt
+        ),
+        appointmentId = 7L,
+        travelRepository = travel,
+        nowMillis = { now },
+        movingTickMillis = 30_000L
+    ).also { if (settle) dispatcher.scheduler.runCurrent() }
+
+    @Test
+    fun `이미 출발했으면 출발 위치를 다시 등록하지 않고 내 이동수단 경로로 이동 중 화면을 연다`() {
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED, RouteTransport.BUS)
+
+        assertEquals(listOf("estimated:7"), travel.calls)
+        val state = vm.uiState.value
+        assertEquals(RouteStage.MOVING, state.stage)
+        assertEquals(RouteTransport.BUS, state.selectedTransport)
+        assertEquals(RouteTransport.BUS, state.moving?.myTransport)
+        assertEquals(RouteRequestStatus.IDLE, state.restoreStatus)
+        val me = state.members.single { it.isMe }
+        assertEquals(RouteMemberStatus.MOVING, me.status)
+        assertEquals(RouteTransport.BUS, me.transport)
+    }
+
+    @Test
+    fun `이동수단을 모르면 받은 첫 경로로 이동 중 화면을 연다`() {
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED, planned = null)
+
+        assertEquals(RouteStage.MOVING, vm.uiState.value.stage)
+        assertEquals(RouteTransport.BUS, vm.uiState.value.moving?.myTransport)
+    }
+
+    @Test
+    fun `이미 도착했으면 도착 완료 화면을 연다`() {
+        val vm = restoreVm(MemberDepartureStatus.ARRIVED, arrivedAt = "2026-11-20T16:10:00")
+
+        val state = vm.uiState.value
+        assertEquals(RouteStage.MOVING, state.stage)
+        assertEquals(true, state.moving?.hasArrived)
+        assertEquals(RouteMemberStatus.ARRIVED, state.members.single { it.isMe }.status)
+        assertTrue(state.destinationEstimateTitle.startsWith("도착 완료"))
+    }
+
+    @Test
+    fun `출발 전이면 복원하지 않고 서버도 부르지 않는다`() {
+        val vm = restoreVm(MemberDepartureStatus.BEFORE_DEPARTURE)
+
+        assertTrue(travel.calls.isEmpty())
+        assertEquals(RouteStage.OVERVIEW, vm.uiState.value.stage)
+        assertEquals(RouteRequestStatus.IDLE, vm.uiState.value.restoreStatus)
+    }
+
+    @Test
+    fun `경로 조회에 실패하면 경로 선택 화면 대신 내 카드에 안내를 보여 준다`() {
+        travel.estimated = TravelResult.Failure(retryable = true)
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED)
+
+        val state = vm.uiState.value
+        assertEquals(RouteStage.OVERVIEW, state.stage)
+        assertEquals(RouteRequestStatus.FAILED, state.restoreStatus)
+        val me = state.members.single { it.isMe }
+        assertEquals(RouteMemberStatus.MOVING, me.status)
+        assertEquals(RouteTravelLabels().restoreFailed, me.description)
+    }
+
+    @Test
+    fun `내가 고른 이동수단의 경로가 없으면 다른 수단으로 바꾸지 않고 실패로 둔다`() {
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED, RouteTransport.SUBWAY)
+
+        assertEquals(RouteRequestStatus.FAILED, vm.uiState.value.restoreStatus)
+        assertEquals(RouteStage.OVERVIEW, vm.uiState.value.stage)
+    }
+
+    @Test
+    fun `복원에 실패한 뒤 내 카드를 누르면 경로 선택 대신 다시 시도하고 성공하면 이동 중이 된다`() {
+        travel.estimated = TravelResult.Failure(retryable = true)
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED)
+
+        travel.estimated = TravelResult.Success(sampleOptions)
+        vm.onMyCardClick()
+        assertEquals(RouteStage.OVERVIEW, vm.uiState.value.stage)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf("estimated:7", "estimated:7"), travel.calls)
+        assertEquals(RouteStage.MOVING, vm.uiState.value.stage)
+    }
+
+    @Test
+    fun `이미 출발한 상태에서 복원 중에 내 카드를 눌러도 경로 선택 화면이 열리지 않는다`() {
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED, settle = false)
+        assertEquals(RouteRequestStatus.LOADING, vm.uiState.value.restoreStatus)
+
+        vm.onMyCardClick()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf("estimated:7"), travel.calls)
+        assertEquals(RouteStage.MOVING, vm.uiState.value.stage)
     }
 }

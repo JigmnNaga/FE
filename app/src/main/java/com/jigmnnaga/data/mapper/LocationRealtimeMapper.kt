@@ -45,6 +45,7 @@ internal fun LocationSharingEndedDto.toDomain() = LocationShareEnd(
     reason = when (reason) {
         "ARRIVED" -> LocationShareEndReason.ARRIVED
         "USER_REQUEST" -> LocationShareEndReason.USER_REQUEST
+        "SETTING_DISABLED" -> LocationShareEndReason.SETTING_DISABLED
         else -> LocationShareEndReason.UNKNOWN
     },
     endedAt = endedAt
@@ -54,6 +55,7 @@ internal fun LocationSharingEndedDto.toDomain() = LocationShareEnd(
 internal fun locationShareErrorOf(code: String?): LocationShareError? = when (code) {
     "NOT_DEPARTED" -> LocationShareError.NOT_DEPARTED
     "LOCATION_SHARING_STOPPED" -> LocationShareError.SHARING_STOPPED
+    "LOCATION_SHARING_DISABLED_BY_SETTING" -> LocationShareError.SETTING_DISABLED
     "LOCATION_UPDATE_TOO_FREQUENT" -> LocationShareError.TOO_FREQUENT
     "NOT_APPOINTMENT_PARTICIPANT", "APPOINTMENT_CANCELED", "TRAVEL_DESTINATION_NOT_CONFIRMED" -> LocationShareError.OTHER
     else -> null

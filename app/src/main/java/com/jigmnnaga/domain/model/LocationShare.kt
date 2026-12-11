@@ -34,7 +34,8 @@ data class MemberArrival(
     val arrivedAt: String? = null
 )
 
-enum class LocationShareEndReason { ARRIVED, USER_REQUEST, UNKNOWN }
+/** [SETTING_DISABLED]는 마이페이지에서 위치 공유를 끄거나 공유 범위를 "공유 안 함"으로 바꿔 끝났다는 뜻이다. */
+enum class LocationShareEndReason { ARRIVED, USER_REQUEST, SETTING_DISABLED, UNKNOWN }
 
 /** 멤버의 위치 공유가 끝났다. */
 data class LocationShareEnd(
@@ -51,9 +52,22 @@ enum class LocationShareError {
     /** 이 약속의 위치 공유가 꺼져 있다. */
     SHARING_STOPPED,
 
+    /** 마이페이지에서 위치 공유를 끄거나 공유 범위를 "공유 안 함"으로 두어 서버가 거절했다. */
+    SETTING_DISABLED,
+
     /** 1초 안에 다시 보냈다. 다음 갱신에서 자연히 해소된다. */
     TOO_FREQUENT,
 
     /** 그 밖의 이유(참여자가 아니거나 약속이 취소됨, 좌표 오류 등). */
     OTHER
 }
+
+/**
+ * 약속방에 들어올 때 서버에서 한 번 받는 참여자의 최신 위치와 도착 예정.
+ * 서버는 출발했고 위치 공유 중인 참여자만 보내므로 [location]의 출발 상태는 항상 [MemberDepartureStatus.DEPARTED]다.
+ * 도착 예정이 아직 계산되지 않았으면 [eta]는 null이다.
+ */
+data class MemberLocationSnapshot(
+    val location: MemberLocationUpdate,
+    val eta: MemberEtaUpdate? = null
+)

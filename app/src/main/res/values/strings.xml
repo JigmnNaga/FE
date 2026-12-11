@@ -14,6 +14,8 @@
     <string name="app_logo_mark_description">지금 나가 로고</string>
     <string name="app_logo_text_description">지금 나가</string>
     <string name="notification_description">알림</string>
+    <string name="notification_unread_description">알림, 안 읽은 알림이 있어요</string>
+    <string name="notification_unread_item_description">안 읽은 알림</string>
     <string name="profile_description">프로필</string>
     <string name="back_description">뒤로가기</string>
     <string name="schedule_description">일정</string>
@@ -79,9 +81,8 @@
     <string name="appointment_deadline_helper">응답 기한은 첫 약속 후보일(%1$s) 당일까지 선택할 수 있어요.</string>
     <string name="appointment_deadline_until">%1$s까지</string>
     <string name="appointment_deadline_custom_hint">날짜 선택</string>
-    <string name="appointment_deadline_sheet_title">응답 기한 날짜 선택</string>
-    <string name="appointment_deadline_sheet_range">%1$s~%2$s만 선택할 수 있어요.</string>
-    <string name="appointment_deadline_sheet_first_date">• 선택한 날 23:59까지 응답을 받을 수 있어요.</string>
+    <string name="appointment_deadline_range">%1$s~%2$s만 선택할 수 있어요.</string>
+    <string name="appointment_deadline_first_date">• 선택한 날 23:59까지 응답을 받을 수 있어요.</string>
     <string name="appointment_summary_deadline">응답 기한</string>
     <string name="appointment_invite_link_helper">약속방에서도 초대 링크를 다시 공유할 수 있어요.</string>
     <string name="appointment_create_button">약속방 생성</string>
@@ -440,17 +441,9 @@
     <string name="appointment_room_departure_unavailable">출발 알림 서버가 아직 연결되지 않아 알림을 보내지 않았습니다.</string>
     <string name="host_confirmation_api_unavailable">약속 확정 서버가 아직 연결되지 않아 확정하지 않았습니다. 선택한 내용은 그대로 남아 있습니다.</string>
     <string name="notification_screen_title">알림</string>
-    <string name="notification_screen_tab_invite">초대</string>
-    <string name="notification_screen_tab_activity">활동</string>
-    <string name="notification_screen_invited_by">%1$s이(가) 초대했어요</string>
-    <string name="notification_screen_unconfirmed">미확인</string>
-    <string name="notification_screen_confirm">확인하기</string>
-    <string name="notification_screen_invite_handled">이미 처리된 초대예요</string>
     <string name="notification_screen_empty">아직 알림이 없어요</string>
     <string name="notification_screen_error">알림을 불러오지 못했어요</string>
     <string name="notification_screen_retry">다시 시도</string>
-    <string name="notification_screen_invited_fallback">약속에 초대했어요</string>
-    <string name="notification_screen_invite_avatar_fallback">?</string>
     <string name="invite_code_title">초대 코드 입력</string>
     <string name="invite_code_heading">초대 코드를 입력해 주세요</string>
     <string name="invite_code_description">친구에게 받은 초대 코드를 입력하면\n약속에 참여할 수 있어요.</string>
@@ -683,6 +676,7 @@
     <string name="route_options_failed_title">이동 경로를 불러오지 못했어요</string>
     <string name="route_options_failed_body">네트워크 상태를 확인하고 다시 시도해 주세요.</string>
     <string name="route_options_retry">다시 시도</string>
+    <string name="route_location_sharing_disabled">마이페이지에서 위치 공유를 꺼 두어 위치를 공유할 수 없습니다.</string>
     <string name="route_estimate_loading">경로 확인 중…</string>
     <string name="route_estimate_unknown">도착 예정 시간 확인 불가</string>
     <string name="route_estimate_meeting">약속 %1$s</string>

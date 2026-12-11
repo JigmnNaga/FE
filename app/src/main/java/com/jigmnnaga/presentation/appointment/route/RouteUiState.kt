@@ -1,5 +1,7 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import com.jigmnnaga.domain.model.MemberDepartureStatus
+
 /** 이동수단. 경로 옵션 한 줄과 지도 위 배지가 같은 값을 쓴다. */
 enum class RouteTransport { BUS, SUBWAY, TAXI }
 
@@ -41,7 +43,9 @@ data class RouteOptionUiState(
     /** 약속 이동 단계의 구간 목록을 출발 시각 기준으로 다시 만들 때 쓰는 서버 구간과 이름. */
     val travelSteps: List<com.jigmnnaga.domain.model.TravelStep> = emptyList(),
     val startName: String? = null,
-    val destinationName: String? = null
+    val destinationName: String? = null,
+    /** 서버가 알려 준 대표 경로의 좌표. 지도에 경로선으로 그린다. 없으면 선을 그리지 않는다. */
+    val path: List<com.jigmnnaga.domain.model.TravelCoordinate> = emptyList()
 )
 
 enum class RouteMemberStatus { NOT_STARTED, MOVING, ARRIVED }
@@ -137,6 +141,9 @@ data class RouteUiState(
     val appointmentTitle: String = "",
     val memberSummary: String = "",
     val destinationName: String = "",
+    /** 약속 장소 좌표. 세부 장소가 있으면 그 좌표, 없으면 확정된 장소 좌표다. 서버가 주지 않으면 null이다. */
+    val destinationLatitude: Double? = null,
+    val destinationLongitude: Double? = null,
     val stage: RouteStage = RouteStage.OVERVIEW,
     val meetingTimeLabel: String = "",
     val meetingTimeNote: String = "",
@@ -161,8 +168,23 @@ data class RouteUiState(
     /** 약속이 확정된 날짜(`yyyy-MM-dd`). 알 수 없으면 null이다. */
     val meetingDate: String? = null,
     /** 오늘이 약속 당일이라 "지금 출발하기"를 누를 수 있는지. 약속 날짜를 모르면 막지 않는다. */
-    val departureOpen: Boolean = true
+    val departureOpen: Boolean = true,
+    /** 약속 상세가 알려 준 내 출발 상태. 이미 출발했거나 도착했으면 화면을 열 때 그 상태로 되돌린다. */
+    val myDepartureStatus: MemberDepartureStatus = MemberDepartureStatus.UNKNOWN,
+    /** 약속 상세가 알려 준 내가 고른 이동수단. 출발 상태를 되돌릴 때 이 수단의 경로를 쓴다. */
+    val myPlannedTransport: RouteTransport? = null,
+    /** 내가 도착한 시각(서버 문자열). 도착 상태를 되돌릴 때 쓴다. */
+    val myArrivedAt: String? = null,
+    /** 출발 후 다시 들어왔을 때 내 이동 경로를 되돌리는 요청 상태. */
+    val restoreStatus: RouteRequestStatus = RouteRequestStatus.IDLE,
+    /** 마이페이지에서 위치 공유를 꺼 두어 내 위치를 보내지 못한다는 안내를 한 번 보여 줘야 하는지. */
+    val locationSharingDisabledNotice: Boolean = false
 ) {
+    /** 이미 출발했거나 도착해서 내 이동 상태를 되돌려야 하는지. */
+    val needsRestore: Boolean
+        get() = stage == RouteStage.OVERVIEW &&
+            (myDepartureStatus == MemberDepartureStatus.DEPARTED || myDepartureStatus == MemberDepartureStatus.ARRIVED)
+
     /**
      * 위치 권한 없음 화면(COM-003-03)을 보여 줄지. 실시간 위치 공유가 이어지는 이동 중에만 해당하며,
      * 도착한 뒤에는 위치를 더 보내지 않으므로 권한이 없어도 보여 주지 않는다.
@@ -172,6 +194,14 @@ data class RouteUiState(
 
     val selectedOption: RouteOptionUiState?
         get() = options.firstOrNull { it.transport == selectedTransport }
+
+    /** 지도에 경로선을 그릴 옵션. 이동 중에는 고른 이동수단, 선택 단계에서는 펼친 옵션, 고른 옵션, 첫 옵션 순서로 쓴다. */
+    val mapRouteOption: RouteOptionUiState?
+        get() = if (stage == RouteStage.MOVING) {
+            selectedOption
+        } else {
+            options.firstOrNull { it.transport == expandedTransport } ?: selectedOption ?: options.firstOrNull()
+        }
 
     /**
      * 경로 선택 단계에서 "지금 출발하기"를 누를 수 있는지. 이동수단을 골라야 하고 이동 정보가 있어야 한다.
@@ -264,9 +294,17 @@ data class RouteUiState(
      * 내 멤버 카드는 이동 중으로 바꾸고, 선택 단계에서 열어 둔 상세는 접는다.
      */
     fun departed(moving: RouteMovingUiState): RouteUiState =
-        if (stage == RouteStage.SELECT) {
+        if (stage == RouteStage.SELECT) restored(moving) else this
+
+    /**
+     * 출발한 뒤 다시 들어온 경우를 포함해, 어느 단계에서든 약속 이동 단계로 넘어간다.
+     * 내 멤버 카드는 이동 중으로 바꾸고, 선택 단계에서 열어 둔 상세는 접는다.
+     */
+    fun restored(moving: RouteMovingUiState): RouteUiState =
+        if (stage != RouteStage.MOVING) {
             copy(
                 stage = RouteStage.MOVING,
+                restoreStatus = RouteRequestStatus.IDLE,
                 expandedTransport = null,
                 moving = moving,
                 actionStatus = RouteRequestStatus.IDLE,

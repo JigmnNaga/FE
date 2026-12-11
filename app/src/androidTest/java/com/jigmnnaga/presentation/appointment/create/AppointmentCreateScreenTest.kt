@@ -316,7 +316,6 @@ class AppointmentCreateScreenTest {
             "appointment-date-${today.get(java.util.Calendar.YEAR)}-" +
                 "${today.get(java.util.Calendar.MONTH) + 1}-${today.get(java.util.Calendar.DAY_OF_MONTH)}"
         ).performClick()
-        composeRule.onNodeWithTag("appointment-deadline-sheet-confirm").performClick()
         composeRule.onNodeWithTag("appointment-next").assertIsEnabled()
     }
 
@@ -353,7 +352,6 @@ class AppointmentCreateScreenTest {
         composeRule.onNodeWithTag("appointment-next").assertIsNotEnabled()
         composeRule.onNodeWithTag("appointment-deadline-custom_date").performClick()
         composeRule.onNodeWithTag("appointment-date-$year-$month-$day").performClick()
-        composeRule.onNodeWithTag("appointment-deadline-sheet-confirm").performClick()
         composeRule.onNodeWithTag("appointment-next").assertIsEnabled()
     }
 

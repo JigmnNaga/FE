@@ -90,6 +90,7 @@ fun HomeScreen(
     onRetry: () -> Unit,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    hasUnreadNotification: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     // rememberPullToRefreshState는 조건부 반환보다 먼저 호출해야 composition 순서가 일정하다.
@@ -123,6 +124,7 @@ fun HomeScreen(
             profileNickname = state.profileNickname,
             profileImageUrl = state.profileImageUrl,
             profileColorIndex = state.profileColorIndex,
+            hasUnreadNotification = hasUnreadNotification,
             modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
         )
 

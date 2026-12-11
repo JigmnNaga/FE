@@ -3,12 +3,14 @@ package com.jigmnnaga.presentation.appointment.route
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.LocationShareEnd
+import com.jigmnnaga.domain.model.LocationShareEndReason
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
 import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationResult
+import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.MemberLocationUpdate
 import com.jigmnnaga.domain.model.PlaceSearchPage
 import com.jigmnnaga.domain.model.PlaceSearchResult
@@ -77,13 +79,81 @@ class RouteViewModel(
     private var serverArrivalMillis: Long? = null
     private var shareJob: Job? = null
     private val realtimeJobs = mutableListOf<Job>()
+    private var locationSnapshot: List<MemberLocationSnapshot> = emptyList()
     private var lastSentMillis: Long? = null
     private val myMemberId: String? = initialState.members.firstOrNull { it.isMe }?.id
+
+    private var restoreJob: Job? = null
+    private var sharingDisabledNoticed = false
 
     init {
         refreshDepartureOpen()
         startRealtime()
+        loadLocationSnapshot()
+        restoreMyMovement()
     }
+
+    /**
+     * 이미 출발했거나 도착한 뒤 약속방에 다시 들어왔을 때 내 이동 상태를 되돌린다.
+     * 서버가 내 출발 위치로 계산한 이동수단별 경로를 받아, 내가 고른 이동수단의 경로로 이동 중(또는 도착 완료) 화면을 만든다.
+     * 출발 위치를 다시 등록하지 않으므로 서버가 출발 위치 변경을 거절(409)하지 않는다.
+     * 서버가 출발 시각을 알려 주지 않아 이동 중 남은 시간은 지금을 기준으로 한 근사값이며, 실시간 도착 예정을 받으면 정확해진다.
+     * 실패하면 내 카드에 안내를 보여 주고, 카드를 누르면 다시 시도한다.
+     */
+    private fun restoreMyMovement() {
+        val repository = travelRepository ?: return
+        val start = _uiState.value
+        if (!start.needsRestore) return
+        restoreJob?.cancel()
+        _uiState.update { it.copy(restoreStatus = RouteRequestStatus.LOADING).withMyCardNote(travelLabels.restoreLoading) }
+        restoreJob = viewModelScope.launch {
+            val found = (repository.getEstimatedTime(appointmentId) as? TravelResult.Success)?.value
+            val options = found?.toRouteOptions(null, travelLabels).orEmpty()
+            val planned = start.myPlannedTransport
+            val option = if (planned != null) options.firstOrNull { it.transport == planned } else options.firstOrNull()
+            if (found == null || option == null) {
+                _uiState.update { it.copy(restoreStatus = RouteRequestStatus.FAILED).withMyCardNote(travelLabels.restoreFailed) }
+                return@launch
+            }
+            val now = nowMillis()
+            appointmentMillis = RouteTime.parseServer(found.appointmentDateTime)
+            departedAtMillis = now
+            movingOption = option
+            serverArrivalMillis = null
+            _uiState.update {
+                it.copy(options = options, selectedTransport = option.transport)
+                    .restored(option.toMoving(now, now, travelLabels))
+            }
+            if (start.myDepartureStatus == MemberDepartureStatus.ARRIVED) {
+                applyMyArrival(RouteTime.parseServer(start.myArrivedAt) ?: now)
+            } else {
+                startMovingTicker()
+                startLocationSharing()
+            }
+            // 입장 시 받아 둔 내 도착 예정이 있으면 이제 반영한다.
+            applyLocationSnapshot()
+        }
+    }
+
+    /** 복원 중이거나 복원에 실패한 동안 내 카드에 보여 줄 한 줄. 상태 칩은 이미 출발한 상태에 맞춰 둔다. */
+    private fun RouteUiState.withMyCardNote(note: String): RouteUiState = copy(
+        members = members.map { member ->
+            if (member.isMe) {
+                member.copy(
+                    status = if (myDepartureStatus == MemberDepartureStatus.ARRIVED) {
+                        RouteMemberStatus.ARRIVED
+                    } else {
+                        RouteMemberStatus.MOVING
+                    },
+                    statusLabel = null,
+                    description = note,
+                    transport = myPlannedTransport
+                )
+            } else {
+                member
+            }
+        }
+    )
 
     /** 오늘이 약속 당일인지 다시 확인해 "지금 출발하기"를 열거나 닫는다. 약속 날짜를 모르면 열어 둔다. */
     private fun refreshDepartureOpen() {
@@ -109,12 +179,16 @@ class RouteViewModel(
                 appointmentTitle = latest.appointmentTitle,
                 memberSummary = latest.memberSummary,
                 destinationName = latest.destinationName,
+                destinationLatitude = latest.destinationLatitude,
+                destinationLongitude = latest.destinationLongitude,
                 meetingTimeLabel = latest.meetingTimeLabel,
                 meetingDate = latest.meetingDate,
                 members = mergeMembers(state.members, latest.members)
             )
         }
         refreshDepartureOpen()
+        // 멤버 목록이 늦게 채워진 경우를 위해 이미 받아 둔 입장 시 위치를 다시 맞춘다.
+        applyLocationSnapshot()
         if (meetingChanged) {
             val state = _uiState.value
             val start = state.startLocation
@@ -124,6 +198,12 @@ class RouteViewModel(
 
     /** 초기화면에서 내 카드를 눌렀을 때. */
     fun onMyCardClick() {
+        // 이미 출발한 상태면 경로를 새로 고르지 않는다. 복원에 실패했을 때만 눌러서 다시 시도한다.
+        val current = _uiState.value
+        if (current.needsRestore && travelRepository != null) {
+            if (current.restoreStatus == RouteRequestStatus.FAILED) restoreMyMovement()
+            return
+        }
         refreshDepartureOpen()
         _uiState.update { it.openRouteSelection() }
     }
@@ -272,6 +352,14 @@ class RouteViewModel(
                 if (last == null || now - last >= locationSendIntervalMillis) {
                     lastSentMillis = now
                     realtime.sendLocation(appointmentId, coordinates.latitude, coordinates.longitude)
+                    // 서버는 내 위치를 나에게 돌려주지 않아서, 지도에 내 마커를 그리려고 보낸 위치를 내 카드에 적어 둔다.
+                    _uiState.update { state ->
+                        state.copy(
+                            members = state.members.map {
+                                if (it.isMe) it.copy(latitude = coordinates.latitude, longitude = coordinates.longitude) else it
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -302,19 +390,64 @@ class RouteViewModel(
 
     private fun isMe(memberId: Long): Boolean = myMemberId != null && myMemberId == memberId.toString()
 
+    /**
+     * 약속방에 들어올 때 한 번 서버에서 받아 지도에 바로 그린다. 실패해도 실시간 소식으로 이어서 받으므로 따로 알리지 않는다.
+     * 받은 값은 멤버 목록이 늦게 채워져도 다시 맞출 수 있게 보관한다.
+     */
+    private fun loadLocationSnapshot() {
+        val repository = travelRepository ?: return
+        viewModelScope.launch {
+            val result = repository.getLocations(appointmentId)
+            if (result is TravelResult.Success) {
+                locationSnapshot = result.value
+                applyLocationSnapshot()
+            }
+        }
+    }
+
+    /**
+     * 입장 시 받은 위치를 반영한다. 이미 실시간으로 더 새 위치를 받은 멤버(좌표가 있는 멤버)는 건드리지 않는다.
+     * 내 도착 예정은 이동 중일 때만 반영된다([onEtaUpdate]).
+     */
+    private fun applyLocationSnapshot() {
+        locationSnapshot.forEach { snapshot ->
+            val update = snapshot.location
+            _uiState.update { state ->
+                if (isMe(update.memberId)) {
+                    state.copy(
+                        members = state.members.map { member ->
+                            if (member.isMe && member.latitude == null && member.longitude == null) {
+                                member.copy(latitude = update.latitude, longitude = update.longitude)
+                            } else {
+                                member
+                            }
+                        }
+                    )
+                } else {
+                    state.updateFriend(update.memberId.toString()) { member ->
+                        if (member.latitude != null && member.longitude != null) member else member.locatedBy(update)
+                    }
+                }
+            }
+            snapshot.eta?.let(::onEtaUpdate)
+        }
+    }
+
     /** 친구의 위치 소식. 이동 중이면 이동수단과 함께 "이동 중"으로, 도착했으면 "도착 완료"로 바꾼다. */
     private fun onLocationUpdate(update: MemberLocationUpdate) {
         if (isMe(update.memberId)) return
         _uiState.update { state ->
-            state.updateFriend(update.memberId.toString()) { member ->
-                val located = member.copy(latitude = update.latitude, longitude = update.longitude)
-                when {
-                    member.status == RouteMemberStatus.ARRIVED -> located
-                    update.departureStatus == MemberDepartureStatus.DEPARTED -> located.asMoving(travelLabels)
-                    update.departureStatus == MemberDepartureStatus.ARRIVED -> located.asArrived(travelLabels)
-                    else -> located
-                }
-            }
+            state.updateFriend(update.memberId.toString()) { member -> member.locatedBy(update) }
+        }
+    }
+
+    private fun RouteMemberUiState.locatedBy(update: MemberLocationUpdate): RouteMemberUiState {
+        val located = copy(latitude = update.latitude, longitude = update.longitude)
+        return when {
+            status == RouteMemberStatus.ARRIVED -> located
+            update.departureStatus == MemberDepartureStatus.DEPARTED -> located.asMoving(travelLabels)
+            update.departureStatus == MemberDepartureStatus.ARRIVED -> located.asArrived(travelLabels)
+            else -> located
         }
     }
 
@@ -358,12 +491,50 @@ class RouteViewModel(
 
     /** 내 위치 공유가 끝났으면(직접 껐거나 도착) 더 보내지 않는다. 친구의 공유 종료는 마지막 상태를 그대로 둔다. */
     private fun onSharingEnd(end: LocationShareEnd) {
-        if (isMe(end.memberId)) stopLocationSharing()
+        val mine = isMe(end.memberId)
+        if (mine) stopLocationSharing()
+        when (end.reason) {
+            // 위치 공유를 직접 끄거나 설정에서 꺼서 끝났다. 그 멤버의 마커를 지도에서 지운다.
+            LocationShareEndReason.USER_REQUEST -> removeMarker(end.memberId)
+            LocationShareEndReason.SETTING_DISABLED -> {
+                removeMarker(end.memberId)
+                if (mine) showSharingDisabledNotice()
+            }
+            // 도착해서 끝난 경우는 도착한 자리를 그대로 둔다.
+            LocationShareEndReason.ARRIVED, LocationShareEndReason.UNKNOWN -> Unit
+        }
     }
+
+    /** 멤버의 마지막 위치를 지워 지도에서 마커를 없앤다. 이동 상태와 카드는 그대로 두고, 입장 시 받아 둔 위치도 함께 뺀다. */
+    private fun removeMarker(memberId: Long) {
+        locationSnapshot = locationSnapshot.filterNot { it.location.memberId == memberId }
+        _uiState.update { state ->
+            state.copy(
+                members = state.members.map { member ->
+                    if (member.id == memberId.toString()) member.copy(latitude = null, longitude = null) else member
+                }
+            )
+        }
+    }
+
+    /** 마이페이지 설정 때문에 내 위치를 보낼 수 없다는 안내를 화면에 한 번 보여 주도록 표시한다. */
+    private fun showSharingDisabledNotice() {
+        if (sharingDisabledNoticed) return
+        sharingDisabledNoticed = true
+        _uiState.update { it.copy(locationSharingDisabledNotice = true) }
+    }
+
+    /** 위치 공유 꺼짐 안내를 화면에 보여 주었다. */
+    fun onLocationSharingNoticeShown() = _uiState.update { it.copy(locationSharingDisabledNotice = false) }
 
     /** 서버가 내 위치를 거절했을 때. 너무 자주 보낸 경우와 출발 전 오류는 다음 갱신에서 풀리므로 계속 보낸다. */
     private fun onShareError(error: LocationShareError) {
         when (error) {
+            LocationShareError.SETTING_DISABLED -> {
+                stopLocationSharing()
+                _uiState.value.members.firstOrNull { it.isMe }?.id?.toLongOrNull()?.let(::removeMarker)
+                showSharingDisabledNotice()
+            }
             LocationShareError.SHARING_STOPPED, LocationShareError.OTHER -> stopLocationSharing()
             LocationShareError.NOT_DEPARTED, LocationShareError.TOO_FREQUENT -> Unit
         }

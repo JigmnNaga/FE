@@ -32,26 +32,22 @@ class NotificationUiMapperTest {
     }
 
     @Test
-    fun `초대 알림은 초대한 사람과 약속명을 문구에서 뽑고 읽음 여부로 상태를 정한다`() {
+    fun `초대 알림도 다른 알림과 같은 줄 모양으로 바뀐다`() {
         val item = notification(
             type = NotificationType.INVITED,
             title = "태양님이 '금요일 저녁 모임' 약속에 초대했어요"
-        ).toInviteItem(now)
-        assertEquals("태양", item.inviterName)
-        assertEquals("금요일 저녁 모임", item.appointmentTitle)
-        assertEquals("5분 전", item.metaLabel)
-        assertEquals(InviteNotificationStatus.PENDING, item.status)
+        ).toActivityItem(now)
+        assertEquals(ActivityNotificationType.INVITED, item.type)
+        assertEquals("태양님이 '금요일 저녁 모임' 약속에 초대했어요", item.message)
+        assertEquals("금요일 저녁 모임 · 5분 전", item.subtitle)
+        assertEquals(true, item.unread)
         assertEquals(9L, item.appointmentId)
-
-        val read = notification(type = NotificationType.INVITED, title = "x", read = true).toInviteItem(now)
-        assertEquals(InviteNotificationStatus.HANDLED, read.status)
     }
 
     @Test
-    fun `문구 형식이 달라도 제목을 약속명으로 쓰고 이름은 비운다`() {
-        val item = notification(type = NotificationType.INVITED, title = "초대가 왔어요").toInviteItem(now)
-        assertEquals("", item.inviterName)
-        assertEquals("초대가 왔어요", item.appointmentTitle)
+    fun `읽은 초대 알림은 안 읽음 표시가 꺼진다`() {
+        val item = notification(type = NotificationType.INVITED, title = "x", read = true).toActivityItem(now)
+        assertEquals(false, item.unread)
     }
 
     @Test
@@ -72,13 +68,20 @@ class NotificationUiMapperTest {
     }
 
     @Test
-    fun `초대는 초대 탭, 나머지는 활동 탭으로 나뉜다`() {
-        val (invites, activities) = listOf(
-            notification(id = 1, type = NotificationType.INVITED, title = "a"),
-            notification(id = 2, type = NotificationType.APPOINTMENT_CONFIRMED, title = "b")
-        ).toTabItems(now)
-        assertEquals(listOf(1L), invites.map { it.id })
-        assertEquals(listOf(2L), activities.map { it.id })
+    fun `활동 알림은 읽지 않았으면 안 읽음 표시가 켜진다`() {
+        assertEquals(true, notification(type = NotificationType.KICKED, read = false).toActivityItem(now).unread)
+        assertEquals(false, notification(type = NotificationType.KICKED, read = true).toActivityItem(now).unread)
+    }
+
+    @Test
+    fun `초대와 다른 알림을 탭 없이 받은 순서 그대로 한 목록에 담는다`() {
+        val items = listOf(
+            notification(id = 3, type = NotificationType.APPOINTMENT_CONFIRMED, title = "b"),
+            notification(id = 2, type = NotificationType.INVITED, title = "a"),
+            notification(id = 1, type = NotificationType.KICKED, title = "c")
+        ).toItems(now)
+        assertEquals(listOf(3L, 2L, 1L), items.map { it.id })
+        assertEquals(ActivityNotificationType.INVITED, items[1].type)
     }
 
     @Test

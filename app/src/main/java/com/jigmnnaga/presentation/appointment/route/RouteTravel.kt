@@ -81,7 +81,9 @@ data class RouteTravelLabels(
     val friendMovingSubway: String = "지하철로 이동 중",
     val friendMovingTaxi: String = "택시로 이동 중",
     val friendMoving: String = "이동 중",
-    val friendArrived: String = "도착 완료"
+    val friendArrived: String = "도착 완료",
+    val restoreLoading: String = "이동 경로를 확인하고 있어요",
+    val restoreFailed: String = "이동 경로를 불러오지 못했어요. 눌러서 다시 시도해 주세요."
 ) {
     fun friendMovingText(transport: RouteTransport?): String = when (transport) {
         RouteTransport.BUS -> friendMovingBus
@@ -198,7 +200,8 @@ private fun TravelOption.toRouteOption(
         estimateNote = estimateNote(appointmentMillis, gap, labels),
         travelSteps = steps,
         startName = startName,
-        destinationName = destinationName
+        destinationName = destinationName,
+        path = path
     )
 }
 

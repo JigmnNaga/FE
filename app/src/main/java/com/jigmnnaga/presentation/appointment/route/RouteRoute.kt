@@ -4,7 +4,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,7 +33,8 @@ import com.jigmnnaga.presentation.common.error.ErrorType
  * 약속방 "지도·현황" 탭에 들어가는 이동 경로 내용([RouteBody])과 [RouteViewModel]을 연결한다.
  * 헤더와 "채팅 / 지도·현황" 탭은 약속방이 그리므로 여기서는 본문만 그린다.
  * 뒤로 가기는 경로 선택 단계에서 초기화면으로만 돌아가고, 그 밖의 단계에서는 약속방의 기본 동작을 따른다.
- * 지도 SDK는 아직 이 화면에 붙지 않아서 "내 위치로 지도 이동"은 아무 일도 하지 않는다.
+ * 지도는 [RouteMap]이 카카오맵으로 그리고, "내 위치로 지도 이동"도 [RouteMap] 안에서 처리한다.
+ * [onMyLocationClick]은 버튼을 눌렀다는 알림만 받는다.
  */
 @Composable
 fun RouteRoute(
@@ -56,25 +65,43 @@ fun RouteRoute(
         if (result.values.any { it }) viewModel.requestCurrentLocation() else viewModel.onCurrentLocationPermissionDenied()
     }
 
-    if (state.needsLocationPermission) {
-        ErrorScreen(
-            type = ErrorType.LocationPermission,
-            onActionClick = { context.openAppSettings() },
-            modifier = modifier
+    // 마이페이지에서 위치 공유를 꺼 두어 내 위치를 보내지 못할 때 한 번 알린다.
+    val snackbarHostState = remember { SnackbarHostState() }
+    val sharingDisabledMessage = stringResource(R.string.route_location_sharing_disabled)
+    LaunchedEffect(state.locationSharingDisabledNotice) {
+        if (state.locationSharingDisabledNotice) {
+            snackbarHostState.showSnackbar(sharingDisabledMessage)
+            viewModel.onLocationSharingNoticeShown()
+        }
+    }
+
+    Box(modifier = modifier) {
+        if (state.needsLocationPermission) {
+            ErrorScreen(
+                type = ErrorType.LocationPermission,
+                onActionClick = { context.openAppSettings() },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else RouteBody(
+            state = state,
+            onMyCardClick = viewModel::onMyCardClick,
+            onSelectTransport = viewModel::onSelectTransport,
+            onToggleOption = viewModel::onToggleOption,
+            onStartMoving = viewModel::onStartMoving,
+            onToggleMyRoute = viewModel::onToggleMyRoute,
+            onArrive = viewModel::onArrive,
+            onMyLocationClick = {},
+            modifier = Modifier.fillMaxSize(),
+            onOpenStartPicker = viewModel::onOpenStartPicker,
+            onRetryOptions = viewModel::onRetryTravelOptions
         )
-    } else RouteBody(
-        state = state,
-        onMyCardClick = viewModel::onMyCardClick,
-        onSelectTransport = viewModel::onSelectTransport,
-        onToggleOption = viewModel::onToggleOption,
-        onStartMoving = viewModel::onStartMoving,
-        onToggleMyRoute = viewModel::onToggleMyRoute,
-        onArrive = viewModel::onArrive,
-        onMyLocationClick = {},
-        modifier = modifier,
-        onOpenStartPicker = viewModel::onOpenStartPicker,
-        onRetryOptions = viewModel::onRetryTravelOptions
-    )
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 80.dp)
+        )
+    }
 
     if (state.startPicker.isOpen) {
         // 약속방 헤더와 탭까지 덮는 전체 화면. 시스템 뒤로 가기는 Dialog가 받아 선택 화면만 닫는다.

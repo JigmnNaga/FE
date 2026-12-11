@@ -28,6 +28,7 @@ class NotificationRepositoryImplTest {
         var onGet: suspend () -> Response<ApiResponse<NotificationPageDto>> = { error("not set") }
         var onRead: suspend () -> Response<Unit> = { error("not set") }
         var onReadAll: suspend () -> Response<ApiResponse<NotificationCountDto>> = { error("not set") }
+        var onUnreadCount: suspend () -> Response<ApiResponse<NotificationCountDto>> = { error("not set") }
         var calls = 0
         var lastAuthorization: String? = null
         var lastCursor: Long? = null
@@ -39,6 +40,13 @@ class NotificationRepositoryImplTest {
         ): Response<ApiResponse<NotificationPageDto>> {
             calls++; lastAuthorization = authorization; lastCursor = cursor
             return onGet()
+        }
+
+        override suspend fun getUnreadCount(
+            authorization: String?
+        ): Response<ApiResponse<NotificationCountDto>> {
+            calls++; lastAuthorization = authorization
+            return onUnreadCount()
         }
 
         override suspend fun readNotification(authorization: String?, notificationId: Long): Response<Unit> {
@@ -89,7 +97,8 @@ class NotificationRepositoryImplTest {
                     data = NotificationPageDto(
                         notifications = listOf(
                             NotificationDto(1, "INVITED", "제목", "본문", 7L, false, null),
-                            NotificationDto(2, "NEW_TYPE", "t", "b", null, true, null)
+                            NotificationDto(2, "NEW_TYPE", "t", "b", null, true, null),
+                            NotificationDto(3, "LATE_EXPECTED", "t", "b", 7L, false, null)
                         ),
                         nextCursor = 1L,
                         hasNext = true
@@ -104,6 +113,7 @@ class NotificationRepositoryImplTest {
         assertEquals(5L, api.lastCursor)
         assertEquals(NotificationType.INVITED, page.items[0].type)
         assertEquals(NotificationType.OTHER, page.items[1].type)
+        assertEquals(NotificationType.LATE_EXPECTED, page.items[2].type)
         assertEquals(7L, page.items[0].appointmentId)
         assertTrue(page.hasNext)
         assertEquals(1L, page.nextCursor)
@@ -151,5 +161,30 @@ class NotificationRepositoryImplTest {
         val api = FakeApi()
         api.onReadAll = { Response.success(ApiResponse(true, "ok", NotificationCountDto(3))) }
         assertEquals(NotificationResult.Success(3L), repo(api).readAllNotifications())
+    }
+
+    @Test
+    fun `안 읽은 알림 수를 돌려주고 토큰을 실어 보낸다`() = runTest {
+        val api = FakeApi()
+        api.onUnreadCount = { Response.success(ApiResponse(true, "ok", NotificationCountDto(5))) }
+        assertEquals(NotificationResult.Success(5L), repo(api).getUnreadCount())
+        assertEquals("Bearer token", api.lastAuthorization)
+    }
+
+    @Test
+    fun `안 읽은 알림 수 조회는 토큰이 없으면 서버를 부르지 않는다`() = runTest {
+        val api = FakeApi()
+        assertEquals(NotificationResult.LoginRequired, repo(api, token = null).getUnreadCount())
+        assertEquals(0, api.calls)
+    }
+
+    @Test
+    fun `안 읽은 알림 수 조회의 네트워크 오류는 재시도 가능 실패`() = runTest {
+        val api = FakeApi()
+        api.onUnreadCount = { throw IOException("offline") }
+        assertEquals(
+            NotificationResult.Failure(retryable = true, isNetworkError = true),
+            repo(api).getUnreadCount()
+        )
     }
 }

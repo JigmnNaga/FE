@@ -180,8 +180,7 @@ fun AppointmentCreateScreen(
 
                 AppointmentCreateStep.RESPONSE_DEADLINE -> AppointmentDeadlineStep(
                     state = state,
-                    onStateChange = onStateChange,
-                    onCreate = onCreate
+                    onStateChange = onStateChange
                 )
 
                 AppointmentCreateStep.INVITATION -> AppointmentInvitationStep(
@@ -716,30 +715,21 @@ private fun LocationCandidateCard(
 @Composable
 private fun AppointmentDeadlineStep(
     state: AppointmentCreateUiState,
-    onStateChange: (AppointmentCreateUiState) -> Unit,
-    onCreate: (AppointmentCreateDraft) -> Unit
+    onStateChange: (AppointmentCreateUiState) -> Unit
 ) {
     AppointmentSummaryCard(state, showDeadline = false)
-    AppointmentDeadlineChoices(
-        state = state,
-        onStateChange = onStateChange,
-        confirmLabelRes = R.string.appointment_create_button,
-        onCustomDeadlineConfirmed = { updated -> updated.toDraftOrNull()?.let(onCreate) }
-    )
+    AppointmentDeadlineChoices(state = state, onStateChange = onStateChange)
 }
 
-/** 응답 기한 선택지. 직접 선택은 바텀시트의 달력으로 고른다. 약속 생성과 약속 관리 화면이 함께 쓴다. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 응답 기한 선택지. 직접 선택을 누르면 선택지 아래에 달력이 펼쳐진다. 약속 생성과 약속 관리 화면이 함께 쓴다. */
 @Composable
 internal fun AppointmentDeadlineChoices(
     state: AppointmentCreateUiState,
-    onStateChange: (AppointmentCreateUiState) -> Unit,
-    confirmLabelRes: Int = R.string.appointment_confirm,
-    onCustomDeadlineConfirmed: ((AppointmentCreateUiState) -> Unit)? = null
+    onStateChange: (AppointmentCreateUiState) -> Unit
 ) {
     val today = remember { todayDate() }
     val firstDate = state.firstCandidateDate()
-    var sheetVisible by remember { mutableStateOf(false) }
+    val customSelected = state.deadlineChoice == AppointmentDeadlineChoice.CUSTOM_DATE
 
     Text(
         text = stringResource(R.string.appointment_deadline_question),
@@ -772,7 +762,7 @@ internal fun AppointmentDeadlineChoices(
                     .testTag("appointment-deadline-${choice.name.lowercase()}"),
                 onClick = {
                     if (choice == AppointmentDeadlineChoice.CUSTOM_DATE) {
-                        sheetVisible = true
+                        onStateChange(state.copy(deadlineChoice = choice))
                     } else {
                         onStateChange(state.copy(deadlineChoice = choice, customDeadline = null))
                     }
@@ -791,120 +781,97 @@ internal fun AppointmentDeadlineChoices(
         )
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AppointmentCardShape,
-        color = AppColors.Monotone.Gray100
-    ) {
-        Row(
-            modifier = Modifier.padding(AppDimens.Spacing12),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
+    if (customSelected) {
+        DeadlineCalendar(
+            selected = state.customDeadline,
+            today = today,
+            firstDate = firstDate,
+            onSelect = { date ->
+                onStateChange(
+                    state.copy(
+                        deadlineChoice = AppointmentDeadlineChoice.CUSTOM_DATE,
+                        customDeadline = date
+                    )
+                )
+            }
+        )
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = AppointmentCardShape,
+            color = AppColors.Monotone.Gray100
         ) {
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .border(1.5.dp, AppColors.Monotone.Gray700, CircleShape),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.padding(AppDimens.Spacing12),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .border(1.5.dp, AppColors.Monotone.Gray700, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "?",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppColors.Monotone.Gray700
+                    )
+                }
                 Text(
-                    text = "?",
+                    text = stringResource(R.string.appointment_deadline_note),
                     style = MaterialTheme.typography.labelSmall,
                     color = AppColors.Monotone.Gray700
                 )
             }
-            Text(
-                text = stringResource(R.string.appointment_deadline_note),
-                style = MaterialTheme.typography.labelSmall,
-                color = AppColors.Monotone.Gray700
-            )
         }
     }
+}
 
-    if (sheetVisible) {
-        // 응답 기한은 오늘부터 첫 후보일 당일까지 고를 수 있다. 서버가 당일 23:59:59까지 받는다.
-        var pending by remember { mutableStateOf(state.customDeadline) }
-        var month by remember { mutableStateOf((state.customDeadline ?: today).monthStart()) }
-        val isSelectable = { date: AppointmentDate -> isDeadlineDateSelectable(date, today, firstDate) }
-        ModalBottomSheet(
-            onDismissRequest = { sheetVisible = false },
-            containerColor = AppColors.Monotone.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = AppDimens.Spacing20)
-                    .padding(bottom = AppDimens.Spacing16),
-                verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.appointment_deadline_sheet_title),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = AppColors.Monotone.SoftBlack
-                    )
-                    Text(
-                        text = stringResource(R.string.appointment_schedule_cancel),
-                        modifier = Modifier
-                            .clickable { sheetVisible = false }
-                            .padding(vertical = 4.dp, horizontal = 4.dp)
-                            .testTag("appointment-deadline-sheet-cancel"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = AppColors.Monotone.Gray600
-                    )
-                }
-                AppointmentCalendar(
-                    displayedMonth = month,
-                    selection = CalendarSelection(
-                        type = null,
-                        startDate = pending,
-                        endDate = null,
-                        dates = emptyList()
+/** 응답 기한은 오늘부터 첫 후보일 당일까지 고를 수 있다. 서버가 당일 23:59:59까지 받는다. */
+@Composable
+private fun DeadlineCalendar(
+    selected: AppointmentDate?,
+    today: AppointmentDate,
+    firstDate: AppointmentDate?,
+    onSelect: (AppointmentDate) -> Unit
+) {
+    var month by remember { mutableStateOf((selected ?: today).monthStart()) }
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("appointment-deadline-calendar"),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)
+    ) {
+        AppointmentCalendar(
+            displayedMonth = month,
+            selection = CalendarSelection(
+                type = null,
+                startDate = selected,
+                endDate = null,
+                dates = emptyList()
+            ),
+            onMonthChange = { month = it },
+            onDateClick = onSelect,
+            isDateEnabled = { date -> isDeadlineDateSelectable(date, today, firstDate) },
+            markedDate = firstDate
+        )
+        if (firstDate != null) {
+            if (firstDate >= today) {
+                Text(
+                    text = stringResource(
+                        R.string.appointment_deadline_range,
+                        today.dayLabel(),
+                        firstDate.dayLabel()
                     ),
-                    onMonthChange = { month = it },
-                    onDateClick = { pending = it },
-                    isDateEnabled = isSelectable,
-                    markedDate = firstDate
-                )
-                if (firstDate != null) {
-                    if (firstDate >= today) {
-                        Text(
-                            text = stringResource(
-                                R.string.appointment_deadline_sheet_range,
-                                today.dayLabel(),
-                                firstDate.dayLabel()
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.MainGreen.Green700
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.appointment_deadline_sheet_first_date),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppColors.Monotone.Gray600
-                    )
-                }
-                val chosen = pending
-                AppButton(
-                    text = stringResource(confirmLabelRes),
-                    variant = ButtonVariant.DEFAULT,
-                    enabled = chosen != null && isSelectable(chosen),
-                    onClick = {
-                        val updated = state.copy(
-                            deadlineChoice = AppointmentDeadlineChoice.CUSTOM_DATE,
-                            customDeadline = chosen
-                        )
-                        onStateChange(updated)
-                        sheetVisible = false
-                        onCustomDeadlineConfirmed?.invoke(updated)
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("appointment-deadline-sheet-confirm")
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.MainGreen.Green700
                 )
             }
+            Text(
+                text = stringResource(R.string.appointment_deadline_first_date),
+                style = MaterialTheme.typography.labelSmall,
+                color = AppColors.Monotone.Gray600
+            )
         }
     }
 }
