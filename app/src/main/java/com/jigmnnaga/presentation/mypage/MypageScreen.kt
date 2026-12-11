@@ -365,7 +365,7 @@ private fun StatsErrorSection(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painter = painterResource(R.drawable.refresh),
+                    painter = painterResource(R.drawable.ic_refresh),
                     contentDescription = "다시 시도",
                     modifier = Modifier.size(24.dp),
                     colorFilter = ColorFilter.tint(AppColors.Monotone.SoftBlack)
