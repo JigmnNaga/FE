@@ -34,7 +34,6 @@ class NotificationViewModel(
     private var hasNext = false
     private var loadStatus = NotificationLoadStatus.LOADING
     private var loadError: ErrorType? = null
-    private var selectedTab = NotificationTab.INVITE
     private var isLoadingMore = false
     private var loadJob: Job? = null
 
@@ -128,11 +127,6 @@ class NotificationViewModel(
         }
     }
 
-    fun onTabSelect(tab: NotificationTab) {
-        selectedTab = tab
-        render()
-    }
-
     /** 알림을 누르면 읽음 처리를 하고, 약속이 연결된 알림이면 알림 종류에 맞는 화면으로 이동하게 한다. */
     fun onNotificationClick(notificationId: Long) {
         val clicked = notifications.firstOrNull { it.id == notificationId } ?: return
@@ -174,11 +168,8 @@ class NotificationViewModel(
     }
 
     private fun render() {
-        val (invites, activities) = notifications.toTabItems(now())
         _state.value = NotificationUiState(
-            selectedTab = selectedTab,
-            invites = invites,
-            activities = activities,
+            items = notifications.toItems(now()),
             loadStatus = loadStatus,
             loadError = loadError,
             hasNext = hasNext,

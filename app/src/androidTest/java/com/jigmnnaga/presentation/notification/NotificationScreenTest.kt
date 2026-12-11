@@ -15,9 +15,12 @@ class NotificationScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val invites = listOf(
-        InviteNotificationItem(1, "태양", "방금 · 4명", "금요일 저녁 모임", InviteNotificationStatus.PENDING),
-        InviteNotificationItem(2, "지우", "어제 · 6명", "스터디 정기 모임", InviteNotificationStatus.HANDLED)
+    private val invite = ActivityNotificationItem(
+        id = 1,
+        type = ActivityNotificationType.INVITED,
+        message = "태양님이 '금요일 저녁 모임' 약속에 초대했어요",
+        subtitle = "금요일 저녁 모임 · 방금",
+        unread = true
     )
 
     private val activities = listOf(
@@ -32,60 +35,45 @@ class NotificationScreenTest {
     private fun show(
         state: NotificationUiState,
         onBackClick: () -> Unit = {},
-        onTabSelect: (NotificationTab) -> Unit = {},
-        onInviteConfirmClick: (Long) -> Unit = {},
-        onActivityClick: (Long) -> Unit = {}
+        onItemClick: (Long) -> Unit = {}
     ) {
         composeRule.setContent {
             JigmnnagaTheme {
                 NotificationScreen(
                     state = state,
                     onBackClick = onBackClick,
-                    onTabSelect = onTabSelect,
-                    onInviteConfirmClick = onInviteConfirmClick,
-                    onActivityClick = onActivityClick
+                    onItemClick = onItemClick
                 )
             }
         }
     }
 
     @Test
-    fun inviteTabShowsPendingAndHandledCards() {
-        show(NotificationUiState(invites = invites))
+    fun invitationAndActivityAreShownTogetherWithoutTabs() {
+        show(NotificationUiState(items = listOf(invite) + activities))
 
-        composeRule.onNodeWithText("태양이(가) 초대했어요").assertIsDisplayed()
-        composeRule.onNodeWithText("미확인").assertIsDisplayed()
-        composeRule.onNodeWithTag("notification-invite-confirm-1").assertIsDisplayed()
-        composeRule.onNodeWithText("이미 처리된 초대예요").assertIsDisplayed()
+        composeRule.onNodeWithText("태양님이 '금요일 저녁 모임' 약속에 초대했어요").assertIsDisplayed()
+        composeRule.onNodeWithText("지우가 도착했어요").assertIsDisplayed()
+        composeRule.onNodeWithText("초대").assertDoesNotExist()
+        composeRule.onNodeWithText("활동").assertDoesNotExist()
+        composeRule.onNodeWithTag("notification-tab-invite").assertDoesNotExist()
+        composeRule.onNodeWithTag("notification-tab-activity").assertDoesNotExist()
     }
 
     @Test
-    fun confirmButtonForwardsInviteId() {
+    fun invitationRowForwardsClick() {
         var clickedId: Long? = null
-        show(NotificationUiState(invites = invites), onInviteConfirmClick = { clickedId = it })
+        show(NotificationUiState(items = listOf(invite)), onItemClick = { clickedId = it })
 
-        composeRule.onNodeWithTag("notification-invite-confirm-1").performClick()
+        composeRule.onNodeWithTag("notification-activity-1").performClick()
 
         assertEquals(1L, clickedId)
     }
 
     @Test
-    fun tabClickForwardsSelectedTab() {
-        var selected: NotificationTab? = null
-        show(NotificationUiState(invites = invites), onTabSelect = { selected = it })
-
-        composeRule.onNodeWithTag("notification-tab-activity").performClick()
-
-        assertEquals(NotificationTab.ACTIVITY, selected)
-    }
-
-    @Test
-    fun activityTabShowsItemsAndForwardsClick() {
+    fun itemsShowAndForwardClick() {
         var clickedId: Long? = null
-        show(
-            NotificationUiState(selectedTab = NotificationTab.ACTIVITY, activities = activities),
-            onActivityClick = { clickedId = it }
-        )
+        show(NotificationUiState(items = activities), onItemClick = { clickedId = it })
 
         composeRule.onNodeWithText("지우가 도착했어요").assertIsDisplayed()
         composeRule.onNodeWithTag("notification-activity-7").performClick()
@@ -94,11 +82,10 @@ class NotificationScreenTest {
     }
 
     @Test
-    fun activityTabShowsDividersOnlyBetweenItems() {
+    fun dividersAreShownOnlyBetweenItems() {
         show(
             NotificationUiState(
-                selectedTab = NotificationTab.ACTIVITY,
-                activities = listOf(
+                items = listOf(
                     ActivityNotificationItem(1, ActivityNotificationType.DEPARTED, "민준이 출발했어요", "스터디 모임 · 14분 전"),
                     ActivityNotificationItem(2, ActivityNotificationType.ARRIVED, "지우가 도착했어요", "금요일 저녁 모임 · 32분 전"),
                     ActivityNotificationItem(3, ActivityNotificationType.JOINED, "하은이 약속에 참여했어요", "금요일 저녁 모임 · 1시간 전")
@@ -115,8 +102,7 @@ class NotificationScreenTest {
     fun unreadActivityShowsDotAndReadActivityDoesNot() {
         show(
             NotificationUiState(
-                selectedTab = NotificationTab.ACTIVITY,
-                activities = listOf(
+                items = listOf(
                     ActivityNotificationItem(
                         1, ActivityNotificationType.DEPARTED, "민준이 출발했어요", "스터디 모임 · 14분 전", unread = true
                     ),
@@ -134,13 +120,13 @@ class NotificationScreenTest {
 
     @Test
     fun singleActivityHasNoDivider() {
-        show(NotificationUiState(selectedTab = NotificationTab.ACTIVITY, activities = activities))
+        show(NotificationUiState(items = activities))
 
         composeRule.onNodeWithTag("notification-activity-divider-7").assertDoesNotExist()
     }
 
     @Test
-    fun emptyTabShowsEmptyMessage() {
+    fun emptyListShowsEmptyMessage() {
         show(NotificationUiState())
 
         composeRule.onNodeWithTag("notification-empty").assertIsDisplayed()
