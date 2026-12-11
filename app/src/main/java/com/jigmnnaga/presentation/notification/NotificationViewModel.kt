@@ -16,7 +16,11 @@ import kotlinx.coroutines.launch
 /** 화면이 한 번만 처리해야 하는 일. */
 sealed interface NotificationEvent {
     data object LoginRequired : NotificationEvent
-    data class OpenAppointment(val appointmentId: Long) : NotificationEvent
+    /** 알림이 가리키는 약속의 [target] 화면으로 이동한다. */
+    data class OpenAppointment(
+        val appointmentId: Long,
+        val target: NotificationTarget = NotificationTarget.ROOM
+    ) : NotificationEvent
 }
 
 class NotificationViewModel(
@@ -129,11 +133,14 @@ class NotificationViewModel(
         render()
     }
 
-    /** 알림을 누르면 읽음 처리를 하고, 약속이 연결된 알림이면 그 약속으로 이동하게 한다. */
+    /** 알림을 누르면 읽음 처리를 하고, 약속이 연결된 알림이면 알림 종류에 맞는 화면으로 이동하게 한다. */
     fun onNotificationClick(notificationId: Long) {
-        val target = notifications.firstOrNull { it.id == notificationId } ?: return
-        if (!target.read) markRead(target)
-        target.appointmentId?.let { _event.value = NotificationEvent.OpenAppointment(it) }
+        val clicked = notifications.firstOrNull { it.id == notificationId } ?: return
+        if (!clicked.read) markRead(clicked)
+        val appointmentId = clicked.appointmentId ?: return
+        val target = clicked.type.toNotificationTarget()
+        if (target == NotificationTarget.NONE) return
+        _event.value = NotificationEvent.OpenAppointment(appointmentId, target)
     }
 
     fun consumeEvent() {

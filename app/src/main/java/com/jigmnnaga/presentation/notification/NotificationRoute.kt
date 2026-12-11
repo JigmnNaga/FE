@@ -16,7 +16,7 @@ import com.jigmnnaga.presentation.common.error.ErrorScreen
 fun NotificationRoute(
     viewModel: NotificationViewModel,
     onBack: () -> Unit,
-    onOpenAppointment: (appointmentId: Long) -> Unit,
+    onOpenAppointment: (appointmentId: Long, target: NotificationTarget) -> Unit,
     onLoginRequired: (resumeAfterLogin: () -> Unit) -> Unit
 ) {
     val state by viewModel.state.collectAsState()
@@ -28,7 +28,7 @@ fun NotificationRoute(
     LaunchedEffect(event) {
         when (val current = event) {
             NotificationEvent.LoginRequired -> onLoginRequired(viewModel::load)
-            is NotificationEvent.OpenAppointment -> onOpenAppointment(current.appointmentId)
+            is NotificationEvent.OpenAppointment -> onOpenAppointment(current.appointmentId, current.target)
             null -> return@LaunchedEffect
         }
         viewModel.consumeEvent()

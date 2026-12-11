@@ -127,10 +127,20 @@ data object InviteCodeInputDestination
 
 /**
  * 약속방. 약속 ID를 인자로 받고, 내 역할에 따라 방장 약속방(APT-004)이나 참여자 약속방(APT-005)을 보여 준다.
- * 약속방으로 들어가는 모든 경로는 이 목적지를 쓴다.
+ * 약속방으로 들어가는 모든 경로는 이 목적지를 쓴다. [initialTab]은 약속방이 처음 열 탭이다.
  */
 @Serializable
-data class AppointmentRoomDestination(val appointmentId: Long)
+data class AppointmentRoomDestination(
+    val appointmentId: Long,
+    val initialTab: AppointmentRoomInitialTab = AppointmentRoomInitialTab.CHAT
+)
+
+/** 약속방이 처음 열 탭. 방장·참여자 약속방이 같은 이름의 탭을 가진다. */
+@Serializable
+enum class AppointmentRoomInitialTab {
+    CHAT,
+    MAP_STATUS
+}
 
 /** 참여자 약속방 관리 화면(APT-005-02·06). 약속 ID를 인자로 받는다. */
 @Serializable
@@ -226,7 +236,8 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         // 약속 상세 API(시트 41·44번) 조회로 약속 정보와 참여자를 채운다.
         // 내 역할(myRole)이 방장이면 방장 약속방을, 그 밖에는 참여자 약속방을 보여 준다.
         builder.composable<AppointmentRoomDestination> { entry ->
-            val appointmentId = entry.toRoute<AppointmentRoomDestination>().appointmentId
+            val route = entry.toRoute<AppointmentRoomDestination>()
+            val appointmentId = route.appointmentId
             val loader = rememberAppointmentDetailLoader(appointmentId)
             val labels = rememberAppointmentDetailLabels()
             AppointmentDetailLoader(
@@ -235,9 +246,9 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                 onLoginRequired = { resume -> navigator.requestLogin(resume) }
             ) { detail ->
                 if (detail.opensHostRoom()) {
-                    HostRoomContent(navigator, appointmentId, detail, labels)
+                    HostRoomContent(navigator, appointmentId, detail, labels, route.initialTab)
                 } else {
-                    ParticipantRoomContent(navigator, appointmentId, detail, labels)
+                    ParticipantRoomContent(navigator, appointmentId, detail, labels, route.initialTab)
                 }
             }
         }
@@ -646,13 +657,18 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         navigator: AppNavigator,
         appointmentId: Long,
         detail: AppointmentDetail,
-        labels: AppointmentDetailLabels
+        labels: AppointmentDetailLabels,
+        initialTab: AppointmentRoomInitialTab
     ) {
         val viewModel: HostAppointmentRoomViewModel = viewModel(
             key = "host-room-$appointmentId-${detail.hashCode()}",
             factory = remember(detail) {
                 viewModelFactory {
-                    initializer { HostAppointmentRoomViewModel(detail.toHostRoomUiState(labels)) }
+                    initializer {
+                        HostAppointmentRoomViewModel(
+                            detail.toHostRoomUiState(labels).copy(selectedTab = initialTab.toHostTab())
+                        )
+                    }
                 }
             }
         )
@@ -675,14 +691,18 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         navigator: AppNavigator,
         appointmentId: Long,
         detail: AppointmentDetail,
-        labels: AppointmentDetailLabels
+        labels: AppointmentDetailLabels,
+        initialTab: AppointmentRoomInitialTab
     ) {
         val viewModel: ParticipantAppointmentRoomViewModel = viewModel(
             key = "participant-room-$appointmentId-${detail.hashCode()}",
             factory = remember(detail) {
                 viewModelFactory {
                     initializer {
-                        ParticipantAppointmentRoomViewModel(detail.toParticipantRoomUiState(labels))
+                        ParticipantAppointmentRoomViewModel(
+                            detail.toParticipantRoomUiState(labels)
+                                .copy(selectedTab = initialTab.toParticipantTab())
+                        )
                     }
                 }
             }
