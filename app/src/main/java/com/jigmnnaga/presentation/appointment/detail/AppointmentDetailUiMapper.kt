@@ -107,12 +107,12 @@ internal fun AppointmentDetail.candidatePlaceSummary(): String? =
         .joinToString(", ")
         .takeIf { it.isNotEmpty() }
 
-/** 확정된 장소와 세부 장소를 "강남역 카공카페"처럼 합친다. 둘 다 없으면 null. */
+/** 확정된 장소와 세부 장소를 "강남역 · 카공카페"처럼 합친다. 둘 다 없으면 null. */
 internal fun AppointmentDetail.placeSummary(): String? =
     listOfNotNull(
         confirmedLocation?.placeName?.takeIf { it.isNotBlank() },
         detailPlace?.placeName?.takeIf { it.isNotBlank() }
-    ).joinToString(" ").takeIf { it.isNotEmpty() }
+    ).joinToString(" · ").takeIf { it.isNotEmpty() }
 
 private fun AppointmentDetail.scheduleStatusLabel(labels: AppointmentDetailLabels): String = when {
     canceled -> labels.scheduleCanceled

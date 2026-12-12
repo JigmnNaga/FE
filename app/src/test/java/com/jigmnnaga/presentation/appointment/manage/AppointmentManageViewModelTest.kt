@@ -739,7 +739,7 @@ class AppointmentManageViewModelTest {
         val state = vm.uiState.value
         assertTrue(state.isConfirmed)
         assertTrue(state.confirmedDateTime.orEmpty().contains("11월 20일"))
-        assertEquals("강남역 카공카페", state.confirmedPlace)
+        assertEquals("강남역 · 카공카페", state.confirmedPlace)
         assertEquals(0, state.pendingCount)
         assertEquals(2, state.respondedCount)
     }
