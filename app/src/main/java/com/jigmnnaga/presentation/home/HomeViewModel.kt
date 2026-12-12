@@ -6,9 +6,7 @@ import com.jigmnnaga.domain.model.HomeAppointment
 import com.jigmnnaga.domain.model.HomeAppointmentListResult
 import com.jigmnnaga.domain.model.NextAppointmentResult
 import com.jigmnnaga.domain.model.PendingInviteCountResult
-import com.jigmnnaga.domain.model.ProfileResult
 import com.jigmnnaga.domain.repository.HomeRepository
-import com.jigmnnaga.domain.repository.MypageRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,11 +20,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val homeProfileColorNameToIndex = mapOf(
-    "OLIVE" to 0, "SAGE" to 1, "LIME" to 2, "YELLOW" to 3,
-    "PEACH" to 4, "MAUVE" to 5, "LAVENDER" to 6
-)
-
 /**
  * 홈 화면 ViewModel.
  *
@@ -37,7 +30,6 @@ private val homeProfileColorNameToIndex = mapOf(
  */
 class HomeViewModel(
     private val repository: HomeRepository,
-    private val mypageRepository: MypageRepository,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
@@ -46,6 +38,11 @@ class HomeViewModel(
 
     /** 테스트에서 취소 시나리오 검증용으로 접근 가능. 프로덕션 코드에서는 직접 접근 금지. */
     internal var loadJob: Job? = null
+
+    private val profileColorNameToIndex = mapOf(
+        "OLIVE" to 0, "SAGE" to 1, "LIME" to 2, "YELLOW" to 3,
+        "PEACH" to 4, "MAUVE" to 5, "LAVENDER" to 6
+    )
 
     init {
         doLoad()
@@ -91,21 +88,11 @@ class HomeViewModel(
             val pastDeferred = async { repository.getPastAppointments() }
             val nextDeferred = async { repository.getNextAppointment() }
             val inviteDeferred = async { repository.getPendingInviteCount() }
-            val profileDeferred = async { mypageRepository.getMyProfile() }
 
             val upcomingResult = upcomingDeferred.await()
             val pastResult = pastDeferred.await()
             val nextResult = nextDeferred.await()
             val inviteResult = inviteDeferred.await()
-            val profileResult = profileDeferred.await()
-            val (profileImageUrl, profileNickname, profileColorIndex) = when (profileResult) {
-                is ProfileResult.Success -> Triple(
-                    profileResult.profile.profileImageUrl,
-                    profileResult.profile.nickname,
-                    homeProfileColorNameToIndex[profileResult.profile.profileColor] ?: 0
-                )
-                else -> Triple(_uiState.value.profileImageUrl, _uiState.value.profileNickname, _uiState.value.profileColorIndex)
-            }
 
             val today = todayDateString()
             var loginRequired = false
@@ -184,10 +171,7 @@ class HomeViewModel(
                     todayAppointment = todayAppointment,
                     pendingInviteCount = pendingInviteCount,
                     upcomingError = upcomingError,
-                    pastError = pastError,
-                    profileImageUrl = profileImageUrl,
-                    profileNickname = profileNickname,
-                    profileColorIndex = profileColorIndex
+                    pastError = pastError
                 )
             }
             } finally {
@@ -221,7 +205,7 @@ class HomeViewModel(
             MockParticipant(
                 initial = p.nickname.firstOrNull()?.toString() ?: "",
                 profileImageUrl = p.profileImageUrl,
-                profileColorIndex = homeProfileColorNameToIndex[p.profileColor] ?: 0
+                profileColorIndex = profileColorNameToIndex[p.profileColor] ?: 0
             )
         },
         participantCount = memberCount,

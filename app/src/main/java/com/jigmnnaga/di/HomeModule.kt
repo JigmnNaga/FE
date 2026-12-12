@@ -3,7 +3,6 @@ package com.jigmnnaga.di
 import com.jigmnnaga.data.remote.api.MyAppointmentApi
 import com.jigmnnaga.data.repository.HomeRepositoryImpl
 import com.jigmnnaga.domain.repository.HomeRepository
-import com.jigmnnaga.domain.repository.MypageRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -38,5 +37,4 @@ abstract class HomeModule {
 @InstallIn(SingletonComponent::class)
 interface HomeEntryPoint {
     fun homeRepository(): HomeRepository
-    fun mypageRepository(): MypageRepository
 }

@@ -96,8 +96,7 @@ import com.jigmnnaga.presentation.appointment.placevote.toPlaceCandidate
 import com.jigmnnaga.presentation.appointment.placevote.PlaceVoteUiState
 import com.jigmnnaga.presentation.appointment.placevote.PlaceVoteViewModel
 import com.jigmnnaga.presentation.common.login.LoginRoute
-import com.jigmnnaga.presentation.common.splash.SplashRoute
-import com.jigmnnaga.presentation.home.HomeRoute
+import com.jigmnnaga.presentation.main.MainTabsRoute
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
@@ -642,11 +641,10 @@ object AppointmentNavigationGraph : AppNavigationGraph {
 
     private fun AppNavigator.navigateToHome() {
         navigate(
-            destination = HomeRoute,
+            destination = MainTabsRoute,
             options = AppNavigationOptions(
-                popUpTo = SplashRoute,
-                inclusive = true,
-                launchSingleTop = true
+                popUpTo = MainTabsRoute,
+                inclusive = true
             )
         )
     }

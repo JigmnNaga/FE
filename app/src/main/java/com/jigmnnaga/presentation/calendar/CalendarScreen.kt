@@ -9,16 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,9 +43,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
-import com.jigmnnaga.core.designsystem.component.BottomNavigationBar
-import com.jigmnnaga.core.designsystem.component.BottomNavigationTab
-import com.jigmnnaga.core.designsystem.component.MainHeader
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
@@ -75,19 +68,14 @@ fun CalendarScreen(
     onDateSelect: (Int) -> Unit,
     onAppointmentClick: (String) -> Unit,
     onRetry: () -> Unit,
-    onAddClick: () -> Unit,
-    onHomeClick: () -> Unit,
-    onNotificationClick: () -> Unit,
-    onProfileClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    hasUnreadNotification: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     // 오류 발생 시 전체 화면 오류 페이지 표시
     if (!state.isLoading && state.error != null) {
         ErrorScreen(
             type = state.error.toErrorType(),
             onActionClick = onRetry,
-            modifier = modifier
+            modifier = modifier.fillMaxSize()
         )
         return
     }
@@ -95,79 +83,48 @@ fun CalendarScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(AppColors.MainGreen.Green200)
+            .verticalScroll(rememberScrollState())
+            .padding(
+                horizontal = AppDimens.Spacing20,
+                vertical = AppDimens.Spacing16
+            )
     ) {
-        Spacer(
-            modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars)
+        Spacer(modifier = Modifier.height(AppDimens.Spacing20))
+
+        MonthNavigationRow(
+            year = state.displayMonth.year,
+            month = state.displayMonth.month,
+            onPrevClick = onPrevMonth,
+            onNextClick = onNextMonth
         )
 
-        MainHeader(
-            onNotificationClick = onNotificationClick,
-            onProfileClick = onProfileClick,
-            profileNickname = state.profileNickname,
-            profileImageUrl = state.profileImageUrl,
-            profileColorIndex = state.profileColorIndex,
-            hasUnreadNotification = hasUnreadNotification,
-            modifier = Modifier.padding(
-                horizontal = AppDimens.HeaderHorizontalPadding
-            )
+        Spacer(modifier = Modifier.height(AppDimens.Spacing8))
+
+        CalendarCard(
+            displayMonth = state.displayMonth,
+            today = state.today,
+            appointmentDays = state.appointmentDays,
+            selectedDate = state.selectedDate,
+            onDateSelect = onDateSelect
         )
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    horizontal = AppDimens.Spacing20,
-                    vertical = AppDimens.Spacing16
-                )
-        ) {
-            Spacer(modifier = Modifier.height(AppDimens.Spacing20))
+        Spacer(modifier = Modifier.height(AppDimens.Spacing16))
 
-            MonthNavigationRow(
-                year = state.displayMonth.year,
-                month = state.displayMonth.month,
-                onPrevClick = onPrevMonth,
-                onNextClick = onNextMonth
-            )
+        val monthAppointments = state.monthAppointments
 
-            Spacer(modifier = Modifier.height(AppDimens.Spacing8))
+        when {
+            state.isLoading -> CalendarLoadingState()
 
-            CalendarCard(
-                displayMonth = state.displayMonth,
+            monthAppointments.isEmpty() -> CalendarEmptyState()
+
+            else -> AppointmentSection(
+                appointments = monthAppointments,
                 today = state.today,
-                appointmentDays = state.appointmentDays,
-                selectedDate = state.selectedDate,
-                onDateSelect = onDateSelect
+                onAppointmentClick = onAppointmentClick
             )
-
-            Spacer(modifier = Modifier.height(AppDimens.Spacing16))
-
-            val monthAppointments = state.monthAppointments
-
-            when {
-                state.isLoading -> CalendarLoadingState()
-
-                monthAppointments.isEmpty() -> CalendarEmptyState()
-
-                else -> AppointmentSection(
-                    appointments = monthAppointments,
-                    today = state.today,
-                    onAppointmentClick = onAppointmentClick
-                )
-            }
-
-            Spacer(modifier = Modifier.height(AppDimens.Spacing16))
         }
 
-        BottomNavigationBar(
-            selectedTab = BottomNavigationTab.SCHEDULE,
-            onHomeClick = onHomeClick,
-            onAddClick = onAddClick,
-            onScheduleClick = {}, // 이미 캘린더 화면이므로 미처리
-            modifier = Modifier.navigationBarsPadding()
-        )
+        Spacer(modifier = Modifier.height(AppDimens.Spacing16))
     }
 }
 
@@ -800,11 +757,7 @@ private fun CalendarScreenEmptyPreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }
@@ -819,11 +772,7 @@ private fun CalendarScreenWithAppointmentsPreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }
@@ -838,11 +787,7 @@ private fun CalendarScreenTodayAtEndPreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }
@@ -857,11 +802,7 @@ private fun CalendarScreenEmptyMonthPreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }
@@ -878,11 +819,7 @@ private fun CalendarScreenSelectedDatePreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }
@@ -899,11 +836,7 @@ private fun CalendarScreenLoadingPreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }
@@ -923,11 +856,7 @@ private fun CalendarScreenNetworkErrorPreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }
@@ -947,11 +876,7 @@ private fun CalendarScreenServiceErrorPreview() {
             onNextMonth = {},
             onDateSelect = {},
             onAppointmentClick = {},
-            onRetry = {},
-            onAddClick = {},
-            onHomeClick = {},
-            onNotificationClick = {},
-            onProfileClick = {}
+            onRetry = {}
         )
     }
 }

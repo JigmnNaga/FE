@@ -3,13 +3,7 @@ package com.jigmnnaga.presentation.calendar
 import com.jigmnnaga.domain.model.CalendarDay
 import com.jigmnnaga.domain.model.CalendarResult
 import com.jigmnnaga.domain.model.HomeAppointment
-import com.jigmnnaga.domain.model.MyProfile
-import com.jigmnnaga.domain.model.ProfileImageUploadUrlResult
-import com.jigmnnaga.domain.model.ProfileResult
-import com.jigmnnaga.domain.model.ProfileUpdateResult
-import com.jigmnnaga.domain.model.StatsResult
 import com.jigmnnaga.domain.repository.CalendarRepository
-import com.jigmnnaga.domain.repository.MypageRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -45,25 +39,6 @@ class CalendarViewModelTest {
 
     // ── Fakes ────────────────────────────────────────────────────────────────
 
-    private class FakeMypageRepository : MypageRepository {
-        override suspend fun getMyProfile(): ProfileResult = ProfileResult.Success(
-            MyProfile(memberId = 1L, nickname = "테스트", email = null, profileImageUrl = null, profileColor = "OLIVE")
-        )
-        override suspend fun getMyStats(): StatsResult =
-            StatsResult.Failure(retryable = false)
-        override suspend fun updateNickname(nickname: String): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-        override suspend fun updateProfileFields(nickname: String?, profileColor: String?): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-        override suspend fun getProfileImageUploadUrl(contentType: String, contentLength: Long): ProfileImageUploadUrlResult =
-            ProfileImageUploadUrlResult.Failure(false)
-        override suspend fun uploadToS3(uploadUrl: String, contentType: String, contentLength: Long, imageBytes: ByteArray): Boolean = false
-        override suspend fun updateProfileImage(imageKey: String): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-        override suspend fun deleteProfileImage(): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-    }
-
     private class FakeCalendarRepository : CalendarRepository {
         var result: CalendarResult = CalendarResult.Success(emptyList())
         var callCount = 0
@@ -80,9 +55,8 @@ class CalendarViewModelTest {
 
     private fun viewModel(
         repo: FakeCalendarRepository = FakeCalendarRepository(),
-        mypageRepo: MypageRepository = FakeMypageRepository(),
         today: CalendarDate = fixedToday
-    ) = CalendarViewModel(repo, mypageRepo, testDispatcher, today)
+    ) = CalendarViewModel(repo, testDispatcher, today)
 
     private fun appointment(
         id: Long = 1L,

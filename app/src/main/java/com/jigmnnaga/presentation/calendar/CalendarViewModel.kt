@@ -5,9 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.CalendarDay
 import com.jigmnnaga.domain.model.CalendarResult
 import com.jigmnnaga.domain.model.HomeAppointment
-import com.jigmnnaga.domain.model.ProfileResult
 import com.jigmnnaga.domain.repository.CalendarRepository
-import com.jigmnnaga.domain.repository.MypageRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,14 +27,8 @@ import java.util.Locale
  * - [retry]는 현재 월을 다시 조회한다.
  * - [consumeLoginRequired]는 로그인 화면 이동 후 loginRequired 플래그를 초기화한다.
  */
-private val calendarProfileColorNameToIndex = mapOf(
-    "OLIVE" to 0, "SAGE" to 1, "LIME" to 2, "YELLOW" to 3,
-    "PEACH" to 4, "MAUVE" to 5, "LAVENDER" to 6
-)
-
 class CalendarViewModel(
     private val repository: CalendarRepository,
-    private val mypageRepository: MypageRepository,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     today: CalendarDate = currentDate()
 ) : ViewModel() {
@@ -57,7 +49,6 @@ class CalendarViewModel(
 
     init {
         doLoad(_uiState.value.displayMonth)
-        loadProfile()
     }
 
     // ── 공개 메서드 ──────────────────────────────────────────────────────────
@@ -119,22 +110,6 @@ class CalendarViewModel(
     }
 
     // ── 내부 로직 ────────────────────────────────────────────────────────────
-
-    /** 내 프로필을 한 번만 조회한다. 월 이동 시 재호출하지 않는다. */
-    private fun loadProfile() {
-        viewModelScope.launch(dispatcher) {
-            val result = mypageRepository.getMyProfile()
-            if (result is ProfileResult.Success) {
-                _uiState.update { state ->
-                    state.copy(
-                        profileImageUrl = result.profile.profileImageUrl,
-                        profileNickname = result.profile.nickname,
-                        profileColorIndex = calendarProfileColorNameToIndex[result.profile.profileColor] ?: 0
-                    )
-                }
-            }
-        }
-    }
 
     private fun doLoad(month: CalendarMonth) {
         loadJob?.cancel()

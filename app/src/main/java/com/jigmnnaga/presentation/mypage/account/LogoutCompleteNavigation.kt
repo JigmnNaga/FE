@@ -12,7 +12,7 @@ import com.jigmnnaga.core.navigation.AppNavigationOptions
 import com.jigmnnaga.core.navigation.AppNavigator
 import com.jigmnnaga.di.AccountEntryPoint
 import com.jigmnnaga.presentation.common.login.LoginRoute
-import com.jigmnnaga.presentation.home.HomeRoute
+import com.jigmnnaga.presentation.main.MainTabsRoute
 import dagger.hilt.android.EntryPointAccessors
 
 /** 로그아웃 완료 화면 네비게이션 그래프. */
@@ -42,7 +42,7 @@ object LogoutCompleteNavigationGraph : AppNavigationGraph {
                     navigator.navigate(
                         destination = LoginRoute,
                         options = AppNavigationOptions(
-                            popUpTo = HomeRoute,
+                            popUpTo = MainTabsRoute,
                             inclusive = true,
                             launchSingleTop = true
                         )
