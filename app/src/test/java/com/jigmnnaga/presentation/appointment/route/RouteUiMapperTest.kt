@@ -59,7 +59,7 @@ class RouteUiMapperTest {
 
         assertEquals("중간고사 카공 모임", state.appointmentTitle)
         assertEquals("3명", state.memberSummary)
-        assertEquals("강남역 카공카페", state.destinationName)
+        assertEquals("강남역 · 카공카페", state.destinationName)
         assertEquals(RouteStage.OVERVIEW, state.stage)
     }
 

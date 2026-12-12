@@ -103,7 +103,14 @@ class AppointmentDetailUiMapperTest {
 
     @Test
     fun `장소 요약은 확정 장소와 세부 장소를 합친다`() {
-        assertEquals("강남역 카공카페", detail().placeSummary())
+        assertEquals("강남역 · 카공카페", detail().placeSummary())
+    }
+
+    @Test
+    fun `장소 요약은 하나만 있으면 구분 점 없이 그대로 보여 준다`() {
+        assertEquals("강남역", detail().copy(detailPlace = null).placeSummary())
+        assertEquals("카공카페", detail().copy(confirmedLocation = null).placeSummary())
+        assertNull(detail().copy(confirmedLocation = null, detailPlace = null).placeSummary())
     }
 
     @Test
@@ -210,7 +217,7 @@ class AppointmentDetailUiMapperTest {
         val confirmed = detail(confirmed = true, myRole = AppointmentMemberRole.MEMBER).toParticipantRoomUiState(labels)
         assertEquals(ParticipantAppointmentStatus.CONFIRMED, confirmed.appointmentStatus)
         assertEquals("11월 20일 금요일 오후 3:00", confirmed.dateSummary)
-        assertEquals("강남역 카공카페", confirmed.placeSummary)
+        assertEquals("강남역 · 카공카페", confirmed.placeSummary)
         assertEquals(listOf(false, false, false), confirmed.members.map { it.isCurrentUser })
         assertFalse(confirmed.canReportDeparture)
     }
@@ -237,7 +244,7 @@ class AppointmentDetailUiMapperTest {
         assertEquals("중간고사 카공 모임", state.appointmentName)
         assertEquals("확정", state.scheduleStatusLabel)
         assertEquals("11월 20일 금요일 오후 3:00", state.dateSummary)
-        assertEquals("강남역 카공카페", state.placeSummary)
+        assertEquals("강남역 · 카공카페", state.placeSummary)
         assertEquals(listOf("나", "태양", "하은"), state.members.map { it.name })
         assertEquals(listOf("참석", "불참", "응답 전"), state.members.map { it.statusLabel })
         assertTrue(state.isNotificationsEnabled)
@@ -317,7 +324,7 @@ class AppointmentDetailUiMapperTest {
         assertEquals(ExistingAppointmentAddPage.RESCHEDULE, state.page)
         assertEquals("3명", state.memberSummary)
         assertEquals("11월 20일 금요일 오후 3:00", state.scheduledTime)
-        assertEquals("강남역 카공카페", state.scheduledPlace)
+        assertEquals("강남역 · 카공카페", state.scheduledPlace)
         assertEquals(listOf(true, false, false), state.members.map { it.isMe })
         assertEquals(listOf(false, true, true), state.members.map { it.isSelectable })
         assertEquals(listOf("참석", "불참", "응답 전"), state.members.map { it.statusLabel })
