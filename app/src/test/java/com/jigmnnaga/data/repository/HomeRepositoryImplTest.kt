@@ -88,6 +88,8 @@ class HomeRepositoryImplTest {
         override suspend fun isAccessTokenExpired(): Boolean = false
         override suspend fun isRefreshTokenExpired(): Boolean = false
         override suspend fun validateAndClearInvalidTokens(): Boolean = true
+        override val memberId: Flow<Long?> = flowOf(null)
+        override suspend fun saveMemberId(memberId: Long) = Unit
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
