@@ -38,4 +38,11 @@ interface AuthRepository {
      * API 실패 시 로컬 토큰을 삭제하지 않습니다.
      */
     suspend fun withdraw(): WithdrawResult
+
+    /**
+     * 인증 복구 실패(Refresh Token 만료·무효, 복호화 실패)로 강제 로그아웃 시 호출한다.
+     * 서버 API를 호출하지 않고 로컬 토큰과 프로필 캐시를 모두 초기화한다.
+     * 일시적인 네트워크 오류나 토큰 갱신 성공 시에는 호출하지 않는다.
+     */
+    suspend fun clearSession()
 }

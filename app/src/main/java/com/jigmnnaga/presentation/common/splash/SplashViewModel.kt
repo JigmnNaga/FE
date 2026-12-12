@@ -59,6 +59,8 @@ class SplashViewModel(
                 // Case C, F: 토큰 없음 또는 복호화 실패
                 val isValid = tokenManager.validateAndClearInvalidTokens()
                 if (!isValid) {
+                    // Case F: 복호화 실패 — 토큰·프로필 캐시 모두 초기화
+                    authRepository.clearSession()
                     SplashAuthState.Unauthenticated
                 } else if (!tokenManager.isAccessTokenExpired()) {
                     // Case A: Access Token 유효
@@ -69,8 +71,9 @@ class SplashViewModel(
                         ReissueResult.Success ->
                             SplashAuthState.Authenticated             // Case B
                         ReissueResult.TokenInvalidOrExpired -> {
-                            tokenManager.clearTokens()
-                            SplashAuthState.Unauthenticated           // Case D
+                            // Case D: 인증 복구 실패 — 토큰·프로필 캐시 모두 초기화
+                            authRepository.clearSession()
+                            SplashAuthState.Unauthenticated
                         }
                         is ReissueResult.NetworkError ->
                             SplashAuthState.RetryableError(isNetworkError = true)   // Case E

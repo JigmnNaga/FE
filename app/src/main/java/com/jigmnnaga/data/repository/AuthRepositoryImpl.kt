@@ -1,6 +1,7 @@
 package com.jigmnnaga.data.repository
 
 import android.util.Log
+import com.jigmnnaga.core.datastore.ProfileCache
 import com.jigmnnaga.core.datastore.TokenManager
 import com.jigmnnaga.data.remote.api.AuthApi
 import com.jigmnnaga.data.remote.api.MemberApi
@@ -25,6 +26,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val api: AuthApi,
     private val memberApi: MemberApi,
     private val tokenManager: TokenManager,
+    private val profileCache: ProfileCache,
     private val json: Json
 ) : AuthRepository {
 
@@ -38,6 +40,7 @@ class AuthRepositoryImpl @Inject constructor(
                 if (loginData != null) {
                     Log.d(TAG, "HTTP 200 수신 (isNewMember=${loginData.isNewMember})")
                     tokenManager.saveTokens(loginData.accessToken, loginData.refreshToken)
+                    tokenManager.saveMemberId(loginData.memberId)
                     Log.d(TAG, "JWT 토큰 저장 완료")
                     LoginResult.Success(loginData.isNewMember)
                 } else {
@@ -71,6 +74,7 @@ class AuthRepositoryImpl @Inject constructor(
                 if (loginData != null) {
                     Log.d(TAG, "구글 HTTP 200 수신 (isNewMember=${loginData.isNewMember})")
                     tokenManager.saveTokens(loginData.accessToken, loginData.refreshToken)
+                    tokenManager.saveMemberId(loginData.memberId)
                     Log.d(TAG, "구글 JWT 토큰 저장 완료")
                     LoginResult.Success(loginData.isNewMember)
                 } else {
@@ -141,6 +145,7 @@ class AuthRepositoryImpl @Inject constructor(
             val response = api.logout("Bearer $token")
             if (response.isSuccessful) {
                 tokenManager.clearTokens()
+                profileCache.clear()
                 LogoutResult.Success
             } else {
                 val errorCode = response.errorBody()?.string()?.let(::parseErrorCode)
@@ -163,6 +168,11 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun clearSession() {
+        tokenManager.clearTokens()
+        profileCache.clear()
+    }
+
     override suspend fun withdraw(): WithdrawResult {
         val token = tokenManager.accessToken.first()
         if (token.isNullOrBlank()) return WithdrawResult.LoginRequired
@@ -171,6 +181,7 @@ class AuthRepositoryImpl @Inject constructor(
             val response = memberApi.withdraw("Bearer $token")
             if (response.isSuccessful) {
                 tokenManager.clearTokens()
+                profileCache.clear()
                 WithdrawResult.Success
             } else {
                 val errorCode = response.errorBody()?.string()?.let(::parseErrorCode)

@@ -3,6 +3,7 @@ package com.jigmnnaga.core.datastore
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,8 +22,9 @@ class TokenManagerImpl @Inject constructor(
 ) : TokenManager {
 
     companion object {
-        private val ACCESS_TOKEN = stringPreferencesKey("access_token")
+        private val ACCESS_TOKEN  = stringPreferencesKey("access_token")
         private val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
+        private val MEMBER_ID     = longPreferencesKey("member_id")
     }
 
     private val tokens: Flow<Pair<String?, String?>> =
@@ -54,6 +56,15 @@ class TokenManagerImpl @Inject constructor(
     override val refreshToken: Flow<String?> =
         tokens.map { it.second }
 
+    override val memberId: Flow<Long?> =
+        context.tokenDataStore.data.map { prefs -> prefs[MEMBER_ID] }
+
+    override suspend fun saveMemberId(memberId: Long) {
+        context.tokenDataStore.edit { prefs ->
+            prefs[MEMBER_ID] = memberId
+        }
+    }
+
     override suspend fun saveTokens(
         accessToken: String,
         refreshToken: String
@@ -75,6 +86,7 @@ class TokenManagerImpl @Inject constructor(
         context.tokenDataStore.edit { preferences ->
             preferences.remove(ACCESS_TOKEN)
             preferences.remove(REFRESH_TOKEN)
+            preferences.remove(MEMBER_ID)
         }
     }
 

@@ -53,6 +53,7 @@ fun MainTabsScreen(
             profileImageUrl = state.profileImageUrl,
             profileColorIndex = state.profileColorIndex,
             hasUnreadNotification = hasUnreadNotification,
+            isProfileLoading = state.isProfileLoading,
             modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
         )
 

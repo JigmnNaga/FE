@@ -49,7 +49,9 @@ class AppointmentCreateRepositoryImplTest {
     private class FakeTokenManager(private val token: String?) : TokenManager {
         override val accessToken: Flow<String?> = flowOf(token)
         override val refreshToken: Flow<String?> = flowOf(null)
+        override val memberId: Flow<Long?> = flowOf(null)
         override suspend fun saveTokens(accessToken: String, refreshToken: String) = Unit
+        override suspend fun saveMemberId(memberId: Long) = Unit
         override suspend fun clearTokens() = Unit
         override suspend fun isAccessTokenExpired(): Boolean = false
         override suspend fun isRefreshTokenExpired(): Boolean = false

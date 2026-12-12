@@ -33,7 +33,9 @@ class SplashViewModelTest {
 
         override val accessToken: Flow<String?> = flowOf(null)
         override val refreshToken: Flow<String?> = flowOf(null)
+        override val memberId: Flow<Long?> = flowOf(null)
         override suspend fun saveTokens(accessToken: String, refreshToken: String) = Unit
+        override suspend fun saveMemberId(memberId: Long) = Unit
         override suspend fun clearTokens() { clearCalled = true }
         override suspend fun isAccessTokenExpired(): Boolean = isAccessExpired
         override suspend fun isRefreshTokenExpired(): Boolean = false
@@ -42,6 +44,7 @@ class SplashViewModelTest {
 
     private class FakeAuthRepository : AuthRepository {
         var nextReissueResult: ReissueResult = ReissueResult.Success
+        var clearSessionCalled: Boolean = false
 
         override suspend fun kakaoLogin(kakaoAccessToken: String): LoginResult =
             LoginResult.Success(isNewMember = false)
@@ -52,6 +55,7 @@ class SplashViewModelTest {
         override suspend fun reissueTokens(): ReissueResult = nextReissueResult
         override suspend fun logout(): LogoutResult = LogoutResult.Success
         override suspend fun withdraw(): WithdrawResult = WithdrawResult.Success
+        override suspend fun clearSession() { clearSessionCalled = true }
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -102,6 +106,7 @@ class SplashViewModelTest {
             }
             override suspend fun logout(): LogoutResult = LogoutResult.Success
             override suspend fun withdraw(): WithdrawResult = WithdrawResult.Success
+            override suspend fun clearSession() = Unit
         }
         viewModel(tokenManager, repo)
 
@@ -149,7 +154,7 @@ class SplashViewModelTest {
     }
 
     @Test
-    fun `Case D - Refresh Token 만료 시 저장된 토큰을 삭제한다`() = runTest {
+    fun `Case D - Refresh Token 만료 시 세션을 초기화한다`() = runTest {
         val tokenManager = FakeTokenManager().apply {
             validateResult = true
             isAccessExpired = true
@@ -159,7 +164,8 @@ class SplashViewModelTest {
         }
         viewModel(tokenManager, repo)
 
-        assertEquals(true, tokenManager.clearCalled)
+        // clearSession() 호출 여부 검증 — 토큰·프로필 캐시 초기화를 함께 담당한다
+        assertEquals(true, repo.clearSessionCalled)
     }
 
     // ── Case E: 네트워크/서버 오류 ───────────────────────────────────────────
@@ -221,7 +227,7 @@ class SplashViewModelTest {
     }
 
     @Test
-    fun `Case E - 네트워크 오류 시 저장된 토큰을 삭제하지 않는다`() = runTest {
+    fun `Case E - 네트워크 오류 시 저장된 토큰과 캐시를 삭제하지 않는다`() = runTest {
         val tokenManager = FakeTokenManager().apply {
             validateResult = true
             isAccessExpired = true
@@ -232,6 +238,7 @@ class SplashViewModelTest {
         viewModel(tokenManager, repo)
 
         assertEquals(false, tokenManager.clearCalled)
+        assertEquals(false, repo.clearSessionCalled)
     }
 
     // ── Case F: 복호화 실패 ───────────────────────────────────────────────────
@@ -242,6 +249,15 @@ class SplashViewModelTest {
         val vm = viewModel(tokenManager)
 
         assertEquals(SplashAuthState.Unauthenticated, vm.authState.value)
+    }
+
+    @Test
+    fun `Case F - 복호화 실패 시 세션을 초기화한다`() = runTest {
+        val tokenManager = FakeTokenManager().apply { validateResult = false }
+        val repo = FakeAuthRepository()
+        viewModel(tokenManager, repo)
+
+        assertEquals(true, repo.clearSessionCalled)
     }
 
     // ── 재시도 ────────────────────────────────────────────────────────────────
