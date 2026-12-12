@@ -133,6 +133,7 @@ private fun InviteCodeField(
         enabled = !state.isSubmitting,
         singleLine = true,
         textStyle = TextStyle(
+            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
             color = AppColors.Monotone.SoftBlack,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
