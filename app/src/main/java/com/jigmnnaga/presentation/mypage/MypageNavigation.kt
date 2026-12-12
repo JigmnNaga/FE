@@ -12,7 +12,7 @@ import com.jigmnnaga.core.navigation.AppNavigationOptions
 import com.jigmnnaga.core.navigation.AppNavigator
 import com.jigmnnaga.di.MypageEntryPoint
 import com.jigmnnaga.presentation.common.login.LoginRoute
-import com.jigmnnaga.presentation.home.HomeRoute
+import com.jigmnnaga.presentation.main.MainTabsRoute
 import com.jigmnnaga.presentation.mypage.account.LogoutCompleteRoute
 import com.jigmnnaga.presentation.mypage.account.WithdrawalGuideRoute
 import com.jigmnnaga.presentation.common.login.terms.PrivacyPolicyRoute
@@ -55,7 +55,7 @@ object MypageNavigationGraph : AppNavigationGraph {
                     navigator.navigate(
                         destination = LoginRoute,
                         options = AppNavigationOptions(
-                            popUpTo = HomeRoute,
+                            popUpTo = MainTabsRoute,
                             inclusive = true,
                             launchSingleTop = true
                         )
@@ -93,7 +93,7 @@ object MypageNavigationGraph : AppNavigationGraph {
                     navigator.navigate(
                         destination = LoginRoute,
                         options = AppNavigationOptions(
-                            popUpTo = HomeRoute,
+                            popUpTo = MainTabsRoute,
                             inclusive = true,
                             launchSingleTop = true
                         )

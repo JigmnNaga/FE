@@ -19,8 +19,8 @@ import com.jigmnnaga.core.navigation.LoginReturnRegistry
 import com.jigmnnaga.presentation.appointment.AppointmentInviteDestination
 import com.jigmnnaga.presentation.appointment.AppointmentNavigationGraph
 import com.jigmnnaga.presentation.appointment.invite.AppointmentInviteLinkParser
-import com.jigmnnaga.presentation.calendar.CalendarNavigationGraph
-import com.jigmnnaga.presentation.home.HomeNavigationGraph
+import com.jigmnnaga.presentation.main.MainTabsNavigationGraph
+import com.jigmnnaga.presentation.main.MainTabsRoute
 import com.jigmnnaga.presentation.mypage.MypageNavigationGraph
 import com.jigmnnaga.presentation.mypage.account.LogoutCompleteNavigationGraph
 import com.jigmnnaga.presentation.mypage.account.WithdrawalCompleteNavigationGraph
@@ -30,7 +30,6 @@ import com.jigmnnaga.presentation.mypage.location.DefaultLocationNavigationGraph
 import com.jigmnnaga.presentation.mypage.notification.NotificationSettingsNavigationGraph
 import com.jigmnnaga.presentation.mypage.sharing.LocationSharingSettingsNavigationGraph
 import com.jigmnnaga.presentation.notification.NotificationNavigationGraph
-import com.jigmnnaga.presentation.home.HomeRoute
 import com.jigmnnaga.presentation.common.login.LoginRoute
 import com.jigmnnaga.presentation.common.login.terms.PrivacyPolicyRoute
 import com.jigmnnaga.presentation.common.login.terms.PrivacyPolicyScreen
@@ -71,7 +70,7 @@ class MainActivity : ComponentActivity() {
                         SplashRoute(
                             onAuthenticated = {
                                 navigator.navigate(
-                                    destination = HomeRoute,
+                                    destination = MainTabsRoute,
                                     options = AppNavigationOptions(
                                         popUpTo = SplashRoute,
                                         inclusive = true,
@@ -101,7 +100,7 @@ class MainActivity : ComponentActivity() {
                                     returnAfterLogin()
                                 } else {
                                     navigator.navigate(
-                                        destination = HomeRoute,
+                                        destination = MainTabsRoute,
                                         options = AppNavigationOptions(
                                             popUpTo = SplashRoute,
                                             inclusive = true,
@@ -121,8 +120,7 @@ class MainActivity : ComponentActivity() {
                         PrivacyPolicyScreen(onBackClick = { navigator.navigateBack() })
                     }
                     AppointmentNavigationGraph.register(this, navigator)
-                    HomeNavigationGraph.register(this, navigator)
-                    CalendarNavigationGraph.register(this, navigator)
+                    MainTabsNavigationGraph.register(this, navigator)
                     NotificationNavigationGraph.register(this, navigator)
                     MypageNavigationGraph.register(this, navigator)
                     WithdrawalGuideNavigationGraph.register(this, navigator)

@@ -13,7 +13,7 @@ import com.jigmnnaga.core.navigation.AppNavigator
 import com.jigmnnaga.di.LocationSharingSettingsEntryPoint
 import com.jigmnnaga.presentation.appointment.route.hasLocationPermission
 import com.jigmnnaga.presentation.common.login.LoginRoute
-import com.jigmnnaga.presentation.home.HomeRoute
+import com.jigmnnaga.presentation.main.MainTabsRoute
 import dagger.hilt.android.EntryPointAccessors
 
 /**
@@ -45,7 +45,7 @@ object LocationSharingSettingsNavigationGraph : AppNavigationGraph {
                     navigator.navigate(
                         destination = LoginRoute,
                         options = AppNavigationOptions(
-                            popUpTo = HomeRoute,
+                            popUpTo = MainTabsRoute,
                             inclusive = true,
                             launchSingleTop = true
                         )

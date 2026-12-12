@@ -5,12 +5,7 @@ import com.jigmnnaga.domain.model.HomeAppointment
 import com.jigmnnaga.domain.model.HomeAppointmentListResult
 import com.jigmnnaga.domain.model.NextAppointmentResult
 import com.jigmnnaga.domain.model.PendingInviteCountResult
-import com.jigmnnaga.domain.model.ProfileImageUploadUrlResult
-import com.jigmnnaga.domain.model.ProfileResult
-import com.jigmnnaga.domain.model.ProfileUpdateResult
-import com.jigmnnaga.domain.model.StatsResult
 import com.jigmnnaga.domain.repository.HomeRepository
-import com.jigmnnaga.domain.repository.MypageRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -82,42 +77,11 @@ class HomeViewModelTest {
         }
     }
 
-    // ── Fakes ────────────────────────────────────────────────────────────────
-
-    private class FakeMypageRepository : MypageRepository {
-        var profileResult: ProfileResult = ProfileResult.Success(
-            com.jigmnnaga.domain.model.MyProfile(
-                memberId = 1L,
-                nickname = "테스트",
-                email = null,
-                profileImageUrl = null,
-                profileColor = "OLIVE"
-            )
-        )
-
-        override suspend fun getMyProfile(): ProfileResult = profileResult
-        override suspend fun getMyStats(): StatsResult = StatsResult.Success(
-            com.jigmnnaga.domain.model.MyStats(totalCount = 0, onTimeCount = 0, lateCount = 0, onTimeRate = null)
-        )
-        override suspend fun updateNickname(nickname: String): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-        override suspend fun updateProfileFields(nickname: String?, profileColor: String?): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-        override suspend fun getProfileImageUploadUrl(contentType: String, contentLength: Long): ProfileImageUploadUrlResult =
-            ProfileImageUploadUrlResult.Failure(false)
-        override suspend fun uploadToS3(uploadUrl: String, contentType: String, contentLength: Long, imageBytes: ByteArray): Boolean = false
-        override suspend fun updateProfileImage(imageKey: String): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-        override suspend fun deleteProfileImage(): ProfileUpdateResult =
-            ProfileUpdateResult.Failure(false)
-    }
-
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private fun viewModel(
-        repo: FakeHomeRepository = FakeHomeRepository(),
-        mypageRepo: MypageRepository = FakeMypageRepository()
-    ) = HomeViewModel(repo, mypageRepo, testDispatcher)
+        repo: FakeHomeRepository = FakeHomeRepository()
+    ) = HomeViewModel(repo, testDispatcher)
 
     private fun appointment(
         id: Long = 1L,
@@ -509,7 +473,7 @@ class HomeViewModelTest {
         // StandardTestDispatcher: init { doLoad() }가 suspend되므로 isLoading=true 상태 유지
         val standardDispatcher = StandardTestDispatcher(testScheduler)
         val repo = FakeHomeRepository()
-        val vm = HomeViewModel(repo, FakeMypageRepository(), standardDispatcher)
+        val vm = HomeViewModel(repo, standardDispatcher)
         assertTrue(vm.uiState.value.isLoading)
         val callsBefore = repo.upcomingCallCount
 
@@ -523,7 +487,7 @@ class HomeViewModelTest {
     fun `isRefreshing 중에는 중복 refresh가 무시된다`() = runTest {
         val standardDispatcher = StandardTestDispatcher(testScheduler)
         val repo = FakeHomeRepository()
-        val vm = HomeViewModel(repo, FakeMypageRepository(), standardDispatcher)
+        val vm = HomeViewModel(repo, standardDispatcher)
         advanceUntilIdle()  // 초기 로딩 완료
 
         vm.refresh()  // 첫 번째 refresh → isRefreshing = true
@@ -595,7 +559,7 @@ class HomeViewModelTest {
             override suspend fun getNextAppointment() = NextAppointmentResult.Success(null)
             override suspend fun getPendingInviteCount() = PendingInviteCountResult.Success(0)
         }
-        val vm = HomeViewModel(blockingRepo, FakeMypageRepository(), standardDispatcher)
+        val vm = HomeViewModel(blockingRepo, standardDispatcher)
         advanceUntilIdle()  // 초기 로딩 완료 (blockEnabled=false → 즉시 반환)
 
         // 이후 호출은 delay로 suspension point 생성
@@ -613,30 +577,7 @@ class HomeViewModelTest {
         assertFalse(vm.uiState.value.isRefreshing)
     }
 
-    // ── 프로필 및 초대 갱신 ───────────────────────────────────────────────────────
-
-    @Test
-    fun `refresh 성공 후 프로필 닉네임이 갱신된다`() = runTest {
-        val mypageRepo = FakeMypageRepository().apply {
-            profileResult = ProfileResult.Success(
-                com.jigmnnaga.domain.model.MyProfile(
-                    memberId = 1L, nickname = "기존닉네임", email = null, profileImageUrl = null
-                )
-            )
-        }
-        val repo = FakeHomeRepository()
-        val vm = viewModel(repo, mypageRepo)
-        assertEquals("기존닉네임", vm.uiState.value.profileNickname)
-
-        mypageRepo.profileResult = ProfileResult.Success(
-            com.jigmnnaga.domain.model.MyProfile(
-                memberId = 1L, nickname = "새닉네임", email = null, profileImageUrl = null
-            )
-        )
-        vm.refresh()
-
-        assertEquals("새닉네임", vm.uiState.value.profileNickname)
-    }
+    // ── 초대 갱신 ────────────────────────────────────────────────────────────────
 
     @Test
     fun `refresh 성공 후 초대 알림 개수가 갱신된다`() = runTest {

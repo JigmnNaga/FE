@@ -15,12 +15,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,8 +31,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,12 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
 import com.jigmnnaga.R
-import com.jigmnnaga.core.designsystem.component.BottomNavigationBar
-import com.jigmnnaga.core.designsystem.component.BottomNavigationTab
-import com.jigmnnaga.core.designsystem.component.MainHeader
 import com.jigmnnaga.core.designsystem.component.ProfileAvatar
 import com.jigmnnaga.core.designsystem.component.ThreeDotsRefreshIndicator
 import com.jigmnnaga.core.designsystem.component.pullRefreshContentOffset
@@ -82,15 +73,11 @@ fun HomeScreen(
     state: HomeUiState,
     onTabSelect: (HomeTab) -> Unit,
     onAddClick: () -> Unit,
-    onScheduleClick: () -> Unit,
-    onNotificationClick: () -> Unit,
-    onProfileClick: () -> Unit,
     onAppointmentClick: (String) -> Unit,
     onInvitationClick: () -> Unit,
     onRetry: () -> Unit,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
-    hasUnreadNotification: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     // rememberPullToRefreshState는 조건부 반환보다 먼저 호출해야 composition 순서가 일정하다.
@@ -103,126 +90,98 @@ fun HomeScreen(
         ErrorScreen(
             type = currentError.toErrorType(),
             onActionClick = onRetry,
-            modifier = modifier
+            modifier = modifier.fillMaxSize()
         )
         return
     }
 
-    // 헤더와 하단 네비게이션 바는 PullToRefreshBox 바깥에 배치한다.
-    // PullToRefreshBox가 헤더 아래 콘텐츠 영역만 감싸므로,
-    // 새로고침 인디케이터가 헤더와 탭 Row 사이에 표시된다.
-    Column(
+    // PullToRefreshBox가 콘텐츠 영역 전체를 감싼다.
+    // 새로고침 인디케이터는 탭 Row 위에 표시된다.
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        indicator = {
+            ThreeDotsRefreshIndicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        },
         modifier = modifier
             .fillMaxSize()
-            .background(AppColors.MainGreen.Green200)
+            // 콘텐츠가 아래로 오프셋될 때 하단 네비게이션 바 영역으로 넘치지 않도록 클리핑
+            .clipToBounds()
     ) {
-        Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-
-        MainHeader(
-            onNotificationClick = onNotificationClick,
-            onProfileClick = onProfileClick,
-            profileNickname = state.profileNickname,
-            profileImageUrl = state.profileImageUrl,
-            profileColorIndex = state.profileColorIndex,
-            hasUnreadNotification = hasUnreadNotification,
-            modifier = Modifier.padding(horizontal = AppDimens.HeaderHorizontalPadding)
-        )
-
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            state = pullState,
-            indicator = {
-                ThreeDotsRefreshIndicator(
-                    state = pullState,
-                    isRefreshing = isRefreshing,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
-            },
+        LazyColumn(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                // 콘텐츠가 아래로 오프셋될 때 하단 네비게이션 바 영역으로 넘치지 않도록 클리핑
-                .clipToBounds()
+                .fillMaxSize()
+                .pullRefreshContentOffset(pullState),
+            contentPadding = PaddingValues(
+                horizontal = AppDimens.HeaderHorizontalPadding,
+                vertical = 15.dp
+            )
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pullRefreshContentOffset(pullState),
-                contentPadding = PaddingValues(
-                    horizontal = AppDimens.HeaderHorizontalPadding,
-                    vertical = 15.dp
-                )
-            ) {
-                val hasBanners =
-                    state.todayAppointment != null || state.pendingInviteCount > 0
+            val hasBanners =
+                state.todayAppointment != null || state.pendingInviteCount > 0
 
-                if (hasBanners) {
-                    item(key = "banners") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            state.todayAppointment?.let { today ->
-                                TodayAppointmentBanner(appointment = today)
-                            }
-                            if (state.pendingInviteCount > 0) {
-                                InvitationBanner(
-                                    count = state.pendingInviteCount,
-                                    onClick = onInvitationClick
-                                )
-                            }
+            if (hasBanners) {
+                item(key = "banners") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.todayAppointment?.let { today ->
+                            TodayAppointmentBanner(appointment = today)
                         }
-                        Spacer(modifier = Modifier.height(15.dp))
+                        if (state.pendingInviteCount > 0) {
+                            InvitationBanner(
+                                count = state.pendingInviteCount,
+                                onClick = onInvitationClick
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(15.dp))
                 }
+            }
 
-                item(key = "tab_row") {
-                    HomeTabRow(
-                        selectedTab = state.selectedTab,
-                        onTabSelect = onTabSelect
+            item(key = "tab_row") {
+                HomeTabRow(
+                    selectedTab = state.selectedTab,
+                    onTabSelect = onTabSelect
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // 데이터가 있고 오류도 있으면 — 배너만 표시 (목록은 아래서 그린다)
+            if (currentError != null && appointments.isNotEmpty()) {
+                item(key = "error_banner") {
+                    HomeErrorBanner(
+                        retryable = currentError.retryable,
+                        isLoading = state.isLoading || isRefreshing,
+                        onRetry = onRetry
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
-
-                // 데이터가 있고 오류도 있으면 — 배너만 표시 (목록은 아래서 그린다)
-                if (currentError != null && appointments.isNotEmpty()) {
-                    item(key = "error_banner") {
-                        HomeErrorBanner(
-                            retryable = currentError.retryable,
-                            isLoading = state.isLoading || isRefreshing,
-                            onRetry = onRetry
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-                }
-
-                when {
-                    // 로딩 중 & 목록 없음 → 로딩 인디케이터
-                    state.isLoading && appointments.isEmpty() ->
-                        item(key = "loading_state") { HomeLoadingState() }
-                    // 로딩 완료 & 목록 없음 & 오류 없음 → 빈 상태
-                    appointments.isEmpty() ->
-                        item(key = "empty_state") { HomeEmptyState(tab = state.selectedTab) }
-                    // 목록 있음 → 카드 목록
-                    else ->
-                        items(items = appointments, key = { it.id }) { appointment ->
-                            AppointmentCard(
-                                appointment = appointment,
-                                isPast = state.selectedTab == HomeTab.PAST,
-                                onClick = { onAppointmentClick(appointment.id) }
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                }
             }
-        } // PullToRefreshBox
 
-        BottomNavigationBar(
-            selectedTab = BottomNavigationTab.HOME,
-            onHomeClick = {},
-            onAddClick = onAddClick,
-            onScheduleClick = onScheduleClick,
-            modifier = Modifier.navigationBarsPadding()
-        )
-    }
+            when {
+                // 로딩 중 & 목록 없음 → 로딩 인디케이터
+                state.isLoading && appointments.isEmpty() ->
+                    item(key = "loading_state") { HomeLoadingState() }
+                // 로딩 완료 & 목록 없음 & 오류 없음 → 빈 상태
+                appointments.isEmpty() ->
+                    item(key = "empty_state") { HomeEmptyState(tab = state.selectedTab) }
+                // 목록 있음 → 카드 목록
+                else ->
+                    items(items = appointments, key = { it.id }) { appointment ->
+                        AppointmentCard(
+                            appointment = appointment,
+                            isPast = state.selectedTab == HomeTab.PAST,
+                            onClick = { onAppointmentClick(appointment.id) }
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+            }
+        }
+    } // PullToRefreshBox
 }
 
 // ─────────────────────────────────────────
@@ -817,9 +776,6 @@ private fun HomeScreenUpcomingListPreview() {
             state = HomeUiState.PreviewWithList,
             onTabSelect = {},
             onAddClick = {},
-            onScheduleClick = {},
-            onNotificationClick = {},
-            onProfileClick = {},
             onAppointmentClick = {},
             onInvitationClick = {},
             onRetry = {}
@@ -835,9 +791,6 @@ private fun HomeScreenPastListPreview() {
             state = HomeUiState.PreviewPastTab,
             onTabSelect = {},
             onAddClick = {},
-            onScheduleClick = {},
-            onNotificationClick = {},
-            onProfileClick = {},
             onAppointmentClick = {},
             onInvitationClick = {},
             onRetry = {}
@@ -853,9 +806,6 @@ private fun HomeScreenEmptyUpcomingPreview() {
             state = HomeUiState.PreviewEmpty,
             onTabSelect = {},
             onAddClick = {},
-            onScheduleClick = {},
-            onNotificationClick = {},
-            onProfileClick = {},
             onAppointmentClick = {},
             onInvitationClick = {},
             onRetry = {}
@@ -871,9 +821,6 @@ private fun HomeScreenEmptyPastPreview() {
             state = HomeUiState.PreviewEmptyPast,
             onTabSelect = {},
             onAddClick = {},
-            onScheduleClick = {},
-            onNotificationClick = {},
-            onProfileClick = {},
             onAppointmentClick = {},
             onInvitationClick = {},
             onRetry = {}
@@ -889,9 +836,6 @@ private fun HomeScreenLoadingPreview() {
             state = HomeUiState.PreviewLoading,
             onTabSelect = {},
             onAddClick = {},
-            onScheduleClick = {},
-            onNotificationClick = {},
-            onProfileClick = {},
             onAppointmentClick = {},
             onInvitationClick = {},
             onRetry = {}
@@ -907,9 +851,6 @@ private fun HomeScreenErrorEmptyPreview() {
             state = HomeUiState.PreviewError,
             onTabSelect = {},
             onAddClick = {},
-            onScheduleClick = {},
-            onNotificationClick = {},
-            onProfileClick = {},
             onAppointmentClick = {},
             onInvitationClick = {},
             onRetry = {}
@@ -925,9 +866,6 @@ private fun HomeScreenErrorWithDataPreview() {
             state = HomeUiState.PreviewErrorWithData,
             onTabSelect = {},
             onAddClick = {},
-            onScheduleClick = {},
-            onNotificationClick = {},
-            onProfileClick = {},
             onAppointmentClick = {},
             onInvitationClick = {},
             onRetry = {}
