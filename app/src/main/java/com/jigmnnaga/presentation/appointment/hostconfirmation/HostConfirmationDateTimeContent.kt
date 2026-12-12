@@ -34,8 +34,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
@@ -214,7 +216,10 @@ private fun TimetableCard(
                         }
                         map.rows.forEachIndexed { rowIndex, row ->
                             TimeCell(
-                                count = row.counts.getOrElse(columnIndex) { 0 },
+                                level = AvailabilityLevel.fromCount(
+                                    row.counts.getOrElse(columnIndex) { 0 },
+                                    map.maxCount
+                                ),
                                 selected = selection?.contains(columnIndex, rowIndex) == true,
                                 description = stringResource(
                                     R.string.appointment_schedule_heatmap_cell_description,
@@ -229,7 +234,7 @@ private fun TimetableCard(
                     }
                 }
             }
-            Legend()
+            Legend(maxCount = map.maxCount)
             selection?.let { current ->
                 map.rows.getOrNull(current.row)?.let { row ->
                     ConfirmedTimeBlock(time = confirmedTime ?: row.startTime, enabled = editable, onChange = onChangeConfirmedTime)
@@ -263,7 +268,7 @@ private fun Spacer(height: androidx.compose.ui.unit.Dp) {
 
 @Composable
 private fun TimeCell(
-    count: Int,
+    level: AvailabilityLevel,
     selected: Boolean,
     description: String,
     onClick: () -> Unit,
@@ -274,7 +279,7 @@ private fun TimeCell(
             .width(CellWidth)
             .height(CellHeight)
             .clip(RoundedCornerShape(CellCorner))
-            .background(levelColor(AvailabilityLevel.fromCount(count)))
+            .background(levelColor(level))
             .then(
                 if (selected) {
                     Modifier.border(2.dp, AppColors.Icon.Yellow, RoundedCornerShape(CellCorner))
@@ -293,25 +298,43 @@ private fun TimeCell(
 }
 
 @Composable
-private fun Legend() {
+private fun Legend(maxCount: Int) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = stringResource(R.string.appointment_schedule_heatmap_legend_title),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
             color = AppColors.Monotone.Gray600
         )
-        listOf(AvailabilityLevel.NONE, AvailabilityLevel.LOW, AvailabilityLevel.MEDIUM, AvailabilityLevel.HIGH)
-            .forEach { level ->
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(levelColor(level))
-                )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AvailabilityLevel.legendLevels(maxCount).forEach { level ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing4),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .clip(RoundedCornerShape(CellCorner))
+                            .background(levelColor(level))
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.appointment_schedule_heatmap_legend_count,
+                            level.legendCountFor(maxCount)
+                        ),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                        color = AppColors.Monotone.Gray600
+                    )
+                }
             }
+        }
     }
 }
 

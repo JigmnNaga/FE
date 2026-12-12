@@ -34,7 +34,10 @@ data class HostConfirmationHeatmap(
     val monthLabel: String,
     val columns: List<HostConfirmationHeatmapColumn>,
     val rows: List<HostConfirmationHeatmapRow>
-)
+) {
+    /** 시간표 전체에서 가장 많은 가능 인원. 색 단계를 나누는 기준이다. */
+    val maxCount: Int = rows.maxOfOrNull { row -> row.counts.maxOrNull() ?: 0 } ?: 0
+}
 
 /** 시간표에서 고른 칸 하나(만날 시작 시각). [columnIndex]는 날짜 열, [row]는 시간 행 번호다. */
 data class HostConfirmationTimeSelection(

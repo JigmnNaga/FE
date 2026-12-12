@@ -87,7 +87,7 @@ fun AvailabilityHeatmap(
                 TimeColumn(state = state)
                 TimetableGrid(state = state, modifier = Modifier.weight(1f))
             }
-            AvailabilityLegend()
+            AvailabilityLegend(maxCount = state.maxCount)
         }
     }
 }
@@ -168,7 +168,7 @@ private fun AvailabilityCell(level: AvailabilityLevel, description: String) {
 }
 
 @Composable
-private fun AvailabilityLegend(modifier: Modifier = Modifier) {
+private fun AvailabilityLegend(maxCount: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -183,7 +183,7 @@ private fun AvailabilityLegend(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing8),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AvailabilityLevel.entries.forEach { level ->
+            AvailabilityLevel.legendLevels(maxCount).forEach { level ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing4),
                     verticalAlignment = Alignment.CenterVertically
@@ -197,7 +197,7 @@ private fun AvailabilityLegend(modifier: Modifier = Modifier) {
                     Text(
                         text = stringResource(
                             R.string.appointment_schedule_heatmap_legend_count,
-                            level.legendCount
+                            level.legendCountFor(maxCount)
                         ),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
                         color = AppColors.Monotone.Gray600
