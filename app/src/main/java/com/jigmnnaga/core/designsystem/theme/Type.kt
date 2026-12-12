@@ -9,13 +9,23 @@ import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
 
 /** Typography metrics provided in PR #16 review (Figma comparison). */
-private val BrandSans = FontFamily(
+internal val BrandSans = FontFamily(
     Font(R.font.noto_sans_kr_regular, weight = FontWeight.Normal),
     Font(R.font.noto_sans_kr_semibold, weight = FontWeight.SemiBold),
     Font(R.font.noto_sans_kr_bold, weight = FontWeight.Bold)
 )
 
+/** Figma에서 따로 정하지 않은 스타일은 Material 기본 크기를 쓰되, 글꼴만 BrandSans로 맞춘다. */
+private val MaterialDefaults = Typography()
+
 val Typography = Typography(
+    displayLarge = MaterialDefaults.displayLarge.copy(fontFamily = BrandSans),
+    displayMedium = MaterialDefaults.displayMedium.copy(fontFamily = BrandSans),
+    displaySmall = MaterialDefaults.displaySmall.copy(fontFamily = BrandSans),
+    headlineLarge = MaterialDefaults.headlineLarge.copy(fontFamily = BrandSans),
+    headlineMedium = MaterialDefaults.headlineMedium.copy(fontFamily = BrandSans),
+    headlineSmall = MaterialDefaults.headlineSmall.copy(fontFamily = BrandSans),
+    titleLarge = MaterialDefaults.titleLarge.copy(fontFamily = BrandSans),
     bodyLarge = TextStyle(
         fontFamily = BrandSans,
         fontWeight = FontWeight.Normal,
