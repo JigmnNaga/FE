@@ -457,7 +457,22 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                 AppointmentFinalConfirmationRoute(
                     viewModel = viewModel,
                     onExit = { navigator.navigateBack() },
-                    onLoginRequired = { resume -> navigator.requestLogin(resume) }
+                    onLoginRequired = { resume -> navigator.requestLogin(resume) },
+                    onGoToRoom = {
+                        // 약속방에서 들어왔다면 그 약속방으로 돌아가고, 알림에서 바로 들어왔다면 약속방을 새로 연다.
+                        val backToRoom = AppointmentRoomInitialTab.entries.any {
+                            navigator.navigateBackTo(AppointmentRoomDestination(appointmentId, it))
+                        }
+                        if (!backToRoom) {
+                            navigator.navigate(
+                                destination = AppointmentRoomDestination(appointmentId),
+                                options = AppNavigationOptions(
+                                    popUpTo = AppointmentFinalConfirmationDestination(appointmentId),
+                                    inclusive = true
+                                )
+                            )
+                        }
+                    }
                 )
             }
         }
