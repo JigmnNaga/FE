@@ -329,7 +329,7 @@
     <string name="host_confirmation_confirm_detail_location">세부 장소 확정하기</string>
     <string name="host_confirmation_change_detail_location">세부 장소 변경하기</string>
     <string name="host_confirmation_confirmed_time_label">확정 시각</string>
-    <string name="host_confirmation_confirmed_time_hint">%1$s도 모든 멤버가 가능해요 · 겹침 근거 약함</string>
+    <string name="host_confirmation_confirmed_time_hint">%1$s도 모든 멤버가 가능해요</string>
     <string name="host_confirmation_time_picker_title">확정 시각 선택 (5분 단위)</string>
     <string name="host_confirmation_select_description">멤버들의 가능한 시간을 확인하고 결정해 주세요.</string>
     <string name="host_confirmation_place_question">어디서 만날까요?</string>
