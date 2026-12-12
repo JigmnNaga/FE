@@ -50,6 +50,7 @@ class AccountViewModelTest {
         override suspend fun reissueTokens(): ReissueResult = ReissueResult.Success
         override suspend fun logout(): LogoutResult = logoutResult
         override suspend fun withdraw(): WithdrawResult = withdrawResult
+        override suspend fun clearSession() = Unit
     }
 
     private class FakeTokenManager(
@@ -62,6 +63,8 @@ class AccountViewModelTest {
         override suspend fun isAccessTokenExpired(): Boolean = false
         override suspend fun isRefreshTokenExpired(): Boolean = false
         override suspend fun validateAndClearInvalidTokens(): Boolean = true
+        override val memberId: Flow<Long?> = flowOf(null)
+        override suspend fun saveMemberId(memberId: Long) = Unit
     }
 
     private class FakeMyAppointmentApi : MyAppointmentApi {

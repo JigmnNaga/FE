@@ -9,6 +9,8 @@ import com.jigmnnaga.domain.model.StatsResult
 import com.jigmnnaga.domain.repository.MypageRepository
 import com.jigmnnaga.presentation.common.error.ErrorType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -34,6 +36,7 @@ class MypageViewModelTest {
             MyStats(totalCount = 10, onTimeCount = 8, lateCount = 2, onTimeRate = 80.0)
         ),
     ) : MypageRepository {
+        override val profileFlow: Flow<MyProfile?> = flowOf(null)
         override suspend fun getMyProfile(): ProfileResult = profileResult
         override suspend fun getMyStats(): StatsResult = statsResult
         override suspend fun updateNickname(nickname: String): ProfileUpdateResult = ProfileUpdateResult.Failure(retryable = false)
@@ -55,6 +58,7 @@ class MypageViewModelTest {
             StatsResult.Success(MyStats(totalCount = 10, onTimeCount = 8, lateCount = 2, onTimeRate = 80.0))
         }
     ) : MypageRepository {
+        override val profileFlow: Flow<MyProfile?> = flowOf(null)
         override suspend fun getMyProfile(): ProfileResult { onProfile(); return profileSupplier() }
         override suspend fun getMyStats(): StatsResult { onStats(); return statsSupplier() }
         override suspend fun updateNickname(nickname: String): ProfileUpdateResult = ProfileUpdateResult.Failure(retryable = false)

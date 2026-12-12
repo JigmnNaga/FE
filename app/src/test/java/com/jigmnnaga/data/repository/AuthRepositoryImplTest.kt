@@ -1,5 +1,7 @@
 package com.jigmnnaga.data.repository
 
+import com.jigmnnaga.core.datastore.CachedProfile
+import com.jigmnnaga.core.datastore.ProfileCache
 import com.jigmnnaga.core.datastore.TokenManager
 import com.jigmnnaga.data.remote.api.AuthApi
 import com.jigmnnaga.data.remote.api.MemberApi
@@ -99,21 +101,31 @@ class AuthRepositoryImplTest {
     ) : TokenManager {
         var savedAccessToken: String? = null
         var savedRefreshToken: String? = null
+        var savedMemberId: Long? = null
         var saveShouldThrow: Boolean = false
         var clearCalled: Boolean = false
 
         override val accessToken: Flow<String?> = flowOf(storedAccessToken)
         override val refreshToken: Flow<String?> = flowOf(storedRefreshToken)
+        override val memberId: Flow<Long?> = flowOf(null)
 
         override suspend fun saveTokens(accessToken: String, refreshToken: String) {
             if (saveShouldThrow) throw IOException("DataStore 오류")
             savedAccessToken = accessToken
             savedRefreshToken = refreshToken
         }
+        override suspend fun saveMemberId(memberId: Long) { savedMemberId = memberId }
         override suspend fun clearTokens() { clearCalled = true }
         override suspend fun isAccessTokenExpired(): Boolean = false
         override suspend fun isRefreshTokenExpired(): Boolean = false
         override suspend fun validateAndClearInvalidTokens(): Boolean = true
+    }
+
+    private class FakeProfileCache : ProfileCache {
+        var clearCalled: Boolean = false
+        override val flow: kotlinx.coroutines.flow.Flow<CachedProfile?> = flowOf(null)
+        override suspend fun save(profile: CachedProfile) = Unit
+        override suspend fun clear() { clearCalled = true }
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -124,7 +136,7 @@ class AuthRepositoryImplTest {
         api: FakeAuthApi,
         tokenManager: FakeTokenManager = FakeTokenManager(),
         memberApi: FakeMemberApi = defaultMemberApi
-    ) = AuthRepositoryImpl(api, memberApi, tokenManager, json)
+    ) = AuthRepositoryImpl(api, memberApi, tokenManager, FakeProfileCache(), json)
 
     private fun kakaoSuccessResponse(isNewMember: Boolean = false) = Response.success(
         ApiResponse(
@@ -481,5 +493,28 @@ class AuthRepositoryImplTest {
 
         assertTrue((result as WithdrawResult.Failure).retryable)
         assertFalse(tokenManager.clearCalled)
+    }
+
+    // ── clearSession ─────────────────────────────────────────────────────────
+
+    @Test
+    fun `clearSession은 토큰을 삭제한다`() = runTest {
+        val tokenManager = FakeTokenManager(storedAccessToken = "token")
+        val profileCache = FakeProfileCache()
+
+        AuthRepositoryImpl(FakeAuthApi(), defaultMemberApi, tokenManager, profileCache, json)
+            .clearSession()
+
+        assertTrue(tokenManager.clearCalled)
+    }
+
+    @Test
+    fun `clearSession은 프로필 캐시를 초기화한다`() = runTest {
+        val profileCache = FakeProfileCache()
+
+        AuthRepositoryImpl(FakeAuthApi(), defaultMemberApi, FakeTokenManager(), profileCache, json)
+            .clearSession()
+
+        assertTrue(profileCache.clearCalled)
     }
 }

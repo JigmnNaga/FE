@@ -62,7 +62,9 @@ fun MainHeader(
     profileNickname: String? = null,
     profileImageUrl: String? = null,
     profileColorIndex: Int = 0,
-    hasUnreadNotification: Boolean = false
+    hasUnreadNotification: Boolean = false,
+    /** true이면 프로필 아바타 클릭을 비활성화한다. 첫 프로필 로드가 완료될 때까지 사용한다. */
+    isProfileLoading: Boolean = false
 ) {
     val profileDesc = stringResource(R.string.profile_description)
     Row(
@@ -122,18 +124,28 @@ fun MainHeader(
 
         Spacer(Modifier.width(AppDimens.Spacing8))
 
-        ProfileAvatar(
-            name = profileNickname,
-            modifier = Modifier
-                .semantics(mergeDescendants = true) {
-                    contentDescription = profileDesc
-                }
-                .clickable(onClick = onProfileClick),
-            size = AppDimens.HeaderActionSize,
-            profileColorIndex = profileColorIndex,
-            profileImageUrl = profileImageUrl,
-            isMe = true
-        )
+        if (isProfileLoading) {
+            // 로딩 중: 헤더 크기를 유지하면서 기본 아바타 깜빡임을 방지하는 중립 플레이스홀더
+            Box(
+                modifier = Modifier
+                    .size(AppDimens.HeaderActionSize)
+                    .clip(CircleShape)
+                    .background(AppColors.Monotone.Gray200, CircleShape)
+            )
+        } else {
+            ProfileAvatar(
+                name = profileNickname,
+                modifier = Modifier
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = profileDesc
+                    }
+                    .clickable(onClick = onProfileClick),
+                size = AppDimens.HeaderActionSize,
+                profileColorIndex = profileColorIndex,
+                profileImageUrl = profileImageUrl,
+                isMe = true
+            )
+        }
     }
 }
 
