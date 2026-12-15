@@ -2,21 +2,23 @@ package com.jigmnnaga.presentation.notification
 
 import com.jigmnnaga.presentation.common.error.ErrorType
 
-/** 알림 유형. 유형마다 앞에 붙는 이모지가 다르다. */
+/** 알림 유형. 유형마다 카드 왼쪽에 보여 주는 아이콘이 다르다. */
 enum class ActivityNotificationType { INVITED, DEPARTED, ARRIVED, JOINED, MESSAGE, REMINDER }
 
 /**
- * 알림 목록의 한 줄. 초대 알림도 같은 모양으로 보여 준다.
+ * 알림 목록의 카드 한 장. 초대 알림도 같은 모양으로 보여 준다.
  *
  * @param message "지우가 도착했어요"처럼 알림 본문
- * @param subtitle "금요일 저녁 모임 · 32분 전"처럼 약속명과 시간을 합친 문구
- * @param unread 아직 읽지 않은 알림이면 true. 제목을 굵게 하고 오른쪽에 점을 보여 준다.
+ * @param appointmentName "금요일 저녁 모임"처럼 알림이 속한 약속 이름. 알 수 없으면 null이고 카드에 보이지 않는다.
+ * @param time "32분 전"처럼 상대 시간. 시각을 모르면 빈 문자열이고 카드에 보이지 않는다.
+ * @param unread 아직 읽지 않은 알림이면 true. 카드를 빨간 테두리로 보여 준다.
  */
 data class ActivityNotificationItem(
     val id: Long,
     val type: ActivityNotificationType,
     val message: String,
-    val subtitle: String,
+    val appointmentName: String? = null,
+    val time: String = "",
     val appointmentId: Long? = null,
     val unread: Boolean = false
 )

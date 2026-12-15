@@ -15,15 +15,12 @@ private const val DAY_MILLIS = 24 * HOUR_MILLIS
 internal fun AppNotification.toActivityItem(nowMillis: Long): ActivityNotificationItem {
     val appointmentName = (QUOTED_TITLE_REGEX.find(body) ?: QUOTED_TITLE_REGEX.find(title))
         ?.groupValues?.get(1)
-    val subtitle = listOfNotNull(
-        appointmentName,
-        formatRelativeTime(createdAtMillis, nowMillis).takeIf { it.isNotEmpty() }
-    ).joinToString(" · ")
     return ActivityNotificationItem(
         id = id,
         type = type.toActivityType(),
         message = title,
-        subtitle = subtitle,
+        appointmentName = appointmentName,
+        time = formatRelativeTime(createdAtMillis, nowMillis),
         appointmentId = appointmentId,
         unread = !read
     )
