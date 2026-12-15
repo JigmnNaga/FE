@@ -9,15 +9,17 @@ class NotificationUiStateTest {
     private val invite = ActivityNotificationItem(
         id = 1,
         type = ActivityNotificationType.INVITED,
-        message = "태양님이 '금요일 저녁 모임' 약속에 초대했어요",
-        subtitle = "금요일 저녁 모임 · 방금"
+        message = "태양님이 약속에 초대했어요",
+        appointmentName = "금요일 저녁 모임",
+        time = "방금"
     )
 
     private val activity = ActivityNotificationItem(
         id = 2,
         type = ActivityNotificationType.ARRIVED,
         message = "지우가 도착했어요",
-        subtitle = "금요일 저녁 모임 · 32분 전"
+        appointmentName = "금요일 저녁 모임",
+        time = "32분 전"
     )
 
     @Test

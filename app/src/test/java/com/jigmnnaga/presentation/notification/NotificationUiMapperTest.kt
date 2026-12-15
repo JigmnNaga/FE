@@ -39,7 +39,8 @@ class NotificationUiMapperTest {
         ).toActivityItem(now)
         assertEquals(ActivityNotificationType.INVITED, item.type)
         assertEquals("태양님이 '금요일 저녁 모임' 약속에 초대했어요", item.message)
-        assertEquals("금요일 저녁 모임 · 5분 전", item.subtitle)
+        assertEquals("금요일 저녁 모임", item.appointmentName)
+        assertEquals("5분 전", item.time)
         assertEquals(true, item.unread)
         assertEquals(9L, item.appointmentId)
     }
@@ -59,12 +60,25 @@ class NotificationUiMapperTest {
         ).toActivityItem(now)
         assertEquals(ActivityNotificationType.ARRIVED, item.type)
         assertEquals("도착했나요?", item.message)
-        assertEquals("스터디 모임 · 5분 전", item.subtitle)
+        assertEquals("스터디 모임", item.appointmentName)
+        assertEquals("5분 전", item.time)
 
         assertEquals(
             ActivityNotificationType.REMINDER,
             notification(type = NotificationType.KICKED).toActivityItem(now).type
         )
+    }
+
+    @Test
+    fun `약속 이름을 알 수 없으면 비워 두고 시각을 모르면 시간도 비운다`() {
+        val item = notification(
+            type = NotificationType.KICKED,
+            title = "약속방에서 내보내졌어요",
+            body = "약속방에서 내보내졌어요.",
+            createdAt = null
+        ).toActivityItem(now)
+        assertNull(item.appointmentName)
+        assertEquals("", item.time)
     }
 
     @Test

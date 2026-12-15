@@ -1,5 +1,8 @@
 package com.jigmnnaga.presentation.notification
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,8 +21,9 @@ class NotificationScreenTest {
     private val invite = ActivityNotificationItem(
         id = 1,
         type = ActivityNotificationType.INVITED,
-        message = "태양님이 '금요일 저녁 모임' 약속에 초대했어요",
-        subtitle = "금요일 저녁 모임 · 방금",
+        message = "태양님이 약속에 초대했어요",
+        appointmentName = "금요일 저녁 모임",
+        time = "방금",
         unread = true
     )
 
@@ -28,7 +32,8 @@ class NotificationScreenTest {
             id = 7,
             type = ActivityNotificationType.ARRIVED,
             message = "지우가 도착했어요",
-            subtitle = "금요일 저녁 모임 · 32분 전"
+            appointmentName = "금요일 저녁 모임",
+            time = "32분 전"
         )
     )
 
@@ -52,7 +57,7 @@ class NotificationScreenTest {
     fun invitationAndActivityAreShownTogetherWithoutTabs() {
         show(NotificationUiState(items = listOf(invite) + activities))
 
-        composeRule.onNodeWithText("태양님이 '금요일 저녁 모임' 약속에 초대했어요").assertIsDisplayed()
+        composeRule.onNodeWithText("태양님이 약속에 초대했어요").assertIsDisplayed()
         composeRule.onNodeWithText("지우가 도착했어요").assertIsDisplayed()
         composeRule.onNodeWithText("초대").assertDoesNotExist()
         composeRule.onNodeWithText("활동").assertDoesNotExist()
@@ -82,47 +87,34 @@ class NotificationScreenTest {
     }
 
     @Test
-    fun dividersAreShownOnlyBetweenItems() {
-        show(
-            NotificationUiState(
-                items = listOf(
-                    ActivityNotificationItem(1, ActivityNotificationType.DEPARTED, "민준이 출발했어요", "스터디 모임 · 14분 전"),
-                    ActivityNotificationItem(2, ActivityNotificationType.ARRIVED, "지우가 도착했어요", "금요일 저녁 모임 · 32분 전"),
-                    ActivityNotificationItem(3, ActivityNotificationType.JOINED, "하은이 약속에 참여했어요", "금요일 저녁 모임 · 1시간 전")
-                )
-            )
-        )
+    fun cardShowsAppointmentNameMessageAndTime() {
+        show(NotificationUiState(items = activities))
 
-        composeRule.onNodeWithTag("notification-activity-divider-1").assertExists()
-        composeRule.onNodeWithTag("notification-activity-divider-2").assertExists()
-        composeRule.onNodeWithTag("notification-activity-divider-3").assertDoesNotExist()
+        composeRule.onNodeWithText("금요일 저녁 모임").assertIsDisplayed()
+        composeRule.onNodeWithText("지우가 도착했어요").assertIsDisplayed()
+        composeRule.onNodeWithText("32분 전").assertIsDisplayed()
     }
 
     @Test
-    fun unreadActivityShowsDotAndReadActivityDoesNot() {
+    fun unreadActivityHasUnreadStateAndReadActivityDoesNot() {
         show(
             NotificationUiState(
                 items = listOf(
                     ActivityNotificationItem(
-                        1, ActivityNotificationType.DEPARTED, "민준이 출발했어요", "스터디 모임 · 14분 전", unread = true
+                        1, ActivityNotificationType.DEPARTED, "민준이 출발했어요", "스터디 모임", "14분 전", unread = true
                     ),
                     ActivityNotificationItem(
-                        2, ActivityNotificationType.ARRIVED, "지우가 도착했어요", "금요일 저녁 모임 · 32분 전", unread = false
+                        2, ActivityNotificationType.ARRIVED, "지우가 도착했어요", "금요일 저녁 모임", "32분 전", unread = false
                     )
                 )
             )
         )
 
-        // 알림 행 전체가 하나로 합쳐져 있어서 안쪽 점은 합치지 않은 트리에서 찾는다.
-        composeRule.onNodeWithTag("notification-activity-unread-1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("notification-activity-unread-2", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun singleActivityHasNoDivider() {
-        show(NotificationUiState(items = activities))
-
-        composeRule.onNodeWithTag("notification-activity-divider-7").assertDoesNotExist()
+        // 안 읽은 알림은 빨간 테두리로 보이므로, 화면 읽기에서도 "안 읽은 알림"으로 알려 준다.
+        composeRule.onNodeWithTag("notification-activity-1")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "안 읽은 알림"))
+        composeRule.onNodeWithTag("notification-activity-2")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
     @Test
