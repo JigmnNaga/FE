@@ -24,7 +24,9 @@ class PlaceSearchRepositoryImpl @Inject constructor(
         query: String,
         type: PlaceSearchType,
         page: Int,
-        size: Int
+        size: Int,
+        latitude: Double?,
+        longitude: Double?
     ): PlaceSearchResult<PlaceSearchPage> {
         val keyword = query.trim()
         if (keyword.isEmpty()) {
@@ -34,7 +36,17 @@ class PlaceSearchRepositoryImpl @Inject constructor(
         if (token.isNullOrBlank()) return PlaceSearchResult.LoginRequired
 
         return try {
-            val response = api.search("Bearer $token", keyword, type.name, page, size)
+            // 서버는 위도·경도 중 하나만 받으면 400이므로, 둘 다 있을 때만 보낸다.
+            val hasOrigin = latitude != null && longitude != null
+            val response = api.search(
+                "Bearer $token",
+                keyword,
+                type.name,
+                page,
+                size,
+                latitude.takeIf { hasOrigin },
+                longitude.takeIf { hasOrigin }
+            )
             if (response.isSuccessful) {
                 response.body()?.data?.toDomain()
                     ?.let { PlaceSearchResult.Success(it) }

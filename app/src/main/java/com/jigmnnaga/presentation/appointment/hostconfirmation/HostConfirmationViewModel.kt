@@ -94,6 +94,16 @@ class HostConfirmationViewModel(
         .mapNotNull { location -> location.locationId?.let { it.toString() to it } }
         .toMap()
 
+    /** 후보 장소별 좌표. 세부 위치를 검색할 때 고른 후보 장소에서 가까운 순으로 정렬하는 기준이 된다. */
+    private val locationCoordinates: Map<Long, Pair<Double, Double>> = candidateLocations
+        .mapNotNull { location ->
+            val id = location.locationId ?: return@mapNotNull null
+            val lat = location.latitude ?: return@mapNotNull null
+            val lng = location.longitude ?: return@mapNotNull null
+            id to (lat to lng)
+        }
+        .toMap()
+
     private val _uiState = MutableStateFlow(
         initialState.withPlaceChoices(candidateLocations).withPresetPlace(presetLocationId).withSaveEligibility()
     )
@@ -418,7 +428,15 @@ class HostConfirmationViewModel(
         }
         searchJob = viewModelScope.launch {
             delay(searchDebounceMillis)
-            when (val result = repository.search(keyword, PlaceSearchType.PLACE)) {
+            // 확정 장소는 처음 확정할 때 비어 있으므로, 고른 후보 장소의 좌표를 기준으로 쓴다. 좌표가 없으면 기존처럼 좌표 없이 검색한다.
+            val origin = confirmedLocationId?.let(locationCoordinates::get)
+            val result = repository.search(
+                keyword,
+                PlaceSearchType.PLACE,
+                latitude = origin?.first,
+                longitude = origin?.second
+            )
+            when (result) {
                 is PlaceSearchResult.Success -> {
                     // 서버가 확정에 좌표를 요구하므로 좌표가 없는 장소는 고를 수 없게 뺀다.
                     val places = result.value.places.filter { it.latitude != null && it.longitude != null }

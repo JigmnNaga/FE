@@ -108,7 +108,9 @@ class PlaceVoteServerViewModelTest {
             query: String,
             type: PlaceSearchType,
             page: Int,
-            size: Int
+            size: Int,
+            latitude: Double?,
+            longitude: Double?
         ): PlaceSearchResult<PlaceSearchPage> = PlaceSearchResult.Success(PlaceSearchPage(places, true))
     }
 

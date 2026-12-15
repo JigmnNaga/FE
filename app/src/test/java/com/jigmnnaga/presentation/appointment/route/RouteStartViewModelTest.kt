@@ -55,7 +55,9 @@ class RouteStartViewModelTest {
             query: String,
             type: PlaceSearchType,
             page: Int,
-            size: Int
+            size: Int,
+            latitude: Double?,
+            longitude: Double?
         ): PlaceSearchResult<PlaceSearchPage> {
             queries += query to type
             return result

@@ -94,14 +94,18 @@ class HostConfirmationServerViewModelTest {
     private class FakeSearch : PlaceSearchRepository {
         var result: PlaceSearchResult<PlaceSearchPage> = PlaceSearchResult.Success(PlaceSearchPage(emptyList(), true))
         val queries = mutableListOf<Pair<String, PlaceSearchType>>()
+        val origins = mutableListOf<Pair<Double?, Double?>>()
 
         override suspend fun search(
             query: String,
             type: PlaceSearchType,
             page: Int,
-            size: Int
+            size: Int,
+            latitude: Double?,
+            longitude: Double?
         ): PlaceSearchResult<PlaceSearchPage> {
             queries += query to type
+            origins += latitude to longitude
             return result
         }
     }
@@ -349,6 +353,52 @@ class HostConfirmationServerViewModelTest {
         val ui = vm.uiState.value
         assertEquals(HostConfirmationStep.REVIEW, ui.step)
         assertEquals("강남역 · 스터디카페", ui.detailLocation.value)
+    }
+
+    @Test
+    fun `세부 위치를 검색할 때 고른 후보 장소의 좌표를 기준으로 보낸다`() = runTest(dispatcher) {
+        val vm = presetVm()
+
+        vm.onOpenDetailLocation()
+        vm.onDetailSearchQueryChange("스터디")
+        settle()
+
+        assertEquals(listOf<Pair<Double?, Double?>>(37.49 to 127.02), search.origins)
+    }
+
+    @Test
+    fun `장소를 새로 확정한 뒤에는 그 후보 장소의 좌표로 검색한다`() = runTest(dispatcher) {
+        val vm = vm()
+
+        vm.onEditPlace()
+        vm.onSelectPlace("11")
+        vm.onSave()
+        runCurrent()
+        vm.onOpenDetailLocation()
+        vm.onDetailSearchQueryChange("스터디")
+        settle()
+
+        assertEquals(listOf<Pair<Double?, Double?>>(37.51 to 127.10), search.origins)
+    }
+
+    @Test
+    fun `후보 장소에 좌표가 없으면 좌표 없이 검색한다`() = runTest(dispatcher) {
+        val noCoordinates = HostConfirmationViewModel(
+            initialState = HostConfirmationUiState(appointmentTitle = "저녁 약속"),
+            appointmentId = 7L,
+            candidateLocations = listOf(AppointmentLocation(10L, "강남역", "서울 강남구", "2호선", null, null)),
+            confirmationRepository = confirmation,
+            placeSearchRepository = search,
+            searchDebounceMillis = 300L,
+            presetDateTime = "2026-11-20" to "19:00",
+            presetLocationId = 10L
+        )
+
+        noCoordinates.onOpenDetailLocation()
+        noCoordinates.onDetailSearchQueryChange("스터디")
+        settle()
+
+        assertEquals(listOf<Pair<Double?, Double?>>(null to null), search.origins)
     }
 
     @Test
