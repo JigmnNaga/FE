@@ -16,6 +16,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import retrofit2.Response
 import java.io.IOException
@@ -32,16 +33,21 @@ class PlaceSearchRepositoryImplTest {
         var lastType: String? = null
         var lastPage: Int? = null
         var lastSize: Int? = null
+        var lastLatitude: Double? = null
+        var lastLongitude: Double? = null
 
         override suspend fun search(
             authorization: String?,
             query: String,
             type: String,
             page: Int,
-            size: Int
+            size: Int,
+            latitude: Double?,
+            longitude: Double?
         ): Response<ApiResponse<PlaceSearchResponseDto>> {
             calls++; lastAuthorization = authorization; lastQuery = query
             lastType = type; lastPage = page; lastSize = size
+            lastLatitude = latitude; lastLongitude = longitude
             return onSearch()
         }
     }
@@ -124,6 +130,30 @@ class PlaceSearchRepositoryImplTest {
         assertEquals("PLACE", api.lastType)
         assertEquals(1, api.lastPage)
         assertEquals(15, api.lastSize)
+    }
+
+    @Test
+    fun `기준 좌표를 주면 위도와 경도를 함께 보낸다`() = runTest {
+        val api = FakeApi().apply { onSearch = { ok(PlaceSearchResponseDto()) } }
+        repo(api).search("커피빈", PlaceSearchType.PLACE, latitude = 37.5547, longitude = 126.9707)
+        assertEquals(37.5547, api.lastLatitude)
+        assertEquals(126.9707, api.lastLongitude)
+    }
+
+    @Test
+    fun `기준 좌표가 없으면 좌표를 보내지 않는다`() = runTest {
+        val api = FakeApi().apply { onSearch = { ok(PlaceSearchResponseDto()) } }
+        repo(api).search("커피빈", PlaceSearchType.PLACE)
+        assertNull(api.lastLatitude)
+        assertNull(api.lastLongitude)
+    }
+
+    @Test
+    fun `위도와 경도 중 하나만 있으면 서버가 400을 내므로 둘 다 보내지 않는다`() = runTest {
+        val api = FakeApi().apply { onSearch = { ok(PlaceSearchResponseDto()) } }
+        repo(api).search("커피빈", PlaceSearchType.PLACE, latitude = 37.5547)
+        assertNull(api.lastLatitude)
+        assertNull(api.lastLongitude)
     }
 
     @Test
