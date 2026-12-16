@@ -58,6 +58,7 @@ object AppColors {
     object Danger {
         val Red600 = Color(0xFFB4533F)
         val Red200 = Color(0xFFF3DED8)
+        val Red100 = Color(0xFFFFF5F5)
     }
 
     // Icon
