@@ -77,6 +77,23 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_provider_paths" />
         </provider>
+
+        <!-- FCM 메시징 서비스 -->
+        <service
+            android:name=".notification.JigmnnagaMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!--
+            FCM notification 필드의 기본 알림 채널을 채팅 채널로 지정.
+            백그라운드 자동 알림이 jigmnnaga_chat 채널(IMPORTANCE_HIGH)에 표시된다.
+        -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="jigmnnaga_chat" />
     </application>
 
 </manifest>

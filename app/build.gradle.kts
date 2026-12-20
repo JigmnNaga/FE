@@ -18,6 +18,9 @@ plugins {
     // Dependency Injection
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+
+    // Google Services (Firebase)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -148,6 +151,10 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.google.identity.googleid)
+
+    // Firebase (BOM으로 버전 관리)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     // Unit Test
     testImplementation(libs.junit)

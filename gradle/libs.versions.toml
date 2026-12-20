@@ -37,6 +37,10 @@ kakao-map = "2.15.2"
 credentials = "1.5.0"
 googleid = "1.1.1"
 
+# Firebase
+firebase-bom = "33.9.0"
+google-services = "4.4.2"
+
 # Test
 junit = "4.13.2"
 junitVersion = "1.3.0"
@@ -102,6 +106,10 @@ androidx-credentials = { group = "androidx.credentials", name = "credentials", v
 androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 google-identity-googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 
+# Firebase
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebase-bom" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging-ktx" }
+
 # Test
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
@@ -119,3 +127,6 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 # Hilt / KSP
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+
+# Google Services (Firebase)
+google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }

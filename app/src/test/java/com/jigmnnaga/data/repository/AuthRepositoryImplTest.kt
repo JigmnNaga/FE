@@ -17,6 +17,7 @@ import com.jigmnnaga.domain.model.LoginResult
 import com.jigmnnaga.domain.model.LogoutResult
 import com.jigmnnaga.domain.model.ReissueResult
 import com.jigmnnaga.domain.model.WithdrawResult
+import com.jigmnnaga.domain.repository.DeviceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -35,6 +36,16 @@ import java.io.IOException
 class AuthRepositoryImplTest {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private val noOpFcmTokenManager = object : FcmTokenManager(
+        deviceRepository = object : DeviceRepository {
+            override suspend fun registerToken(fcmToken: String) = Unit
+            override suspend fun unregisterToken(fcmToken: String) = Unit
+        }
+    ) {
+        override suspend fun registerCurrentToken() = Unit
+        override suspend fun unregisterCurrentToken() = Unit
+    }
 
     // ── Fakes ────────────────────────────────────────────────────────────────
 
@@ -136,7 +147,7 @@ class AuthRepositoryImplTest {
         api: FakeAuthApi,
         tokenManager: FakeTokenManager = FakeTokenManager(),
         memberApi: FakeMemberApi = defaultMemberApi
-    ) = AuthRepositoryImpl(api, memberApi, tokenManager, FakeProfileCache(), json)
+    ) = AuthRepositoryImpl(api, memberApi, tokenManager, FakeProfileCache(), json, noOpFcmTokenManager)
 
     private fun kakaoSuccessResponse(isNewMember: Boolean = false) = Response.success(
         ApiResponse(
@@ -502,7 +513,7 @@ class AuthRepositoryImplTest {
         val tokenManager = FakeTokenManager(storedAccessToken = "token")
         val profileCache = FakeProfileCache()
 
-        AuthRepositoryImpl(FakeAuthApi(), defaultMemberApi, tokenManager, profileCache, json)
+        AuthRepositoryImpl(FakeAuthApi(), defaultMemberApi, tokenManager, profileCache, json, noOpFcmTokenManager)
             .clearSession()
 
         assertTrue(tokenManager.clearCalled)
@@ -512,7 +523,7 @@ class AuthRepositoryImplTest {
     fun `clearSession은 프로필 캐시를 초기화한다`() = runTest {
         val profileCache = FakeProfileCache()
 
-        AuthRepositoryImpl(FakeAuthApi(), defaultMemberApi, FakeTokenManager(), profileCache, json)
+        AuthRepositoryImpl(FakeAuthApi(), defaultMemberApi, FakeTokenManager(), profileCache, json, noOpFcmTokenManager)
             .clearSession()
 
         assertTrue(profileCache.clearCalled)

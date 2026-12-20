@@ -21,6 +21,9 @@ local.properties
 .env.*
 !.env.example
 
+# Firebase
+app/google-services.json
+
 # Signing keys
 *.jks
 *.keystore
