@@ -173,7 +173,7 @@ internal object RouteSampleData {
     )
 
     /** 도착 완료. 버튼은 다시 꺼진다. */
-    val arrived: RouteUiState = nearArrival.arrive().let { state ->
+    val arrived: RouteUiState = nearArrival.forceArrive().let { state ->
         state.copy(
             destinationEstimateTitle = "도착 완료 오후 4:50",
             destinationEstimateNote = "약속 10분 전 도착",

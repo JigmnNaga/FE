@@ -56,14 +56,15 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun arriveFinishesTheTripOnlyNearArrival() {
-        val moving = viewModel(RouteSampleData.moving)
-        moving.onArrive()
-        assertFalse(moving.uiState.value.moving?.hasArrived == true)
+    fun arriveRequestsApprovalAndCanBeCancelled() {
+        val viewModel = viewModel(RouteSampleData.moving)
+        viewModel.onArrive()
+        assertTrue(viewModel.uiState.value.arrivalRequest.isPending)
+        assertFalse(viewModel.uiState.value.moving?.hasArrived == true)
 
-        val near = viewModel(RouteSampleData.nearArrival)
-        near.onArrive()
-        assertTrue(near.uiState.value.moving?.hasArrived == true)
+        viewModel.onCancelArrivalRequest()
+        assertFalse(viewModel.uiState.value.arrivalRequest.isPending)
+        assertTrue(viewModel.uiState.value.canArrive())
     }
 
     @Test

@@ -44,11 +44,12 @@ class RouteScreenTest {
                     onToggleMyRoute = { state.value = state.value.toggleMyRouteExpanded() },
                     onArrive = {
                         onArrived()
-                        state.value = state.value.arrive()
+                        state.value = state.value.requestArrival()
                     },
                     onMyLocationClick = {},
                     onOpenStartPicker = onOpenStartPicker,
-                    onRetryOptions = onRetryOptions
+                    onRetryOptions = onRetryOptions,
+                    onCancelArrivalRequest = { state.value = state.value.cancelArrivalRequest() }
                 )
             }
         }
@@ -125,8 +126,8 @@ class RouteScreenTest {
         composeRule.onNodeWithTag("route-action-button").performClick()
         composeRule.onNodeWithText("멤버 이동 현황").assertExists()
         composeRule.onNodeWithText("나 · 버스 이동 중").assertExists()
-        composeRule.onNodeWithTag("route-action-button").assertIsNotEnabled()
-        composeRule.onNodeWithText("이동 중").assertExists()
+        composeRule.onNodeWithTag("route-action-button").assertIsEnabled()
+        composeRule.onNodeWithText("도착했어요").assertExists()
     }
 
     @Test
@@ -141,12 +142,44 @@ class RouteScreenTest {
     }
 
     @Test
-    fun arriveButtonWorksOnlyNearArrival() {
+    fun arriveRequestShowsPendingAndCanBeCancelled() {
         var arrivedCount = 0
-        setScreen(RouteSampleData.nearArrival, onArrived = { arrivedCount++ })
+        setScreen(RouteSampleData.moving, onArrived = { arrivedCount++ })
+        composeRule.onNodeWithText("도착했어요").assertExists()
         composeRule.onNodeWithTag("route-action-button").assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, arrivedCount) }
+
+        composeRule.onNodeWithText("나 · 도착 승인 대기 중").assertExists()
         composeRule.onNodeWithTag("route-action-button").assertIsNotEnabled()
+        composeRule.onNodeWithText("승인 대기 중").assertExists()
+        composeRule.onNodeWithTag("route-arrival-cancel-button").assertIsEnabled().performClick()
+
+        composeRule.onNodeWithText("도착했어요").assertExists()
+        composeRule.onNodeWithTag("route-action-button").assertIsEnabled()
+    }
+
+    @Test
+    fun rejectedRequestShowsRemainingSecondsAndDisablesButton() {
+        setScreen(RouteSampleData.moving.requestArrival().arrivalRequestRejected(52))
+        composeRule.onNodeWithText("나 · 도착 요청이 거절됐어요").assertExists()
+        composeRule.onNodeWithText("52초 뒤에 다시 요청할 수 있어요").assertExists()
+        composeRule.onNodeWithTag("route-action-button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun arriveButtonIsDisabledWithoutAnotherMember() {
+        setScreen(RouteSampleData.moving.let { state -> state.copy(members = state.members.filter { it.isMe }) })
+        composeRule.onNodeWithText("도착을 확인해 줄 수 있는 참여자가 없어요").assertExists()
+        composeRule.onNodeWithText("도착 요청을 보낼 수 없어요").assertExists()
+        composeRule.onNodeWithTag("route-action-button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun gpsArrivalWithPendingRequestShowsArrivalTimeCheck() {
+        setScreen(RouteSampleData.moving.requestArrival().forceArrive())
+        composeRule.onNodeWithText("나 · 도착 완료 · 시각 확인 대기").assertExists()
+        composeRule.onNodeWithText("시각 확인 대기 중").assertExists()
+        composeRule.onNodeWithTag("route-arrival-cancel-button").assertIsEnabled()
     }
 
     @Test

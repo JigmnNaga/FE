@@ -261,7 +261,7 @@ class RouteTravelViewModelTest {
         assertEquals(RouteStage.MOVING, state.stage)
         assertEquals(RouteRequestStatus.IDLE, state.actionStatus)
         assertEquals("나 · 버스 이동 중", state.moving?.myTitle)
-        assertFalse(state.canArrive())
+        assertTrue(state.canArrive())
         val me = state.members.first { it.isMe }
         assertEquals(RouteMemberStatus.MOVING, me.status)
         assertEquals(RouteTransport.BUS, me.transport)
@@ -332,10 +332,10 @@ class RouteTravelViewModelTest {
     }
 
     @Test
-    fun `이동 중에는 남은 시간을 다시 계산하고 도착 직전에 도착 버튼이 켜진다`() {
+    fun `이동 중에는 남은 시간을 다시 계산하고 도착 요청은 남은 시간과 관계없이 할 수 있다`() {
         val vm = vm()
         vm.depart()
-        assertFalse(vm.uiState.value.canArrive())
+        assertTrue(vm.uiState.value.canArrive())
         assertTrue(vm.uiState.value.moving!!.mySubtitle.endsWith("35분 남음"))
 
         now += RouteTime.minutesToMillis(10)
@@ -343,47 +343,61 @@ class RouteTravelViewModelTest {
         dispatcher.scheduler.runCurrent()
         assertTrue(vm.uiState.value.moving!!.mySubtitle.endsWith("25분 남음"))
         assertTrue(vm.uiState.value.members.first { it.isMe }.description.endsWith("25분 남음"))
-        assertFalse(vm.uiState.value.canArrive())
-
-        now += RouteTime.minutesToMillis(24)
-        dispatcher.scheduler.advanceTimeBy(30_000L)
-        dispatcher.scheduler.runCurrent()
         assertTrue(vm.uiState.value.canArrive())
     }
 
     @Test
-    fun `도착을 누르면 서버에 알리고 도착 완료로 바뀐다`() {
+    fun `도착했어요를 누르면 바로 도착하지 않고 승인 대기로 바뀐다`() {
         val vm = vm()
         vm.depart()
-        now += RouteTime.minutesToMillis(35)
-        dispatcher.scheduler.advanceTimeBy(30_000L)
-        dispatcher.scheduler.runCurrent()
-        assertTrue(vm.uiState.value.canArrive())
+        travel.calls.clear()
 
         vm.onArrive()
         dispatcher.scheduler.runCurrent()
 
-        assertEquals("arrive:7", travel.calls.last())
+        assertTrue(travel.calls.isEmpty())
+        val state = vm.uiState.value
+        assertTrue(state.arrivalRequest.isPending)
+        assertFalse(state.moving!!.hasArrived)
+        assertFalse(state.canArrive())
+    }
+
+    @Test
+    fun `승인되면 승인한 참여자가 고른 시각으로 도착 완료로 바뀐다`() {
+        val vm = vm()
+        vm.depart()
+        vm.onArrive()
+
+        vm.onArrivalRequestApproved(now + RouteTime.minutesToMillis(35))
+        dispatcher.scheduler.runCurrent()
+
         val state = vm.uiState.value
         assertTrue(state.moving!!.hasArrived)
         assertEquals("나 · 도착 완료", state.moving?.myTitle)
-        assertEquals(RouteRequestStatus.IDLE, state.actionStatus)
+        assertEquals(RouteArrivalRequestStatus.NONE, state.arrivalRequest.status)
         assertTrue(state.destinationEstimateTitle.startsWith("도착 완료"))
         assertTrue(state.destinationEstimateTitle.endsWith("4:50"))
         assertEquals("약속 10분 전 도착", state.destinationEstimateNote)
-        assertTrue(state.moving!!.mySubtitle.endsWith("약속 10분 전 도착"))
         assertEquals(RouteMemberStatus.ARRIVED, state.members.first { it.isMe }.status)
         assertFalse(state.canArrive())
+    }
+
+    @Test
+    fun `승인 대기 중이 아니면 승인 소식은 무시한다`() {
+        val vm = vm()
+        vm.depart()
+
+        vm.onArrivalRequestApproved(now)
+
+        assertFalse(vm.uiState.value.moving!!.hasArrived)
     }
 
     @Test
     fun `도착한 뒤에는 남은 시간을 더 이상 다시 계산하지 않는다`() {
         val vm = vm()
         vm.depart()
-        now += RouteTime.minutesToMillis(35)
-        dispatcher.scheduler.advanceTimeBy(30_000L)
-        dispatcher.scheduler.runCurrent()
         vm.onArrive()
+        vm.onArrivalRequestApproved(now + RouteTime.minutesToMillis(35))
         dispatcher.scheduler.runCurrent()
         val arrived = vm.uiState.value
 
@@ -395,55 +409,40 @@ class RouteTravelViewModelTest {
     }
 
     @Test
-    fun `이미 도착한 상태라는 응답이면 도착한 것으로 본다`() {
-        travel.arrive = TravelResult.Rejected(TravelRejectReason.ALREADY_ARRIVED)
+    fun `거절되면 1분 동안 다시 요청할 수 없고 남은 초가 줄어든다`() {
         val vm = vm()
         vm.depart()
-        now += RouteTime.minutesToMillis(35)
-        dispatcher.scheduler.advanceTimeBy(30_000L)
-        dispatcher.scheduler.runCurrent()
-
         vm.onArrive()
-        dispatcher.scheduler.runCurrent()
 
-        assertTrue(vm.uiState.value.moving!!.hasArrived)
+        vm.onArrivalRequestRejected()
+        assertEquals(60, vm.uiState.value.arrivalRequest.retryRemainingSeconds)
+        assertFalse(vm.uiState.value.canArrive())
+
+        now += 8_000L
+        dispatcher.scheduler.advanceTimeBy(1_000L)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(52, vm.uiState.value.arrivalRequest.retryRemainingSeconds)
+        assertFalse(vm.uiState.value.canArrive())
+
+        now += 52_000L
+        dispatcher.scheduler.advanceTimeBy(1_000L)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(RouteArrivalRequestStatus.NONE, vm.uiState.value.arrivalRequest.status)
+        assertTrue(vm.uiState.value.canArrive())
     }
 
     @Test
-    fun `도착 요청이 실패하면 도착 완료로 바꾸지 않고 다시 누를 수 있다`() {
-        travel.arrive = TravelResult.Failure(retryable = true)
+    fun `직접 취소하면 기다리지 않고 바로 다시 요청할 수 있다`() {
         val vm = vm()
         vm.depart()
-        now += RouteTime.minutesToMillis(35)
-        dispatcher.scheduler.advanceTimeBy(30_000L)
-        dispatcher.scheduler.runCurrent()
-
         vm.onArrive()
-        dispatcher.scheduler.runCurrent()
 
-        val failed = vm.uiState.value
-        assertFalse(failed.moving!!.hasArrived)
-        assertEquals(RouteRequestStatus.FAILED, failed.actionStatus)
-        assertTrue(failed.canArrive())
+        vm.onCancelArrivalRequest()
 
-        travel.arrive = TravelResult.Success(Unit)
+        assertEquals(RouteArrivalRequestStatus.NONE, vm.uiState.value.arrivalRequest.status)
+        assertTrue(vm.uiState.value.canArrive())
         vm.onArrive()
-        dispatcher.scheduler.runCurrent()
-        assertTrue(vm.uiState.value.moving!!.hasArrived)
-    }
-
-    @Test
-    fun `도착 직전이 아니면 도착을 눌러도 서버를 부르지 않는다`() {
-        val vm = vm()
-        vm.depart()
-        travel.calls.clear()
-
-        vm.onArrive()
-        dispatcher.scheduler.runCurrent()
-
-        assertTrue(travel.calls.isEmpty())
-        assertNotNull(vm.uiState.value.moving)
-        assertFalse(vm.uiState.value.moving!!.hasArrived)
+        assertTrue(vm.uiState.value.arrivalRequest.isPending)
     }
 
     @Test
