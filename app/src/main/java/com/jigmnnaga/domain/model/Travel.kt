@@ -50,7 +50,9 @@ enum class TravelRejectReason {
     ALREADY_ARRIVED,
     NOT_YET_DEPARTED,
     INVALID_INPUT,
-    NOT_PARTICIPANT
+    NOT_PARTICIPANT,
+    /** 도착 승인 요청이 이미 승인·거절·취소돼 더 이상 대기 중이 아니다. */
+    APPROVAL_NOT_PENDING
 }
 
 /** 이동 API 호출 결과. */

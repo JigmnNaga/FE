@@ -1,7 +1,10 @@
 package com.jigmnnaga.di
 
+import com.jigmnnaga.data.remote.api.ArrivalApprovalApi
 import com.jigmnnaga.data.remote.api.TravelApi
+import com.jigmnnaga.data.repository.ArrivalApprovalRepositoryImpl
 import com.jigmnnaga.data.repository.TravelRepositoryImpl
+import com.jigmnnaga.domain.repository.ArrivalApprovalRepository
 import com.jigmnnaga.domain.repository.TravelRepository
 import dagger.Binds
 import dagger.Module
@@ -20,10 +23,19 @@ abstract class TravelModule {
     @Singleton
     abstract fun bindTravelRepository(impl: TravelRepositoryImpl): TravelRepository
 
+    @Binds
+    @Singleton
+    abstract fun bindArrivalApprovalRepository(impl: ArrivalApprovalRepositoryImpl): ArrivalApprovalRepository
+
     companion object {
         @Provides
         @Singleton
         fun provideTravelApi(retrofit: Retrofit): TravelApi = retrofit.create(TravelApi::class.java)
+
+        @Provides
+        @Singleton
+        fun provideArrivalApprovalApi(retrofit: Retrofit): ArrivalApprovalApi =
+            retrofit.create(ArrivalApprovalApi::class.java)
     }
 }
 
@@ -32,4 +44,6 @@ abstract class TravelModule {
 @InstallIn(SingletonComponent::class)
 interface TravelEntryPoint {
     fun travelRepository(): TravelRepository
+
+    fun arrivalApprovalRepository(): ArrivalApprovalRepository
 }

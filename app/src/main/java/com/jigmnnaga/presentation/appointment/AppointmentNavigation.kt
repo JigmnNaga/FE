@@ -788,7 +788,10 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                                 locationRealtime = EntryPointAccessors
                                     .fromApplication(applicationContext, LocationRealtimeEntryPoint::class.java)
                                     .locationRealtime(),
-                                locationUpdates = AndroidCurrentLocationUpdates(applicationContext)
+                                locationUpdates = AndroidCurrentLocationUpdates(applicationContext),
+                                arrivalApprovalRepository = EntryPointAccessors
+                                    .fromApplication(applicationContext, TravelEntryPoint::class.java)
+                                    .arrivalApprovalRepository()
                             )
                         }
                     }

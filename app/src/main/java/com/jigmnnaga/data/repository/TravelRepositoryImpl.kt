@@ -88,11 +88,6 @@ class TravelRepositoryImpl @Inject constructor(
         onSuccess = { TravelResult.Success(Unit) }
     )
 
-    override suspend fun arrive(appointmentId: Long) = request(
-        call = { auth -> api.arrive(auth, appointmentId) },
-        onSuccess = { TravelResult.Success(Unit) }
-    )
-
     private suspend fun <R, T> request(
         call: suspend (authorization: String) -> Response<R>,
         onSuccess: (Response<R>) -> TravelResult<T>

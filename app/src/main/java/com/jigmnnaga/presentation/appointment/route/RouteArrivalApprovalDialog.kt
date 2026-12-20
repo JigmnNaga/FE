@@ -59,7 +59,8 @@ internal fun RouteArrivalApprovalDialog(
     nowMillis: Long,
     onSelectTime: (Long) -> Unit,
     onApprove: () -> Unit,
-    onReject: () -> Unit
+    onReject: () -> Unit,
+    status: RouteRequestStatus = RouteRequestStatus.IDLE
 ) {
     Dialog(
         onDismissRequest = {},
@@ -77,7 +78,8 @@ internal fun RouteArrivalApprovalDialog(
             onSelectTime = onSelectTime,
             onApprove = onApprove,
             onReject = onReject,
-            modifier = Modifier.padding(horizontal = 34.dp)
+            modifier = Modifier.padding(horizontal = 34.dp),
+            status = status
         )
     }
 }
@@ -90,9 +92,11 @@ internal fun RouteArrivalApprovalContent(
     onSelectTime: (Long) -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    status: RouteRequestStatus = RouteRequestStatus.IDLE
 ) {
     val correction = request.correction
+    val buttonsEnabled = status != RouteRequestStatus.LOADING
     val (title, message) = if (correction != null) {
         stringResource(R.string.route_correction_approval_title) to when {
             correction.targetIsMe ->
@@ -153,11 +157,21 @@ internal fun RouteArrivalApprovalContent(
             } else {
                 ArrivalTimeField(request = request, nowMillis = nowMillis, onSelectTime = onSelectTime)
             }
+            if (status == RouteRequestStatus.FAILED) {
+                Text(
+                    text = stringResource(R.string.route_action_failed),
+                    modifier = Modifier.testTag("route-arrival-approval-failed"),
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = AppColors.Danger.Red600
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)) {
                 RouteDialogButton(
                     text = stringResource(R.string.route_arrival_approval_reject),
                     filled = false,
                     onClick = onReject,
+                    enabled = buttonsEnabled,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("route-arrival-approval-reject")
@@ -166,6 +180,7 @@ internal fun RouteArrivalApprovalContent(
                     text = stringResource(R.string.route_arrival_approval_approve),
                     filled = true,
                     onClick = onApprove,
+                    enabled = buttonsEnabled,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("route-arrival-approval-approve")

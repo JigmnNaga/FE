@@ -146,7 +146,9 @@ enum class RouteArrivalRequestStatus { NONE, PENDING, REJECTED }
 data class RouteArrivalRequestUiState(
     val status: RouteArrivalRequestStatus = RouteArrivalRequestStatus.NONE,
     /** 거절된 뒤 다시 요청할 수 있을 때까지 남은 초. [RouteArrivalRequestStatus.REJECTED]일 때만 쓴다. */
-    val retryRemainingSeconds: Int = 0
+    val retryRemainingSeconds: Int = 0,
+    /** 서버가 준 요청 ID. 취소하거나 승인·거절 소식을 맞춰 볼 때 쓴다. 서버 없이 바뀐 상태면 null이다. */
+    val approvalId: Long? = null
 ) {
     val isPending: Boolean get() = status == RouteArrivalRequestStatus.PENDING
 
@@ -200,7 +202,9 @@ data class RouteCorrectionSheetUiState(
     val targetId: String? = null,
     val arrivedAtMillis: Long? = null,
     val earliestMillis: Long = 0L,
-    val latestMillis: Long = 0L
+    val latestMillis: Long = 0L,
+    /** "수정 요청"을 서버에 보내는 상태. */
+    val submitStatus: RouteRequestStatus = RouteRequestStatus.IDLE
 ) {
     val canSubmit: Boolean
         get() = targetId != null && arrivedAtMillis != null
@@ -212,7 +216,9 @@ data class RouteCorrectionRequestUiState(
     val targetName: String,
     val targetIsMe: Boolean,
     val previousArrivedAtMillis: Long?,
-    val proposedArrivedAtMillis: Long
+    val proposedArrivedAtMillis: Long,
+    /** 서버가 준 요청 ID. 서버 없이 바뀐 상태면 null이다. */
+    val approvalId: Long? = null
 )
 
 /**
@@ -292,7 +298,9 @@ data class RouteUiState(
     /** 도착 시각 수정 요청 바텀시트. */
     val correctionSheet: RouteCorrectionSheetUiState = RouteCorrectionSheetUiState(),
     /** 승인을 기다리는 내 도착 시각 수정 요청. 없으면 null이다. */
-    val correctionRequest: RouteCorrectionRequestUiState? = null
+    val correctionRequest: RouteCorrectionRequestUiState? = null,
+    /** 팝업의 승인·거절을 서버에 보내는 상태. */
+    val incomingArrivalStatus: RouteRequestStatus = RouteRequestStatus.IDLE
 ) {
     /** 지금 팝업으로 보여 줄 도착 요청. 없으면 null이다. */
     val incomingArrivalRequest: RouteIncomingArrivalRequest?
@@ -506,9 +514,14 @@ data class RouteUiState(
     }
 
     /** "도착했어요". 바로 도착으로 바꾸지 않고 다른 참여자의 승인을 기다린다. [canArrive]가 아니면 그대로 둔다. */
-    fun requestArrival(): RouteUiState =
+    fun requestArrival(approvalId: Long? = null): RouteUiState =
         if (canArrive()) {
-            copy(arrivalRequest = RouteArrivalRequestUiState(status = RouteArrivalRequestStatus.PENDING))
+            copy(
+                arrivalRequest = RouteArrivalRequestUiState(
+                    status = RouteArrivalRequestStatus.PENDING,
+                    approvalId = approvalId
+                )
+            )
         } else {
             this
         }
@@ -627,8 +640,8 @@ data class RouteUiState(
         )
     }
 
-    /** "수정 요청". 바텀시트를 닫고 다른 참여자의 승인을 기다린다. */
-    fun submitCorrection(): RouteUiState {
+    /** "수정 요청". 바텀시트를 닫고 다른 참여자의 승인을 기다린다. [approvalId]는 서버가 준 요청 ID다. */
+    fun submitCorrection(approvalId: Long? = null): RouteUiState {
         val sheet = correctionSheet.takeIf { it.isOpen && it.canSubmit } ?: return this
         val target = arrivedMembers.firstOrNull { it.id == sheet.targetId } ?: return this
         return copy(
@@ -638,7 +651,8 @@ data class RouteUiState(
                 targetName = target.name,
                 targetIsMe = target.isMe,
                 previousArrivedAtMillis = target.arrivedAtMillis,
-                proposedArrivedAtMillis = sheet.arrivedAtMillis ?: return this
+                proposedArrivedAtMillis = sheet.arrivedAtMillis ?: return this,
+                approvalId = approvalId
             )
         )
     }

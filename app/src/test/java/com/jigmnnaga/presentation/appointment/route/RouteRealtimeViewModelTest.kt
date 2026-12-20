@@ -89,8 +89,6 @@ class RouteRealtimeViewModelTest {
         ): TravelResult<Unit> = TravelResult.Success(Unit)
 
         override suspend fun depart(appointmentId: Long): TravelResult<Unit> = TravelResult.Success(Unit)
-
-        override suspend fun arrive(appointmentId: Long): TravelResult<Unit> = TravelResult.Success(Unit)
     }
 
     private val dispatcher = StandardTestDispatcher()

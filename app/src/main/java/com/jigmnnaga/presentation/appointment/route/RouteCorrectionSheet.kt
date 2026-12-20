@@ -142,6 +142,15 @@ internal fun RouteCorrectionSheetContent(
             targetArrivedAt = target?.arrivedAtMillis,
             onSelectTime = onSelectTime
         )
+        if (sheet.submitStatus == RouteRequestStatus.FAILED) {
+            Text(
+                text = stringResource(R.string.route_action_failed),
+                modifier = Modifier.testTag("route-correction-failed"),
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = AppColors.Danger.Red600
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)) {
             RouteDialogButton(
                 text = stringResource(R.string.route_correction_cancel),
@@ -155,7 +164,7 @@ internal fun RouteCorrectionSheetContent(
                 text = stringResource(R.string.route_correction_submit),
                 filled = true,
                 onClick = onSubmit,
-                enabled = sheet.canSubmit,
+                enabled = sheet.canSubmit && sheet.submitStatus != RouteRequestStatus.LOADING,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("route-correction-submit")

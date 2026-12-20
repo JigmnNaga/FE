@@ -132,7 +132,8 @@ fun RouteRoute(
             nowMillis = openedAt,
             onSelectTime = viewModel::onSelectIncomingArrivalTime,
             onApprove = viewModel::onApproveIncomingArrival,
-            onReject = viewModel::onRejectIncomingArrival
+            onReject = viewModel::onRejectIncomingArrival,
+            status = state.incomingArrivalStatus
         )
     }
 

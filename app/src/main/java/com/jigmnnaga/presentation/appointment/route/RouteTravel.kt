@@ -128,6 +128,9 @@ internal object RouteTime {
     }
 
     /** 오후 4:50 같은 시각 문구. */
+    /** 서버에 보낼 시각 문자열(`yyyy-MM-dd'T'HH:mm:ss`). */
+    fun formatServer(millis: Long): String = SimpleDateFormat(SERVER_FORMAT, Locale.KOREA).format(Date(millis))
+
     fun formatClock(millis: Long): String = SimpleDateFormat(CLOCK_FORMAT, Locale.KOREA).format(Date(millis))
 
     /** 같은 문구 안에서 오전·오후를 한 번만 쓰고 싶을 때 쓰는 4:20 같은 시각. */

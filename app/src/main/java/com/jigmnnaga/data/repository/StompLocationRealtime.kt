@@ -5,12 +5,14 @@ import com.jigmnnaga.core.websocket.StompConnectionState
 import com.jigmnnaga.data.mapper.locationShareErrorOf
 import com.jigmnnaga.data.mapper.toDomain
 import com.jigmnnaga.data.remote.dto.ApiErrorBody
+import com.jigmnnaga.data.remote.dto.ArrivalApprovalBroadcastDto
 import com.jigmnnaga.data.remote.dto.ArrivalBroadcastDto
 import com.jigmnnaga.data.remote.dto.DepartureBroadcastDto
 import com.jigmnnaga.data.remote.dto.EtaBroadcastDto
 import com.jigmnnaga.data.remote.dto.LocationBroadcastDto
 import com.jigmnnaga.data.remote.dto.LocationSendRequestDto
 import com.jigmnnaga.data.remote.dto.LocationSharingEndedDto
+import com.jigmnnaga.domain.model.ArrivalApprovalEvent
 import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
@@ -77,6 +79,11 @@ class StompLocationRealtime(
     override fun sharingEnds(appointmentId: Long): Flow<LocationShareEnd> =
         stomp.subscribe("/sub/appointments/$appointmentId/location-end").mapNotNull { message ->
             decode<LocationSharingEndedDto>(message.body)?.toDomain()
+        }
+
+    override fun arrivalApprovals(appointmentId: Long): Flow<ArrivalApprovalEvent> =
+        stomp.subscribe("/sub/appointments/$appointmentId/arrival-approval").mapNotNull { message ->
+            decode<ArrivalApprovalBroadcastDto>(message.body)?.toDomain()
         }
 
     override fun errors(): Flow<LocationShareError> =
