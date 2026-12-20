@@ -92,7 +92,20 @@ internal fun RouteArrivalApprovalContent(
     onReject: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val (title, message) = if (request.requesterArrived) {
+    val correction = request.correction
+    val (title, message) = if (correction != null) {
+        stringResource(R.string.route_correction_approval_title) to when {
+            correction.targetIsMe ->
+                stringResource(R.string.route_correction_approval_message_me, request.requesterName)
+            correction.targetId == request.requesterId ->
+                stringResource(R.string.route_correction_approval_message_self, request.requesterName)
+            else -> stringResource(
+                R.string.route_correction_approval_message,
+                request.requesterName,
+                correction.targetName
+            )
+        }
+    } else if (request.requesterArrived) {
         stringResource(R.string.route_arrival_approval_gps_title, request.requesterName) to
             stringResource(R.string.route_arrival_approval_gps_message)
     } else {
@@ -135,9 +148,13 @@ internal fun RouteArrivalApprovalContent(
                 lineHeight = 21.sp,
                 color = AppColors.Monotone.Gray600
             )
-            ArrivalTimeField(request = request, nowMillis = nowMillis, onSelectTime = onSelectTime)
+            if (correction != null) {
+                CorrectionTimeChange(correction)
+            } else {
+                ArrivalTimeField(request = request, nowMillis = nowMillis, onSelectTime = onSelectTime)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Spacing12)) {
-                ApprovalButton(
+                RouteDialogButton(
                     text = stringResource(R.string.route_arrival_approval_reject),
                     filled = false,
                     onClick = onReject,
@@ -145,7 +162,7 @@ internal fun RouteArrivalApprovalContent(
                         .weight(1f)
                         .testTag("route-arrival-approval-reject")
                 )
-                ApprovalButton(
+                RouteDialogButton(
                     text = stringResource(R.string.route_arrival_approval_approve),
                     filled = true,
                     onClick = onApprove,
@@ -249,13 +266,66 @@ private fun ArrivalTimeField(
     }
 }
 
+/** 도착 시각 수정 승인 팝업의 "기존 시각 → 수정 시각" 칸. 고를 수 없고 보여 주기만 한다(Figma ROU-001-03 12). */
 @Composable
-private fun ApprovalButton(text: String, filled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CorrectionTimeChange(correction: RouteIncomingCorrection) {
+    val fieldShape = RoundedCornerShape(10.dp)
+    val proposed = RouteTime.formatClock(correction.proposedArrivedAtMillis)
+    val previous = correction.previousArrivedAtMillis
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = stringResource(R.string.route_correction_approval_time_label),
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.Monotone.Gray600
+        )
+        Text(
+            text = if (previous != null) {
+                stringResource(R.string.route_correction_approval_time_change, RouteTime.formatClock(previous), proposed)
+            } else {
+                proposed
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 42.dp)
+                .background(AppColors.Monotone.White, fieldShape)
+                .border(1.dp, AppColors.Monotone.Gray200, fieldShape)
+                .padding(horizontal = 14.dp, vertical = 11.dp)
+                .testTag("route-correction-approval-time"),
+            fontSize = 15.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.Monotone.SoftBlack
+        )
+        Text(
+            text = stringResource(R.string.route_correction_approval_time_hint),
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            color = AppColors.Monotone.Gray600
+        )
+    }
+}
+
+/** 팝업·바텀시트 하단 버튼. [filled]면 진한 초록 "승인", 아니면 흰 바탕 "거절·취소" 모양이다. */
+@Composable
+internal fun RouteDialogButton(
+    text: String,
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
     Surface(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.height(64.dp),
         shape = RoundedCornerShape(12.dp),
-        color = if (filled) AppColors.MainGreen.Green900 else AppColors.Monotone.White,
+        color = when {
+            !filled -> AppColors.Monotone.White
+            enabled -> AppColors.MainGreen.Green900
+            else -> AppColors.Monotone.Gray400
+        },
         border = if (filled) null else BorderStroke(1.dp, AppColors.Monotone.Gray300)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -303,6 +373,30 @@ private fun RouteArrivalApprovalGpsPreview() {
     JigmnnagaTheme {
         RouteArrivalApprovalContent(
             request = previewRequest.copy(requesterArrived = true),
+            nowMillis = PREVIEW_NOW,
+            onSelectTime = {},
+            onApprove = {},
+            onReject = {},
+            modifier = Modifier.padding(34.dp)
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, name = "ROU-001-03 / 12 도착 시각 수정 · 승인 팝업")
+@Composable
+private fun RouteCorrectionApprovalPreview() {
+    JigmnnagaTheme {
+        RouteArrivalApprovalContent(
+            request = previewRequest.copy(
+                requesterId = "3",
+                requesterName = "하은",
+                correction = RouteIncomingCorrection(
+                    targetId = "2",
+                    targetName = "태양",
+                    previousArrivedAtMillis = PREVIEW_NOW + 6 * 60_000L,
+                    proposedArrivedAtMillis = PREVIEW_NOW
+                )
+            ),
             nowMillis = PREVIEW_NOW,
             onSelectTime = {},
             onApprove = {},

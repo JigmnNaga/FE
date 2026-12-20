@@ -317,6 +317,47 @@ class RouteViewModel(
     fun onIncomingArrivalRequestHandledByOther(approvalId: Long) =
         _uiState.update { it.removeIncomingArrivalRequest(approvalId, handledByOther = true) }
 
+    // ---- 도착 시각 수정(CORRECTION) ----
+
+    /** "도착 시각 수정". 약속 당일 0시부터 지금(약속 당일을 넘지 않음)까지 고를 수 있게 바텀시트를 연다. */
+    fun onOpenCorrectionSheet() {
+        val now = nowMillis()
+        val dayStart = RouteTime.startOfDay(_uiState.value.meetingDate)
+            ?: RouteTime.startOfDay(RouteTime.dayOf(now))
+            ?: now
+        val dayEnd = dayStart + DAY_MILLIS - 60_000L
+        _uiState.update { it.openCorrectionSheet(dayStart, minOf(now, dayEnd)) }
+    }
+
+    fun onCloseCorrectionSheet() = _uiState.update { it.closeCorrectionSheet() }
+
+    fun onSelectCorrectionTarget(memberId: String) = _uiState.update { it.selectCorrectionTarget(memberId) }
+
+    fun onSelectCorrectionTime(arrivedAtMillis: Long) = _uiState.update { it.selectCorrectionTime(arrivedAtMillis) }
+
+    /** "수정 요청". 승인 대기로 바꾼다. 서버 요청(`POST /arrival-approvals`, type CORRECTION)은 API 연동 작업에서 붙인다. */
+    fun onSubmitCorrection() = _uiState.update { it.submitCorrection() }
+
+    /** 승인을 기다리는 내 수정 요청을 취소한다. */
+    fun onCancelCorrectionRequest() = _uiState.update { it.clearCorrectionRequest() }
+
+    /** 내 수정 요청이 승인됐다. 대상 참여자의 도착 시각을 요청한 시각으로 바꾼다. */
+    fun onCorrectionRequestApproved() {
+        val request = _uiState.value.correctionRequest ?: return
+        val at = request.proposedArrivedAtMillis
+        _uiState.update { state ->
+            val corrected = if (request.targetIsMe) {
+                state.withMyArrivedAt(at)
+            } else {
+                state.updateFriend(request.targetId) { it.asArrived(travelLabels, at) }
+            }
+            corrected.clearCorrectionRequest()
+        }
+    }
+
+    /** 내 수정 요청이 거절됐다. 도착 시각은 그대로 두고 요청만 지운다. */
+    fun onCorrectionRequestRejected() = _uiState.update { it.clearCorrectionRequest() }
+
     fun onArrivalRequestHandledNoticeShown() =
         _uiState.update { it.copy(arrivalRequestHandledNotice = false) }
 
@@ -334,13 +375,14 @@ class RouteViewModel(
 
     /** 도착 완료 상태의 도착 시각을 [at]으로 맞춘다. 내 카드, 도착지 카드, 출발·도착 요약이 모두 이 시각을 쓴다. */
     private fun RouteUiState.withMyArrivedAt(at: Long): RouteUiState {
-        val arrived = moving?.takeIf { it.hasArrived }?.toArrived(at, appointmentMillis, travelLabels) ?: return this
+        val arrived = moving?.takeIf { it.hasArrived }?.toArrived(at, appointmentMillis, travelLabels)
+            ?: return copy(members = members.map { if (it.isMe) it.copy(arrivedAtMillis = at) else it })
         return copy(
             moving = arrived,
             destinationEstimateTitle = travelLabels.arrivedEstimateTitle.format(RouteTime.formatClock(at)),
             destinationEstimateNote = arrivedEstimateNote(at, appointmentMillis, travelLabels),
             members = members.map { member ->
-                if (member.isMe) member.copy(description = arrived.mySubtitle) else member
+                if (member.isMe) member.copy(description = arrived.mySubtitle, arrivedAtMillis = at) else member
             }
         )
     }
@@ -563,7 +605,9 @@ class RouteViewModel(
             applyMyArrival(RouteTime.parseServer(update.arrivedAt) ?: nowMillis())
         } else {
             _uiState.update { state ->
-                state.updateFriend(update.memberId.toString()) { it.asArrived(travelLabels) }
+                state.updateFriend(update.memberId.toString()) {
+                    it.asArrived(travelLabels, RouteTime.parseServer(update.arrivedAt))
+                }
             }
         }
     }
@@ -897,6 +941,7 @@ class RouteViewModel(
 
         /** 도착 요청이 거절된 뒤 다시 요청할 수 있을 때까지 기다리는 시간(서버 규칙 1분). */
         const val ARRIVAL_RETRY_MILLIS = 60_000L
+        const val DAY_MILLIS = 24 * 60 * 60_000L
         const val CURRENT_LOCATION_ID = "current"
         val RetryableCurrentStatuses = setOf(
             RouteCurrentLocationStatus.FAILED,
@@ -962,12 +1007,16 @@ private fun RouteMemberUiState.asMoving(labels: RouteTravelLabels): RouteMemberU
     )
 }
 
-private fun RouteMemberUiState.asArrived(labels: RouteTravelLabels): RouteMemberUiState = copy(
-    status = RouteMemberStatus.ARRIVED,
-    statusLabel = null,
-    description = labels.friendArrived,
-    remainingMinutes = null
-)
+private fun RouteMemberUiState.asArrived(labels: RouteTravelLabels, arrivedAt: Long? = null): RouteMemberUiState {
+    val at = arrivedAt ?: arrivedAtMillis
+    return copy(
+        status = RouteMemberStatus.ARRIVED,
+        statusLabel = null,
+        description = labels.friendArrived,
+        remainingMinutes = null,
+        arrivedAtMillis = at
+    )
+}
 
 /** 성공했거나, 서버가 [alreadyDone]이라고 답한 경우(이미 같은 상태라는 뜻)면 true. */
 private fun TravelResult<Unit>.isSuccessOr(alreadyDone: TravelRejectReason): Boolean =

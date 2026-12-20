@@ -110,6 +110,8 @@ fun RouteRoute(
             onArrive = viewModel::onArrive,
             onMyLocationClick = {},
             onCancelArrivalRequest = viewModel::onCancelArrivalRequest,
+            onCorrectionClick = viewModel::onOpenCorrectionSheet,
+            onCancelCorrectionRequest = viewModel::onCancelCorrectionRequest,
             modifier = Modifier.fillMaxSize(),
             onOpenStartPicker = viewModel::onOpenStartPicker,
             onRetryOptions = viewModel::onRetryTravelOptions
@@ -131,6 +133,16 @@ fun RouteRoute(
             onSelectTime = viewModel::onSelectIncomingArrivalTime,
             onApprove = viewModel::onApproveIncomingArrival,
             onReject = viewModel::onRejectIncomingArrival
+        )
+    }
+
+    if (state.correctionSheet.isOpen) {
+        RouteCorrectionSheet(
+            state = state,
+            onDismiss = viewModel::onCloseCorrectionSheet,
+            onSelectTarget = viewModel::onSelectCorrectionTarget,
+            onSelectTime = viewModel::onSelectCorrectionTime,
+            onSubmit = viewModel::onSubmitCorrection
         )
     }
 
