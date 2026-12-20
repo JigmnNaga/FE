@@ -925,6 +925,7 @@ private fun MovingBody(
                     member = member,
                     moving = moving,
                     expanded = state.isMyRouteExpanded,
+                    sharingEnded = state.showsSharingEnded,
                     onToggle = onToggleMyRoute
                 )
             } else {
@@ -940,6 +941,7 @@ private fun MyRouteCard(
     member: RouteMemberUiState,
     moving: RouteMovingUiState,
     expanded: Boolean,
+    sharingEnded: Boolean,
     onToggle: () -> Unit
 ) {
     val toggleDescription = stringResource(
@@ -974,12 +976,12 @@ private fun MyRouteCard(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = moving.myTitle,
+                    text = if (sharingEnded) stringResource(R.string.route_my_title_sharing_ended) else moving.myTitle,
                     style = MaterialTheme.typography.titleSmall.sized(14, 21),
                     color = AppColors.Monotone.SoftBlack
                 )
                 Text(
-                    text = moving.mySubtitle,
+                    text = if (sharingEnded) stringResource(R.string.route_my_subtitle_sharing_ended) else moving.mySubtitle,
                     style = MaterialTheme.typography.labelSmall.sized(12, 18),
                     color = AppColors.Monotone.Gray600
                 )
@@ -1071,10 +1073,10 @@ private fun ActionBar(state: RouteUiState, onStartMoving: () -> Unit, onArrive: 
         RouteStage.OVERVIEW -> stringResource(R.string.route_action_leave_now)
         RouteStage.SELECT -> stringResource(R.string.route_action_depart_now)
         RouteStage.MOVING -> stringResource(
-            if (state.canArrive() || moving?.hasArrived == true) {
-                R.string.route_action_arrive
-            } else {
-                R.string.route_action_moving
+            when {
+                state.showsSharingEnded -> R.string.route_action_sharing_ended
+                state.canArrive() || moving?.hasArrived == true -> R.string.route_action_arrive
+                else -> R.string.route_action_moving
             }
         )
     }

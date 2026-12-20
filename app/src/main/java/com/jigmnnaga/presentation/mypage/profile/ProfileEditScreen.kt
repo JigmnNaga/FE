@@ -412,51 +412,41 @@ private fun PhotoChangeBottomSheet(
             .shadow(elevation = 8.dp, shape = sheetShape)
             .background(color = AppColors.Monotone.White, shape = sheetShape)
             .navigationBarsPadding()
+            .padding(top = 15.dp, bottom = 35.dp)
     ) {
-        // 드래그 핸들 (상단 Gray200 바)
+        // 드래그 핸들
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp),
+                .padding(bottom = 11.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .size(width = 60.dp, height = 4.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(AppColors.Monotone.Gray200)
-            )
-        }
-        // 타이틀 행
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "프로필 사진 변경",
-                color = AppColors.Monotone.SoftBlack,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium
+                    .background(AppColors.Monotone.Gray400)
             )
         }
         // 항목 목록
-        PhotoSheetItem(text = "라이브러리에서 선택", onClick = { onSelectFromLibrary(); onDismiss() })
-        PhotoSheetItem(text = "사진 찍기", onClick = { onTakePhoto(); onDismiss() })
-        PhotoSheetItem(text = "프로필 사진 삭제", onClick = { onDeletePhoto(); onDismiss() })
-        // 하단 홈 인디케이터 여백
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(28.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 108.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AppColors.Monotone.SoftBlack)
+            PhotoSheetItem(
+                iconResId = R.drawable.ic_photo_library,
+                text = "앨범에서 선택",
+                onClick = { onSelectFromLibrary(); onDismiss() }
+            )
+            PhotoSheetItem(
+                iconResId = R.drawable.ic_photo_camera,
+                text = "카메라로 촬영",
+                onClick = { onTakePhoto(); onDismiss() }
+            )
+            PhotoSheetDeleteItem(
+                onClick = { onDeletePhoto(); onDismiss() }
             )
         }
     }
@@ -464,6 +454,7 @@ private fun PhotoChangeBottomSheet(
 
 @Composable
 private fun PhotoSheetItem(
+    iconResId: Int,
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -471,23 +462,59 @@ private fun PhotoSheetItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 36.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        Icon(
+            painter = painterResource(iconResId),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier.size(22.dp)
+        )
         Text(
             text = text,
             color = AppColors.MainGreen.Green700,
             fontSize = 16.sp,
-            fontWeight = FontWeight.Normal
+            fontWeight = FontWeight.Normal,
+            modifier = Modifier.weight(1f)
         )
         Icon(
             painter = painterResource(R.drawable.arrow_right),
             contentDescription = null,
             tint = AppColors.MainGreen.Green700,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun PhotoSheetDeleteItem(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(AppColors.Danger.Red100)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_delete_outline),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = "프로필 사진 삭제",
+            color = AppColors.Danger.Red600,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Normal
         )
     }
 }

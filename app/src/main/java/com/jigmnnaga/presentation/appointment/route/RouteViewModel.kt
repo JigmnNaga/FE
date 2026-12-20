@@ -85,11 +85,13 @@ class RouteViewModel(
 
     private var restoreJob: Job? = null
     private var sharingDisabledNoticed = false
+    private var sharingEndedNoticed = false
 
     init {
         refreshDepartureOpen()
         startRealtime()
-        loadLocationSnapshot()
+        // 이미 종료된 약속은 서버도 위치를 주지 않으므로 받아 오지 않고, 종료됐다는 안내만 한 번 보여 준다.
+        if (_uiState.value.locationSharingEnded) showSharingEndedNotice() else loadLocationSnapshot()
         restoreMyMovement()
     }
 
@@ -323,12 +325,17 @@ class RouteViewModel(
 
     // ---- 실시간 위치 공유 ----
 
-    /** 연결하고 약속의 위치·도착 예정·도착·공유 종료·오류 소식을 받기 시작한다. 내 위치 전송은 출발한 뒤에 시작한다. */
+    /**
+     * 연결하고 약속의 위치·도착 예정·도착·공유 종료·오류 소식을 받기 시작한다. 내 위치 전송은 출발한 뒤에 시작한다.
+     * 이미 위치 공유가 종료된 약속은 위치와 도착 예정을 받지 않는다.
+     */
     private fun startRealtime() {
         val realtime = locationRealtime ?: return
         realtime.connect()
-        collectRealtime(realtime.locations(appointmentId), ::onLocationUpdate)
-        collectRealtime(realtime.etas(appointmentId), ::onEtaUpdate)
+        if (!_uiState.value.locationSharingEnded) {
+            collectRealtime(realtime.locations(appointmentId), ::onLocationUpdate)
+            collectRealtime(realtime.etas(appointmentId), ::onEtaUpdate)
+        }
         collectRealtime(realtime.arrivals(appointmentId), ::onArrivalUpdate)
         collectRealtime(realtime.departures(appointmentId), ::onDepartureUpdate)
         collectRealtime(realtime.sharingEnds(appointmentId), ::onSharingEnd)
@@ -343,6 +350,7 @@ class RouteViewModel(
     private fun startLocationSharing() {
         val realtime = locationRealtime ?: return
         val updates = locationUpdates ?: return
+        if (_uiState.value.locationSharingEnded) return
         shareJob?.cancel()
         lastSentMillis = null
         shareJob = viewModelScope.launch {
@@ -435,7 +443,7 @@ class RouteViewModel(
 
     /** 친구의 위치 소식. 이동 중이면 이동수단과 함께 "이동 중"으로, 도착했으면 "도착 완료"로 바꾼다. */
     private fun onLocationUpdate(update: MemberLocationUpdate) {
-        if (isMe(update.memberId)) return
+        if (isMe(update.memberId) || _uiState.value.locationSharingEnded) return
         _uiState.update { state ->
             state.updateFriend(update.memberId.toString()) { member -> member.locatedBy(update) }
         }
@@ -451,9 +459,16 @@ class RouteViewModel(
         }
     }
 
-    /** 내 도착 예정 시각이 서버에서 다시 계산되어 오면 남은 시간과 도착지 카드를 그 시각으로 맞춘다. */
+    /**
+     * 도착 예정이 서버에서 다시 계산되어 오면 반영한다.
+     * 내 것이면 남은 시간과 도착지 카드를 그 시각으로 맞추고, 친구 것이면 이동 중인 친구의 남은 분만 바꾼다.
+     */
     private fun onEtaUpdate(update: MemberEtaUpdate) {
-        if (!isMe(update.memberId)) return
+        if (_uiState.value.locationSharingEnded) return
+        if (!isMe(update.memberId)) {
+            onFriendEtaUpdate(update)
+            return
+        }
         val arrival = RouteTime.parseServer(update.estimatedArrivalTime) ?: return
         val state = _uiState.value
         if (state.stage != RouteStage.MOVING || state.moving?.hasArrived != false) return
@@ -466,6 +481,27 @@ class RouteViewModel(
                 destinationEstimateNote = estimateNote(appointmentMillis, gap, travelLabels)
                     ?: it.destinationEstimateNote
             )
+        }
+    }
+
+    /** 이동 중인 친구의 남은 분을 바꾼다. 출발 전이거나 이미 도착한 친구, 남은 시간을 알 수 없는 소식은 무시한다. */
+    private fun onFriendEtaUpdate(update: MemberEtaUpdate) {
+        val minutes: Int = update.remainingMinutes
+            ?: RouteTime.parseServer(update.estimatedArrivalTime)
+                ?.let { ((it - nowMillis() + 59_999L) / 60_000L).toInt() }
+            ?: return
+        _uiState.update { state ->
+            state.updateFriend(update.memberId.toString()) { member ->
+                if (member.status != RouteMemberStatus.MOVING) {
+                    member
+                } else {
+                    val remaining = minutes.coerceAtLeast(0)
+                    member.copy(
+                        remainingMinutes = remaining,
+                        description = travelLabels.friendMovingText(member.transport, remaining)
+                    )
+                }
+            }
         }
     }
 
@@ -500,10 +536,53 @@ class RouteViewModel(
                 removeMarker(end.memberId)
                 if (mine) showSharingDisabledNotice()
             }
+            // 약속이 끝나거나 취소되어 끝났다. 서버는 이동 중이던 멤버마다 이 소식을 보내므로,
+            // 누구의 소식이든 약속의 위치 공유가 끝났다는 뜻이다. 그 멤버의 마커를 내리고 남은 시간도 지운다.
+            LocationShareEndReason.APPOINTMENT_ENDED, LocationShareEndReason.APPOINTMENT_CANCELED -> {
+                removeMarker(end.memberId)
+                clearRemainingMinutes(end.memberId)
+                markSharingEnded()
+            }
             // 도착해서 끝난 경우는 도착한 자리를 그대로 둔다.
             LocationShareEndReason.ARRIVED, LocationShareEndReason.UNKNOWN -> Unit
         }
     }
+
+    /** 위치 공유가 끝나서 더 알 수 없는 친구의 남은 분을 지운다. 이동 중이라는 문구는 그대로 둔다. */
+    private fun clearRemainingMinutes(memberId: Long) {
+        _uiState.update { state ->
+            state.updateFriend(memberId.toString()) { member ->
+                if (member.remainingMinutes == null) {
+                    member
+                } else {
+                    member.copy(
+                        remainingMinutes = null,
+                        description = travelLabels.friendMovingText(member.transport)
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 약속의 위치 공유가 종료됐다. 내 위치 전송을 멈추고, 이후 받는 위치·도착 예정 소식은 무시하며, 안내를 한 번 보여 준다.
+     * 이 화면이 보는 약속에만 해당하고 다른 약속에는 영향이 없다.
+     */
+    private fun markSharingEnded() {
+        stopLocationSharing()
+        _uiState.update { if (it.locationSharingEnded) it else it.copy(locationSharingEnded = true) }
+        showSharingEndedNotice()
+    }
+
+    /** 위치 공유가 종료됐다는 안내를 화면에 한 번 보여 주도록 표시한다. */
+    private fun showSharingEndedNotice() {
+        if (sharingEndedNoticed) return
+        sharingEndedNoticed = true
+        _uiState.update { it.copy(locationSharingEndedNotice = true) }
+    }
+
+    /** 위치 공유 종료 안내를 화면에 보여 주었다. */
+    fun onLocationSharingEndedNoticeShown() = _uiState.update { it.copy(locationSharingEndedNotice = false) }
 
     /** 멤버의 마지막 위치를 지워 지도에서 마커를 없앤다. 이동 상태와 카드는 그대로 두고, 입장 시 받아 둔 위치도 함께 뺀다. */
     private fun removeMarker(memberId: Long) {
@@ -534,6 +613,10 @@ class RouteViewModel(
                 stopLocationSharing()
                 _uiState.value.members.firstOrNull { it.isMe }?.id?.toLongOrNull()?.let(::removeMarker)
                 showSharingDisabledNotice()
+            }
+            LocationShareError.SHARING_ENDED -> {
+                _uiState.value.members.firstOrNull { it.isMe }?.id?.toLongOrNull()?.let(::removeMarker)
+                markSharingEnded()
             }
             LocationShareError.SHARING_STOPPED, LocationShareError.OTHER -> stopLocationSharing()
             LocationShareError.NOT_DEPARTED, LocationShareError.TOO_FREQUENT -> Unit
@@ -817,7 +900,7 @@ private fun RouteMemberUiState.asMoving(labels: RouteTravelLabels): RouteMemberU
     return copy(
         status = RouteMemberStatus.MOVING,
         statusLabel = null,
-        description = labels.friendMovingText(shown),
+        description = labels.friendMovingText(shown, remainingMinutes),
         transport = shown
     )
 }
@@ -825,7 +908,8 @@ private fun RouteMemberUiState.asMoving(labels: RouteTravelLabels): RouteMemberU
 private fun RouteMemberUiState.asArrived(labels: RouteTravelLabels): RouteMemberUiState = copy(
     status = RouteMemberStatus.ARRIVED,
     statusLabel = null,
-    description = labels.friendArrived
+    description = labels.friendArrived,
+    remainingMinutes = null
 )
 
 /** 성공했거나, 서버가 [alreadyDone]이라고 답한 경우(이미 같은 상태라는 뜻)면 true. */

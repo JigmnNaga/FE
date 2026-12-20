@@ -1,6 +1,8 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.map.AppMapMarker
+import com.jigmnnaga.core.designsystem.component.map.AppMapMarkerBadge
 import com.jigmnnaga.core.designsystem.component.map.AppMapMarkerKind
 import com.jigmnnaga.core.designsystem.component.map.AppMapPoint
 
@@ -33,9 +35,11 @@ internal fun RouteUiState.myMapPoint(): AppMapPoint? {
 
 /**
  * 지도에 올릴 마커. 약속 장소, 위치를 보낸 친구, 나 순서로 담는다.
- * 내 마커와 친구 마커에는 각자의 프로필 색과 프로필 사진 주소를 함께 넘긴다.
+ * 내 마커와 친구 마커에는 각자의 프로필 색과 프로필 사진 주소, 이동 중이면 이동수단과 남은 분 배지를 함께 넘긴다.
  */
-internal fun RouteUiState.toMapMarkers(): List<AppMapMarker> = buildList {
+internal fun RouteUiState.toMapMarkers(
+    labels: RouteTravelLabels = RouteTravelLabels()
+): List<AppMapMarker> = buildList {
     destinationPoint()?.let {
         add(AppMapMarker(DestinationMarkerId, it.latitude, it.longitude, AppMapMarkerKind.DESTINATION))
     }
@@ -50,7 +54,8 @@ internal fun RouteUiState.toMapMarkers(): List<AppMapMarker> = buildList {
                     longitude = longitude,
                     kind = AppMapMarkerKind.FRIEND,
                     profileColor = member.profileColor,
-                    profileImageUrl = member.profileImageUrl
+                    profileImageUrl = member.profileImageUrl,
+                    badge = member.mapBadge(labels)
                 )
             )
         }
@@ -64,8 +69,37 @@ internal fun RouteUiState.toMapMarkers(): List<AppMapMarker> = buildList {
                 longitude = it.longitude,
                 kind = AppMapMarkerKind.ME,
                 profileColor = me?.profileColor,
-                profileImageUrl = me?.profileImageUrl
+                profileImageUrl = me?.profileImageUrl,
+                badge = myMapBadge(labels)
             )
+        )
+    }
+}
+
+/**
+ * 친구 마커의 배지. 이동 중이면 이동수단 아이콘과 남은 분(아직 모르면 아이콘만), 도착했으면 체크와 "도착"이다.
+ * 출발 전이거나 보여 줄 것이 없으면 null이다.
+ */
+internal fun RouteMemberUiState.mapBadge(labels: RouteTravelLabels): AppMapMarkerBadge? = when (status) {
+    RouteMemberStatus.MOVING -> {
+        val icon = transport?.iconRes()
+        val text = remainingMinutes?.let { labels.mapRemaining.format(it) }
+        if (icon == null && text == null) null else AppMapMarkerBadge(iconRes = icon, text = text)
+    }
+    RouteMemberStatus.ARRIVED -> AppMapMarkerBadge(iconRes = R.drawable.check, text = labels.mapArrived)
+    else -> null
+}
+
+/** 내 마커의 배지. 이동 중이면 내 이동수단과 남은 분, 도착했으면 체크와 "도착"이다. 이동 단계가 아니면 null이다. */
+internal fun RouteUiState.myMapBadge(labels: RouteTravelLabels): AppMapMarkerBadge? {
+    val current = moving?.takeIf { stage == RouteStage.MOVING } ?: return null
+    return if (current.hasArrived) {
+        AppMapMarkerBadge(iconRes = R.drawable.check, text = labels.mapArrived, emphasized = true)
+    } else {
+        AppMapMarkerBadge(
+            iconRes = current.myTransport.iconRes(),
+            text = labels.mapRemaining.format(current.remainingMinutes),
+            emphasized = true
         )
     }
 }

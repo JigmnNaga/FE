@@ -607,6 +607,9 @@
     <string name="route_action_depart_now">지금 출발하기</string>
     <string name="route_action_moving">이동 중</string>
     <string name="route_action_arrive">도착</string>
+    <string name="route_action_sharing_ended">위치 공유 종료</string>
+    <string name="route_my_title_sharing_ended">나 · 위치 공유 종료</string>
+    <string name="route_my_subtitle_sharing_ended">약속이 끝나 도착 시각을 알 수 없어요</string>
     <string name="route_transport_bus">버스</string>
     <string name="route_transport_subway">지하철</string>
     <string name="route_transport_taxi">택시</string>
@@ -677,6 +680,7 @@
     <string name="route_options_failed_body">네트워크 상태를 확인하고 다시 시도해 주세요.</string>
     <string name="route_options_retry">다시 시도</string>
     <string name="route_location_sharing_disabled">마이페이지에서 위치 공유를 꺼 두어 위치를 공유할 수 없습니다.</string>
+    <string name="route_location_sharing_ended">위치 공유가 종료됐어요</string>
     <string name="route_estimate_loading">경로 확인 중…</string>
     <string name="route_estimate_unknown">도착 예정 시간 확인 불가</string>
     <string name="route_estimate_meeting">약속 %1$s</string>

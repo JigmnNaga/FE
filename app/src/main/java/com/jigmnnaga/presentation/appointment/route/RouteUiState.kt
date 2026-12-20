@@ -66,7 +66,9 @@ data class RouteMemberUiState(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val profileColor: String? = null,
-    val profileImageUrl: String? = null
+    val profileImageUrl: String? = null,
+    /** 서버가 알려 준 도착까지 남은 분. 아직 받지 못했거나 도착했으면 null이다. 내 카드는 [RouteMovingUiState.remainingMinutes]를 쓴다. */
+    val remainingMinutes: Int? = null
 )
 
 /** 약속 이동 단계(ROU-001-03)에서만 쓰는 값. */
@@ -82,7 +84,9 @@ data class RouteMovingUiState(
     val timeSummary: RouteTimeSummaryUiState,
     /** 도착 직전이라 "도착" 버튼을 누를 수 있다. */
     val canArrive: Boolean = false,
-    val hasArrived: Boolean = false
+    val hasArrived: Boolean = false,
+    /** 도착까지 남은 분. 지도 위 내 배지에 보인다. */
+    val remainingMinutes: Int = 0
 )
 
 /** 출발 위치를 어디서 골랐는지. */
@@ -178,7 +182,11 @@ data class RouteUiState(
     /** 출발 후 다시 들어왔을 때 내 이동 경로를 되돌리는 요청 상태. */
     val restoreStatus: RouteRequestStatus = RouteRequestStatus.IDLE,
     /** 마이페이지에서 위치 공유를 꺼 두어 내 위치를 보내지 못한다는 안내를 한 번 보여 줘야 하는지. */
-    val locationSharingDisabledNotice: Boolean = false
+    val locationSharingDisabledNotice: Boolean = false,
+    /** 약속이 끝나거나 취소되어 위치 공유가 종료됐는지. 종료되면 위치를 보내지도 받지도 않는다. */
+    val locationSharingEnded: Boolean = false,
+    /** 위치 공유가 종료됐다는 안내를 한 번 보여 줘야 하는지. */
+    val locationSharingEndedNotice: Boolean = false
 ) {
     /** 이미 출발했거나 도착해서 내 이동 상태를 되돌려야 하는지. */
     val needsRestore: Boolean
@@ -187,10 +195,11 @@ data class RouteUiState(
 
     /**
      * 위치 권한 없음 화면(COM-003-03)을 보여 줄지. 실시간 위치 공유가 이어지는 이동 중에만 해당하며,
-     * 도착한 뒤에는 위치를 더 보내지 않으므로 권한이 없어도 보여 주지 않는다.
+     * 도착한 뒤나 위치 공유가 종료된 뒤에는 위치를 더 보내지 않으므로 권한이 없어도 보여 주지 않는다.
      */
     val needsLocationPermission: Boolean
-        get() = stage == RouteStage.MOVING && moving?.hasArrived != true && !locationPermissionGranted
+        get() = stage == RouteStage.MOVING && moving?.hasArrived != true && !locationSharingEnded &&
+            !locationPermissionGranted
 
     val selectedOption: RouteOptionUiState?
         get() = options.firstOrNull { it.transport == selectedTransport }
@@ -219,9 +228,16 @@ data class RouteUiState(
     /** 약속 이동 단계의 "도착" 버튼을 누를 수 있는지. */
     fun canArrive(): Boolean {
         val moving = moving ?: return false
-        return stage == RouteStage.MOVING && moving.canArrive && !moving.hasArrived &&
+        return stage == RouteStage.MOVING && moving.canArrive && !moving.hasArrived && !locationSharingEnded &&
             actionStatus != RouteRequestStatus.LOADING
     }
+
+    /**
+     * 이동 중에 약속이 끝나거나 취소되어 위치 공유가 종료됐고 아직 도착하지 못했는지.
+     * 이때는 도착 시각을 알 수 없어 내 이동 요약과 하단 버튼을 "위치 공유 종료"로 보여 준다.
+     */
+    val showsSharingEnded: Boolean
+        get() = stage == RouteStage.MOVING && locationSharingEnded && moving?.hasArrived != true
 
     /** 초기화면에서 내 카드를 눌러 경로 선택으로 들어간다. 이미 다른 단계면 그대로 둔다. */
     fun openRouteSelection(): RouteUiState =
