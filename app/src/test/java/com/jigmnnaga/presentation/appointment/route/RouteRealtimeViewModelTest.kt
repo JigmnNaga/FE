@@ -211,7 +211,7 @@ class RouteRealtimeViewModelTest {
     }
 
     @Test
-    fun `내 위치와 친구의 도착 예정 소식은 친구 카드를 바꾸지 않는다`() {
+    fun `내 위치와 출발 전 친구의 도착 예정 소식은 친구 카드를 바꾸지 않는다`() {
         val vm = vm(RouteSampleData.overview)
         val before = vm.uiState.value.members
 
@@ -220,6 +220,57 @@ class RouteRealtimeViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(before, vm.uiState.value.members)
+    }
+
+    @Test
+    fun `이동 중인 친구의 도착 예정 소식을 받으면 남은 분을 담고 문구에 붙인다`() {
+        val state = RouteSampleData.overview.let { overview ->
+            overview.copy(
+                members = overview.members.map {
+                    if (it.id == "2") it.copy(plannedTransport = RouteTransport.SUBWAY) else it
+                }
+            )
+        }
+        val vm = vm(state)
+
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        realtime.etas.tryEmit(MemberEtaUpdate(2L, "2026-11-20T16:50:00", 12))
+        dispatcher.scheduler.runCurrent()
+
+        val friend = vm.friend("2")
+        assertEquals(12, friend.remainingMinutes)
+        assertEquals("지하철로 이동 중 · 12분 남음", friend.description)
+        // 다른 친구는 그대로다.
+        assertNull(vm.friend("3").remainingMinutes)
+    }
+
+    @Test
+    fun `남은 분을 받은 뒤 위치가 와도 남은 분 문구를 지우지 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+
+        realtime.locations.tryEmit(location(3L, MemberDepartureStatus.DEPARTED))
+        realtime.etas.tryEmit(MemberEtaUpdate(3L, "2026-11-20T16:50:00", 41))
+        realtime.locations.tryEmit(location(3L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(41, vm.friend("3").remainingMinutes)
+        assertEquals("이동 중 · 41분 남음", vm.friend("3").description)
+    }
+
+    @Test
+    fun `친구가 도착하면 남은 분을 지우고 이후 도착 예정 소식은 무시한다`() {
+        val vm = vm(RouteSampleData.overview)
+
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        realtime.etas.tryEmit(MemberEtaUpdate(2L, "2026-11-20T16:50:00", 3))
+        realtime.arrivals.tryEmit(MemberArrival(2L, "2026-11-20T16:50:00"))
+        realtime.etas.tryEmit(MemberEtaUpdate(2L, "2026-11-20T16:50:00", 2))
+        dispatcher.scheduler.runCurrent()
+
+        val friend = vm.friend("2")
+        assertEquals(RouteMemberStatus.ARRIVED, friend.status)
+        assertNull(friend.remainingMinutes)
+        assertEquals("도착 완료", friend.description)
     }
 
     @Test
@@ -589,14 +640,15 @@ class RouteRealtimeViewModelTest {
     }
 
     @Test
-    fun `입장 시 받은 친구의 도착 예정은 친구 카드를 바꾸지 않는다`() {
+    fun `입장 시 받은 친구의 도착 예정은 남은 분만 담고 이동수단은 바꾸지 않는다`() {
         val eta = MemberEtaUpdate(2L, "2026-11-20T16:50:00", 35, "2026-11-20T16:15:00", 0, false)
         val vm = vm(
             RouteSampleData.overview,
             FakeTravel(TravelResult.Success(listOf(snapshot(2L, eta = eta))))
         )
 
-        assertEquals("이동 중", vm.friend("2").description)
+        assertEquals(35, vm.friend("2").remainingMinutes)
+        assertEquals("이동 중 · 35분 남음", vm.friend("2").description)
         assertNull(vm.friend("2").transport)
     }
 

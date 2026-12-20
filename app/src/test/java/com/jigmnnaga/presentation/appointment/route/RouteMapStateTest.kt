@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.map.AppMapMarkerKind
 import com.jigmnnaga.core.designsystem.component.map.AppMapPoint
 import com.jigmnnaga.domain.model.TravelCoordinate
@@ -132,6 +133,102 @@ class RouteMapStateTest {
     @Test
     fun `보여 줄 경로가 없으면 경로선도 비어 있다`() {
         assertEquals(emptyList<AppMapPoint>(), RouteUiState().mapRoutePoints())
+    }
+
+    private fun movingFriend(
+        status: RouteMemberStatus,
+        transport: RouteTransport? = null,
+        remainingMinutes: Int? = null
+    ) = member("2", "태양", latitude = 37.51, longitude = 127.01).copy(
+        status = status,
+        transport = transport,
+        remainingMinutes = remainingMinutes
+    )
+
+    private fun friendBadge(friend: RouteMemberUiState) =
+        RouteUiState(members = listOf(friend)).toMapMarkers().single { it.kind == AppMapMarkerKind.FRIEND }.badge
+
+    @Test
+    fun `이동 중인 친구 마커에는 이동수단 아이콘과 남은 분 배지를 담는다`() {
+        val badge = friendBadge(movingFriend(RouteMemberStatus.MOVING, RouteTransport.SUBWAY, 12))
+
+        assertEquals(RouteTransport.SUBWAY.iconRes(), badge?.iconRes)
+        assertEquals("12분", badge?.text)
+        assertEquals(false, badge?.emphasized)
+    }
+
+    @Test
+    fun `남은 분을 아직 모르는 이동 중 친구는 아이콘만 담는다`() {
+        val badge = friendBadge(movingFriend(RouteMemberStatus.MOVING, RouteTransport.BUS))
+
+        assertEquals(RouteTransport.BUS.iconRes(), badge?.iconRes)
+        assertNull(badge?.text)
+    }
+
+    @Test
+    fun `이동수단도 남은 분도 모르는 이동 중 친구는 배지가 없다`() {
+        assertNull(friendBadge(movingFriend(RouteMemberStatus.MOVING)))
+    }
+
+    @Test
+    fun `도착한 친구 마커에는 체크와 도착 배지를 담는다`() {
+        val badge = friendBadge(movingFriend(RouteMemberStatus.ARRIVED))
+
+        assertEquals(R.drawable.check, badge?.iconRes)
+        assertEquals("도착", badge?.text)
+    }
+
+    @Test
+    fun `출발 전 친구 마커에는 배지가 없다`() {
+        assertNull(friendBadge(movingFriend(RouteMemberStatus.NOT_STARTED)))
+    }
+
+    private fun movingState(hasArrived: Boolean, remainingMinutes: Int) = RouteUiState(
+        stage = RouteStage.MOVING,
+        members = listOf(member("1", "나", isMe = true, latitude = 37.4, longitude = 127.2)),
+        moving = RouteMovingUiState(
+            myTransport = RouteTransport.BUS,
+            myTitle = "",
+            myMapLabel = "",
+            mySubtitle = "",
+            routeTotalLabel = "",
+            steps = emptyList(),
+            footnote = "",
+            timeSummary = RouteTimeSummaryUiState(
+                startCaption = "", startTime = "", startNote = "",
+                endCaption = "", endTime = "", endNote = ""
+            ),
+            hasArrived = hasArrived,
+            remainingMinutes = remainingMinutes
+        )
+    )
+
+    @Test
+    fun `이동 중인 내 마커에는 내 이동수단과 남은 분을 진한 배지로 담는다`() {
+        val me = movingState(hasArrived = false, remainingMinutes = 25)
+            .toMapMarkers().single { it.kind == AppMapMarkerKind.ME }
+
+        assertEquals(RouteTransport.BUS.iconRes(), me.badge?.iconRes)
+        assertEquals("25분", me.badge?.text)
+        assertEquals(true, me.badge?.emphasized)
+    }
+
+    @Test
+    fun `도착한 내 마커에는 체크와 도착 배지를 담는다`() {
+        val me = movingState(hasArrived = true, remainingMinutes = 0)
+            .toMapMarkers().single { it.kind == AppMapMarkerKind.ME }
+
+        assertEquals(R.drawable.check, me.badge?.iconRes)
+        assertEquals("도착", me.badge?.text)
+    }
+
+    @Test
+    fun `이동 단계가 아니면 내 마커에는 배지가 없다`() {
+        val state = RouteUiState(
+            members = listOf(member("1", "나", isMe = true, latitude = 37.4, longitude = 127.2))
+        )
+
+        assertNull(state.toMapMarkers().single { it.kind == AppMapMarkerKind.ME }.badge)
     }
 
     @Test
