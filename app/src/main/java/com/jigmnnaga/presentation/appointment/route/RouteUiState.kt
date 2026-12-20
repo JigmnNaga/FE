@@ -66,7 +66,9 @@ data class RouteMemberUiState(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val profileColor: String? = null,
-    val profileImageUrl: String? = null
+    val profileImageUrl: String? = null,
+    /** 서버가 알려 준 도착까지 남은 분. 아직 받지 못했거나 도착했으면 null이다. 내 카드는 [RouteMovingUiState.remainingMinutes]를 쓴다. */
+    val remainingMinutes: Int? = null
 )
 
 /** 약속 이동 단계(ROU-001-03)에서만 쓰는 값. */
@@ -82,7 +84,9 @@ data class RouteMovingUiState(
     val timeSummary: RouteTimeSummaryUiState,
     /** 도착 직전이라 "도착" 버튼을 누를 수 있다. */
     val canArrive: Boolean = false,
-    val hasArrived: Boolean = false
+    val hasArrived: Boolean = false,
+    /** 도착까지 남은 분. 지도 위 내 배지에 보인다. */
+    val remainingMinutes: Int = 0
 )
 
 /** 출발 위치를 어디서 골랐는지. */

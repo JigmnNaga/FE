@@ -451,9 +451,15 @@ class RouteViewModel(
         }
     }
 
-    /** 내 도착 예정 시각이 서버에서 다시 계산되어 오면 남은 시간과 도착지 카드를 그 시각으로 맞춘다. */
+    /**
+     * 도착 예정이 서버에서 다시 계산되어 오면 반영한다.
+     * 내 것이면 남은 시간과 도착지 카드를 그 시각으로 맞추고, 친구 것이면 이동 중인 친구의 남은 분만 바꾼다.
+     */
     private fun onEtaUpdate(update: MemberEtaUpdate) {
-        if (!isMe(update.memberId)) return
+        if (!isMe(update.memberId)) {
+            onFriendEtaUpdate(update)
+            return
+        }
         val arrival = RouteTime.parseServer(update.estimatedArrivalTime) ?: return
         val state = _uiState.value
         if (state.stage != RouteStage.MOVING || state.moving?.hasArrived != false) return
@@ -466,6 +472,27 @@ class RouteViewModel(
                 destinationEstimateNote = estimateNote(appointmentMillis, gap, travelLabels)
                     ?: it.destinationEstimateNote
             )
+        }
+    }
+
+    /** 이동 중인 친구의 남은 분을 바꾼다. 출발 전이거나 이미 도착한 친구, 남은 시간을 알 수 없는 소식은 무시한다. */
+    private fun onFriendEtaUpdate(update: MemberEtaUpdate) {
+        val minutes: Int = update.remainingMinutes
+            ?: RouteTime.parseServer(update.estimatedArrivalTime)
+                ?.let { ((it - nowMillis() + 59_999L) / 60_000L).toInt() }
+            ?: return
+        _uiState.update { state ->
+            state.updateFriend(update.memberId.toString()) { member ->
+                if (member.status != RouteMemberStatus.MOVING) {
+                    member
+                } else {
+                    val remaining = minutes.coerceAtLeast(0)
+                    member.copy(
+                        remainingMinutes = remaining,
+                        description = travelLabels.friendMovingText(member.transport, remaining)
+                    )
+                }
+            }
         }
     }
 
@@ -817,7 +844,7 @@ private fun RouteMemberUiState.asMoving(labels: RouteTravelLabels): RouteMemberU
     return copy(
         status = RouteMemberStatus.MOVING,
         statusLabel = null,
-        description = labels.friendMovingText(shown),
+        description = labels.friendMovingText(shown, remainingMinutes),
         transport = shown
     )
 }
@@ -825,7 +852,8 @@ private fun RouteMemberUiState.asMoving(labels: RouteTravelLabels): RouteMemberU
 private fun RouteMemberUiState.asArrived(labels: RouteTravelLabels): RouteMemberUiState = copy(
     status = RouteMemberStatus.ARRIVED,
     statusLabel = null,
-    description = labels.friendArrived
+    description = labels.friendArrived,
+    remainingMinutes = null
 )
 
 /** 성공했거나, 서버가 [alreadyDone]이라고 답한 경우(이미 같은 상태라는 뜻)면 true. */

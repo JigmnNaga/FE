@@ -8,10 +8,13 @@ import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -78,7 +82,18 @@ data class AppMapMarker(
     val longitude: Double,
     val kind: AppMapMarkerKind = AppMapMarkerKind.DEFAULT,
     val profileColor: String? = null,
-    val profileImageUrl: String? = null
+    val profileImageUrl: String? = null,
+    val badge: AppMapMarkerBadge? = null
+)
+
+/**
+ * 프로필 원 아래에 붙는 알약 모양 배지. 아이콘과 문구를 가로로 나란히 그린다.
+ * 둘 중 하나만 있어도 되고, 둘 다 없으면 그리지 않는다. [emphasized]는 내 마커처럼 진한 배경으로 그린다.
+ */
+data class AppMapMarkerBadge(
+    @DrawableRes val iconRes: Int? = null,
+    val text: String? = null,
+    val emphasized: Boolean = false
 )
 
 /** 프로필 사진을 내려받을 주소 목록. 비어 있는 주소는 빼고 중복은 한 번만 담습니다. */
@@ -240,12 +255,10 @@ fun AppMapView(
             labelLayer?.removeAll()
             markers.forEach { marker ->
                 val photo = marker.profileImageUrl?.let { photos[it] }
-                val styleKey = "${marker.kind}|${marker.profileColor.orEmpty()}|${marker.profileImageUrl.orEmpty()}|${photo != null}"
+                val styleKey = "${marker.kind}|${marker.profileColor.orEmpty()}|${marker.profileImageUrl.orEmpty()}|${photo != null}|${marker.badge}"
                 val styles = styleCache.getOrPut(styleKey) {
-                    LabelStyles.from(
-                        LabelStyle.from(createMarkerBitmap(context, marker, photo))
-                            .setAnchorPoint(0.5f, marker.kind.anchorY())
-                    )
+                    val image = createMarkerBitmap(context, marker, photo)
+                    LabelStyles.from(LabelStyle.from(image.bitmap).setAnchorPoint(0.5f, image.anchorY))
                 }
                 labelLayer?.addLabel(
                     LabelOptions.from(marker.id, LatLng.from(marker.latitude, marker.longitude))
@@ -316,29 +329,98 @@ private class ParentScrollBlockingLayout(context: Context) : FrameLayout(context
 }
 
 
-/** 핀 모양은 아래 끝이 좌표에 닿고, 원 모양은 가운데가 좌표에 닿는다. */
-private fun AppMapMarkerKind.anchorY(): Float = if (this == AppMapMarkerKind.DESTINATION) 1f else 0.5f
+/**
+ * 마커 그림 한 장과 좌표에 닿는 세로 위치(0이 위, 1이 아래).
+ * 핀 모양은 아래 끝이, 원 모양은 프로필 원의 가운데가 좌표에 닿는다. 배지가 붙어도 원의 가운데가 기준이다.
+ */
+private class MarkerImage(val bitmap: Bitmap, val anchorY: Float)
 
-private fun createMarkerBitmap(context: Context, marker: AppMapMarker, photo: Bitmap?): Bitmap {
+private fun createMarkerBitmap(context: Context, marker: AppMapMarker, photo: Bitmap?): MarkerImage {
     val density = context.resources.displayMetrics.density
     return when (marker.kind) {
-        AppMapMarkerKind.DESTINATION -> createDestinationBitmap(density)
+        AppMapMarkerKind.DESTINATION -> MarkerImage(createDestinationBitmap(density), 1f)
         AppMapMarkerKind.ME -> createProfileBitmap(
             context, density, ME_SIZE_DP,
             background = profileBackgroundOf(marker.profileColor, isMe = true).toArgb(),
             ring = AppColors.MainGreen.Green700.toArgb(),
             ringDp = 3f,
             photo = photo
-        )
+        ).withBadge(context, density, ME_SIZE_DP, marker.badge)
         AppMapMarkerKind.FRIEND -> createProfileBitmap(
             context, density, FRIEND_SIZE_DP,
             background = profileBackgroundOf(marker.profileColor).toArgb(),
             ring = AndroidColor.WHITE,
             ringDp = 2.5f,
             photo = photo
-        )
-        AppMapMarkerKind.DEFAULT -> createDotBitmap(density)
+        ).withBadge(context, density, FRIEND_SIZE_DP, marker.badge)
+        AppMapMarkerKind.DEFAULT -> MarkerImage(createDotBitmap(density), 0.5f)
     }
+}
+
+/**
+ * 프로필 원 그림 아래에 [badge] 알약을 붙인다. 배지가 없거나 비어 있으면 원 그림 그대로 돌려준다.
+ * 알약은 가로로 가운데에 맞추고, 원과 [BADGE_GAP_DP]만큼 띄운다.
+ */
+private fun Bitmap.withBadge(context: Context, density: Float, circleDp: Int, badge: AppMapMarkerBadge?): MarkerImage {
+    val text = badge?.text?.takeIf { it.isNotBlank() }
+    val icon = badge?.iconRes?.let { ContextCompat.getDrawable(context, it)?.mutate() }
+    if (badge == null || (text == null && icon == null)) return MarkerImage(this, 0.5f)
+
+    // Figma 시안(ROU-001-03 멤버 도착 예정 표시)의 값. 내 배지는 36dp 알약에 안쪽 흰 테두리 2dp,
+    // 친구 배지는 32dp 알약에 안쪽 연한 초록 테두리 1dp다. 테두리는 알약 안쪽으로 그린다.
+    val emphasized = badge.emphasized
+    val pillHeight = (if (emphasized) BADGE_HEIGHT_ME_DP else BADGE_HEIGHT_DP) * density
+    val iconSize = BADGE_ICON_DP * density
+    val padding = (if (emphasized) BADGE_PADDING_ME_DP else BADGE_PADDING_DP) * density
+    val gap = (if (emphasized) BADGE_CONTENT_GAP_ME_DP else BADGE_CONTENT_GAP_DP) * density
+    val border = (if (emphasized) BADGE_BORDER_ME_DP else BADGE_BORDER_DP) * density
+    val radius = if (emphasized) pillHeight / 2f else minOf(BADGE_RADIUS_DP * density, pillHeight / 2f)
+    val contentColor = if (emphasized) AndroidColor.WHITE else AppColors.MainGreen.Green700.toArgb()
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = contentColor
+        typeface = ResourcesCompat.getFont(context, R.font.noto_sans_kr_bold) ?: Typeface.DEFAULT_BOLD
+        textSize = (if (emphasized) BADGE_TEXT_ME_DP else BADGE_TEXT_DP) * density
+    }
+    val textWidth = text?.let { textPaint.measureText(it) } ?: 0f
+    val contentWidth = (if (icon != null) iconSize else 0f) +
+        (if (icon != null && text != null) gap else 0f) +
+        textWidth
+    val pillWidth = contentWidth + padding * 2
+
+    val circle = this
+    val width = maxOf(circle.width.toFloat(), pillWidth).toInt().coerceAtLeast(1)
+    val badgeTop = circle.height + BADGE_GAP_DP * density
+    val height = (badgeTop + pillHeight).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawBitmap(circle, (width - circle.width) / 2f, 0f, null)
+
+    val left = (width - pillWidth) / 2f
+    val pill = RectF(left, badgeTop, left + pillWidth, badgeTop + pillHeight)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.style = Paint.Style.FILL
+    paint.color = if (emphasized) AppColors.MainGreen.Green700.toArgb() else AndroidColor.WHITE
+    canvas.drawRoundRect(pill, radius, radius, paint)
+    val inner = RectF(pill).apply { inset(border / 2f, border / 2f) }
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = border
+    paint.color = if (emphasized) AndroidColor.WHITE else AppColors.MainGreen.Green400.toArgb()
+    canvas.drawRoundRect(inner, radius - border / 2f, radius - border / 2f, paint)
+
+    var x = left + padding
+    if (icon != null) {
+        icon.setTint(contentColor)
+        val top = pill.centerY() - iconSize / 2f
+        icon.setBounds(x.toInt(), top.toInt(), (x + iconSize).toInt(), (top + iconSize).toInt())
+        icon.draw(canvas)
+        x += iconSize + gap
+    }
+    if (text != null) {
+        val baseline = pill.centerY() - (textPaint.ascent() + textPaint.descent()) / 2f
+        canvas.drawText(text, x, baseline, textPaint)
+    }
+    return MarkerImage(bitmap, (circle.height / 2f) / height)
 }
 
 private fun createDotBitmap(density: Float): Bitmap {
@@ -458,6 +540,19 @@ private const val MARKER_FILL_COLOR = 0xFF566149.toInt()
 private const val MARKER_BORDER_COLOR = 0xFFF7F9ED.toInt()
 private const val ME_SIZE_DP = 34
 private const val FRIEND_SIZE_DP = 30
+private const val BADGE_GAP_DP = 1f
+private const val BADGE_ICON_DP = 18f
+private const val BADGE_RADIUS_DP = 14f
+private const val BADGE_HEIGHT_DP = 32f
+private const val BADGE_BORDER_DP = 1f
+private const val BADGE_PADDING_DP = 6f
+private const val BADGE_CONTENT_GAP_DP = 4f
+private const val BADGE_TEXT_DP = 11f
+private const val BADGE_HEIGHT_ME_DP = 36f
+private const val BADGE_BORDER_ME_DP = 2f
+private const val BADGE_PADDING_ME_DP = 10f
+private const val BADGE_CONTENT_GAP_ME_DP = 6f
+private const val BADGE_TEXT_ME_DP = 12f
 private const val DESTINATION_WIDTH_DP = 28f
 private const val DESTINATION_STROKE_DP = 1.5f
 private const val PIN_VIEWBOX_LEFT = 5f

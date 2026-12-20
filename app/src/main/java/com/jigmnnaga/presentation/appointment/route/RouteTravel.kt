@@ -82,6 +82,9 @@ data class RouteTravelLabels(
     val friendMovingTaxi: String = "택시로 이동 중",
     val friendMoving: String = "이동 중",
     val friendArrived: String = "도착 완료",
+    val friendRemainingSuffix: String = " · %1\$d분 남음",
+    val mapRemaining: String = "%1\$d분",
+    val mapArrived: String = "도착",
     val restoreLoading: String = "이동 경로를 확인하고 있어요",
     val restoreFailed: String = "이동 경로를 불러오지 못했어요. 눌러서 다시 시도해 주세요."
 ) {
@@ -90,6 +93,12 @@ data class RouteTravelLabels(
         RouteTransport.SUBWAY -> friendMovingSubway
         RouteTransport.TAXI -> friendMovingTaxi
         null -> friendMoving
+    }
+
+    /** 이동 중 문구. 남은 분을 알면 뒤에 "· N분 남음"을 붙인다. */
+    fun friendMovingText(transport: RouteTransport?, remainingMinutes: Int?): String {
+        val base = friendMovingText(transport)
+        return if (remainingMinutes == null) base else base + friendRemainingSuffix.format(remainingMinutes)
     }
 
     fun transportName(mode: TravelMode): String = when (mode) {
@@ -384,7 +393,8 @@ internal fun RouteOptionUiState.toMoving(
             endTime = arrivalClock,
             endNote = labels.remainingNote.format(remaining)
         ),
-        canArrive = canArriveAlready || remaining <= 1
+        canArrive = canArriveAlready || remaining <= 1,
+        remainingMinutes = remaining
     )
 }
 
