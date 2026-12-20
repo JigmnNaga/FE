@@ -153,6 +153,44 @@ data class RouteArrivalRequestUiState(
         get() = status == RouteArrivalRequestStatus.REJECTED && retryRemainingSeconds > 0
 }
 
+/**
+ * 다른 참여자가 보낸 도착 확인 요청 한 건. 내가 실제 도착 시각을 골라 승인하거나 거절한다(Figma ROU-001-03 04·09).
+ * 고를 수 있는 시각은 요청 10분 전([earliestArrivedAtMillis])부터 승인하는 지금까지다.
+ */
+data class RouteIncomingArrivalRequest(
+    val approvalId: Long,
+    val requesterId: String,
+    val requesterName: String,
+    val requestedAtMillis: Long,
+    /** 요청한 참여자가 이미 GPS로 도착 처리됐는지. 이때는 실제 도착 시각만 확인한다. */
+    val requesterArrived: Boolean = false,
+    /** 내가 고른 실제 도착 시각. 처음에는 요청 시각이다. */
+    val selectedArrivedAtMillis: Long = requestedAtMillis
+) {
+    val earliestArrivedAtMillis: Long
+        get() = requestedAtMillis - ARRIVAL_SELECT_BEFORE_MILLIS
+
+    companion object {
+        /** 요청 시각보다 얼마나 이른 시각까지 고를 수 있는지(서버 규칙 10분). */
+        const val ARRIVAL_SELECT_BEFORE_MILLIS = 10 * 60_000L
+    }
+}
+
+/**
+ * 도착 시각 선택 목록. [latestMillis](지금)부터 [earliestMillis](요청 10분 전)까지 1분 간격으로, 최근 시각부터 담는다.
+ * 지금이 요청 10분 전보다도 이르면 지금 한 개만 담는다.
+ */
+internal fun arrivalTimeOptions(earliestMillis: Long, latestMillis: Long): List<Long> {
+    val minute = 60_000L
+    val options = mutableListOf<Long>()
+    var time = latestMillis - Math.floorMod(latestMillis, minute)
+    while (time >= earliestMillis) {
+        options += time
+        time -= minute
+    }
+    return options.ifEmpty { listOf(latestMillis) }
+}
+
 /** 화면이 보여 주는 단계. 초기화면 → 내 이동 경로 설정 → 약속 이동 순으로 넘어간다. */
 enum class RouteStage { OVERVIEW, SELECT, MOVING }
 
@@ -207,8 +245,16 @@ data class RouteUiState(
     /** 위치 공유가 종료됐다는 안내를 한 번 보여 줘야 하는지. */
     val locationSharingEndedNotice: Boolean = false,
     /** 내 수동 도착 승인 요청 상태. */
-    val arrivalRequest: RouteArrivalRequestUiState = RouteArrivalRequestUiState()
+    val arrivalRequest: RouteArrivalRequestUiState = RouteArrivalRequestUiState(),
+    /** 내가 승인하거나 거절해야 하는 다른 참여자의 도착 요청. 받은 순서대로 쌓고 맨 앞 요청을 팝업으로 보여 준다. */
+    val incomingArrivalRequests: List<RouteIncomingArrivalRequest> = emptyList(),
+    /** 다른 참여자가 먼저 처리한 요청이라 팝업을 닫았다는 안내를 한 번 보여 줘야 하는지. */
+    val arrivalRequestHandledNotice: Boolean = false
 ) {
+    /** 지금 팝업으로 보여 줄 도착 요청. 없으면 null이다. */
+    val incomingArrivalRequest: RouteIncomingArrivalRequest?
+        get() = incomingArrivalRequests.firstOrNull()
+
     /** 이미 출발했거나 도착해서 내 이동 상태를 되돌려야 하는지. */
     val needsRestore: Boolean
         get() = stage == RouteStage.OVERVIEW &&
@@ -451,4 +497,41 @@ data class RouteUiState(
     /** 다른 참여자가 승인해 내 요청이 끝났다. 도착 완료 처리는 [RouteViewModel]이 맡는다. */
     fun arrivalRequestApproved(): RouteUiState =
         if (arrivalRequest.isPending) copy(arrivalRequest = RouteArrivalRequestUiState()) else this
+
+    /** 다른 참여자의 도착 요청을 받는다. 이미 받은 요청이면 그대로 둔다. */
+    fun receiveArrivalRequest(request: RouteIncomingArrivalRequest): RouteUiState =
+        if (incomingArrivalRequests.any { it.approvalId == request.approvalId }) {
+            this
+        } else {
+            copy(incomingArrivalRequests = incomingArrivalRequests + request)
+        }
+
+    /** 팝업에 보이는 요청의 실제 도착 시각을 고른다. 요청 10분 전부터 지금([nowMillis])까지로 맞춘다. */
+    fun selectIncomingArrivalTime(arrivedAtMillis: Long, nowMillis: Long): RouteUiState {
+        val current = incomingArrivalRequest ?: return this
+        val latest = maxOf(nowMillis, current.earliestArrivedAtMillis)
+        val chosen = arrivedAtMillis.coerceIn(current.earliestArrivedAtMillis, latest)
+        return copy(
+            incomingArrivalRequests = listOf(current.copy(selectedArrivedAtMillis = chosen)) +
+                incomingArrivalRequests.drop(1)
+        )
+    }
+
+    /** 팝업에 보이는 요청을 승인하거나 거절해 끝낸다. 다음 요청이 있으면 이어서 보여 준다. */
+    fun finishIncomingArrivalRequest(): RouteUiState =
+        if (incomingArrivalRequests.isEmpty()) this else copy(incomingArrivalRequests = incomingArrivalRequests.drop(1))
+
+    /**
+     * [approvalId] 요청을 목록에서 뺀다. 요청한 참여자가 취소했으면 조용히 닫고,
+     * 다른 참여자가 먼저 승인·거절했으면([handledByOther]) 그렇다는 안내를 한 번 보여 준다.
+     */
+    fun removeIncomingArrivalRequest(approvalId: Long, handledByOther: Boolean): RouteUiState =
+        if (incomingArrivalRequests.none { it.approvalId == approvalId }) {
+            this
+        } else {
+            copy(
+                incomingArrivalRequests = incomingArrivalRequests.filterNot { it.approvalId == approvalId },
+                arrivalRequestHandledNotice = arrivalRequestHandledNotice || handledByOther
+            )
+        }
 }

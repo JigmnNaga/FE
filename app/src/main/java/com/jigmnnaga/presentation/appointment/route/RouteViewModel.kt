@@ -292,6 +292,34 @@ class RouteViewModel(
         }
     }
 
+    /**
+     * 다른 참여자의 도착 요청을 받았다. 팝업으로 보여 주고 실제 도착 시각을 고르게 한다.
+     * 실시간 소식(WebSocket·FCM)과 요청 목록 조회 연결은 도착 승인 API 연동 작업에서 붙인다.
+     */
+    fun onArrivalRequestReceived(request: RouteIncomingArrivalRequest) =
+        _uiState.update { it.receiveArrivalRequest(request) }
+
+    /** 팝업에서 실제 도착 시각을 고른다. */
+    fun onSelectIncomingArrivalTime(arrivedAtMillis: Long) =
+        _uiState.update { it.selectIncomingArrivalTime(arrivedAtMillis, nowMillis()) }
+
+    /** 팝업의 "승인". 고른 실제 도착 시각으로 승인하고 팝업을 닫는다. 서버 요청은 API 연동 작업에서 붙인다. */
+    fun onApproveIncomingArrival() = _uiState.update { it.finishIncomingArrivalRequest() }
+
+    /** 팝업의 "거절". 요청을 거절하고 팝업을 닫는다. 서버 요청은 API 연동 작업에서 붙인다. */
+    fun onRejectIncomingArrival() = _uiState.update { it.finishIncomingArrivalRequest() }
+
+    /** 요청한 참여자가 요청을 취소했다. 안내 없이 팝업을 닫는다. */
+    fun onIncomingArrivalRequestCancelled(approvalId: Long) =
+        _uiState.update { it.removeIncomingArrivalRequest(approvalId, handledByOther = false) }
+
+    /** 다른 참여자가 먼저 승인하거나 거절했다. 팝업을 닫고 안내를 한 번 보여 준다. */
+    fun onIncomingArrivalRequestHandledByOther(approvalId: Long) =
+        _uiState.update { it.removeIncomingArrivalRequest(approvalId, handledByOther = true) }
+
+    fun onArrivalRequestHandledNoticeShown() =
+        _uiState.update { it.copy(arrivalRequestHandledNotice = false) }
+
     private fun secondsUntil(at: Long): Int = ((at - nowMillis() + 999L) / 1_000L).coerceAtLeast(0L).toInt()
 
     /** 내 도착을 화면에 반영한다. 서버 응답으로도, 서버가 위치로 도착을 알아챈 소식으로도 들어오며 한 번만 반영한다. */

@@ -623,6 +623,16 @@
     <string name="route_my_subtitle_no_arrival_approver">도착을 확인해 줄 수 있는 참여자가 없어요</string>
     <string name="route_my_title_arrival_time_check">나 · 도착 완료 · 시각 확인 대기</string>
     <string name="route_my_subtitle_arrival_time_check">GPS로 도착했어요 · 실제 도착 시각 확인 중</string>
+    <string name="route_arrival_approval_title">%1$s님이 도착했다고 알렸어요</string>
+    <string name="route_arrival_approval_message">도착한 시각을 확인하고 승인해 주세요. 거절하면 요청이 끝나요.</string>
+    <string name="route_arrival_approval_gps_title">%1$s님은 이미 도착 처리됐어요</string>
+    <string name="route_arrival_approval_gps_message">위치(GPS)로 도착이 기록됐어요. 실제로 도착한 시각이 맞는지 골라서 확인해 주세요.</string>
+    <string name="route_arrival_approval_time_label">실제 도착 시각</string>
+    <string name="route_arrival_approval_time_hint">요청 10분 전부터 지금까지 고를 수 있어요</string>
+    <string name="route_arrival_approval_time_select_description">실제 도착 시각 고르기</string>
+    <string name="route_arrival_approval_reject">거절</string>
+    <string name="route_arrival_approval_approve">승인</string>
+    <string name="route_arrival_approval_handled">다른 참여자가 먼저 처리한 요청이에요</string>
     <string name="route_transport_bus">버스</string>
     <string name="route_transport_subway">지하철</string>
     <string name="route_transport_taxi">택시</string>

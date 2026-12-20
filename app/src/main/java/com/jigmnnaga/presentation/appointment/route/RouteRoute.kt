@@ -84,6 +84,15 @@ fun RouteRoute(
         }
     }
 
+    // 다른 참여자가 먼저 처리한 도착 요청이라 팝업을 닫았을 때 한 번 알린다.
+    val arrivalHandledMessage = stringResource(R.string.route_arrival_approval_handled)
+    LaunchedEffect(state.arrivalRequestHandledNotice) {
+        if (state.arrivalRequestHandledNotice) {
+            snackbarHostState.showSnackbar(arrivalHandledMessage)
+            viewModel.onArrivalRequestHandledNoticeShown()
+        }
+    }
+
     Box(modifier = modifier) {
         if (state.needsLocationPermission) {
             ErrorScreen(
@@ -110,6 +119,18 @@ fun RouteRoute(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 80.dp)
+        )
+    }
+
+    state.incomingArrivalRequest?.let { request ->
+        // 팝업을 연 때를 "지금"으로 보고 고를 수 있는 시각 목록을 만든다. 다음 요청이 오면 다시 만든다.
+        val openedAt = remember(request.approvalId) { System.currentTimeMillis() }
+        RouteArrivalApprovalDialog(
+            request = request,
+            nowMillis = openedAt,
+            onSelectTime = viewModel::onSelectIncomingArrivalTime,
+            onApprove = viewModel::onApproveIncomingArrival,
+            onReject = viewModel::onRejectIncomingArrival
         )
     }
 
