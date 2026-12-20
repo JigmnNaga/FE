@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jigmnnaga.di.AuthEntryPoint
+import com.jigmnnaga.di.FcmTokenEntryPoint
 import com.jigmnnaga.di.TokenEntryPoint
 import com.jigmnnaga.presentation.common.error.ErrorScreen
 import com.jigmnnaga.presentation.common.error.ErrorType
@@ -55,9 +56,14 @@ fun SplashRoute(
                         applicationContext,
                         AuthEntryPoint::class.java
                     )
+                    val fcmTokenEntryPoint = EntryPointAccessors.fromApplication(
+                        applicationContext,
+                        FcmTokenEntryPoint::class.java
+                    )
                     SplashViewModel(
                         tokenManager = tokenEntryPoint.tokenManager(),
-                        authRepository = authEntryPoint.authRepository()
+                        authRepository = authEntryPoint.authRepository(),
+                        fcmTokenManager = fcmTokenEntryPoint.fcmTokenManager()
                     )
                 }
             }

@@ -9,4 +9,7 @@ plugins {
     // Dependency Injection
     alias(libs.plugins.hilt) apply false
     alias(libs.plugins.ksp) apply false
+
+    // Google Services (Firebase)
+    alias(libs.plugins.google.services) apply false
 }

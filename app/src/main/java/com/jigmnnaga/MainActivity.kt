@@ -1,11 +1,16 @@
 package com.jigmnnaga
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,8 +21,10 @@ import com.jigmnnaga.core.navigation.AppNavHost
 import com.jigmnnaga.core.navigation.AppNavigationOptions
 import com.jigmnnaga.core.navigation.AppNavigator
 import com.jigmnnaga.core.navigation.LoginReturnRegistry
+import com.jigmnnaga.notification.PushNotificationHelper
 import com.jigmnnaga.presentation.appointment.AppointmentInviteDestination
 import com.jigmnnaga.presentation.appointment.AppointmentNavigationGraph
+import com.jigmnnaga.presentation.appointment.AppointmentRoomDestination
 import com.jigmnnaga.presentation.appointment.invite.AppointmentInviteLinkParser
 import com.jigmnnaga.presentation.main.MainTabsNavigationGraph
 import com.jigmnnaga.presentation.main.MainTabsRoute
@@ -39,12 +46,20 @@ import com.jigmnnaga.presentation.common.splash.SplashRoute
 
 class MainActivity : ComponentActivity() {
 
+    private val requestNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* 결과 무시 */ }
+
     /** 초대 링크로 앱이 열렸을 때 꺼낸 초대 코드. 화면 이동을 마치면 비운다. */
     private var pendingInviteCode by mutableStateOf<String?>(null)
+
+    /** 채팅 푸시 알림 클릭으로 앱이 열렸을 때 꺼낸 약속 ID. 화면 이동을 마치면 비운다. */
+    private var pendingChatAppointmentId by mutableStateOf<Long?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingInviteCode = extractInviteCode(intent)
+        pendingChatAppointmentId = extractChatAppointmentId(intent)
+        requestNotificationPermissionIfNeeded()
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -62,6 +77,13 @@ class MainActivity : ComponentActivity() {
                             if (inviteCode != null) {
                                 navigator.navigate(AppointmentInviteDestination(inviteCode))
                                 pendingInviteCode = null
+                            }
+                        }
+                        val chatAppointmentId = pendingChatAppointmentId
+                        LaunchedEffect(chatAppointmentId) {
+                            if (chatAppointmentId != null) {
+                                navigator.navigate(AppointmentRoomDestination(chatAppointmentId))
+                                pendingChatAppointmentId = null
                             }
                         }
                     }
@@ -139,8 +161,21 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         extractInviteCode(intent)?.let { pendingInviteCode = it }
+        extractChatAppointmentId(intent)?.let { pendingChatAppointmentId = it }
     }
 
     private fun extractInviteCode(intent: Intent?): String? =
         intent?.data?.toString()?.let(AppointmentInviteLinkParser::extractInviteCode)
+
+    private fun extractChatAppointmentId(intent: Intent?): Long? =
+        intent?.getStringExtra(PushNotificationHelper.EXTRA_APPOINTMENT_ID)?.toLongOrNull()
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }

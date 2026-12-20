@@ -27,7 +27,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val memberApi: MemberApi,
     private val tokenManager: TokenManager,
     private val profileCache: ProfileCache,
-    private val json: Json
+    private val json: Json,
+    private val fcmTokenManager: FcmTokenManager
 ) : AuthRepository {
 
     override suspend fun kakaoLogin(kakaoAccessToken: String): LoginResult {
@@ -42,6 +43,7 @@ class AuthRepositoryImpl @Inject constructor(
                     tokenManager.saveTokens(loginData.accessToken, loginData.refreshToken)
                     tokenManager.saveMemberId(loginData.memberId)
                     Log.d(TAG, "JWT 토큰 저장 완료")
+                    fcmTokenManager.registerCurrentToken()
                     LoginResult.Success(loginData.isNewMember)
                 } else {
                     Log.e(TAG, "서버 오류: 응답 body가 null (HTTP ${response.code()})")
@@ -76,6 +78,7 @@ class AuthRepositoryImpl @Inject constructor(
                     tokenManager.saveTokens(loginData.accessToken, loginData.refreshToken)
                     tokenManager.saveMemberId(loginData.memberId)
                     Log.d(TAG, "구글 JWT 토큰 저장 완료")
+                    fcmTokenManager.registerCurrentToken()
                     LoginResult.Success(loginData.isNewMember)
                 } else {
                     Log.e(TAG, "구글 서버 오류: 응답 body가 null (HTTP ${response.code()})")
@@ -144,6 +147,7 @@ class AuthRepositoryImpl @Inject constructor(
         return try {
             val response = api.logout("Bearer $token")
             if (response.isSuccessful) {
+                fcmTokenManager.unregisterCurrentToken()
                 tokenManager.clearTokens()
                 profileCache.clear()
                 LogoutResult.Success
@@ -180,6 +184,7 @@ class AuthRepositoryImpl @Inject constructor(
         return try {
             val response = memberApi.withdraw("Bearer $token")
             if (response.isSuccessful) {
+                fcmTokenManager.unregisterCurrentToken()
                 tokenManager.clearTokens()
                 profileCache.clear()
                 WithdrawResult.Success

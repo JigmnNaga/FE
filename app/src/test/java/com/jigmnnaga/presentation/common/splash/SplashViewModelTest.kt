@@ -1,6 +1,7 @@
 package com.jigmnnaga.presentation.common.splash
 
 import com.jigmnnaga.core.datastore.TokenManager
+import com.jigmnnaga.data.repository.FcmTokenManager
 import com.jigmnnaga.domain.model.LoginResult
 import com.jigmnnaga.domain.model.LogoutResult
 import com.jigmnnaga.domain.model.ReissueResult
@@ -58,12 +59,22 @@ class SplashViewModelTest {
         override suspend fun clearSession() { clearSessionCalled = true }
     }
 
+    private class NoOpFcmTokenManager : FcmTokenManager(
+        deviceRepository = object : com.jigmnnaga.domain.repository.DeviceRepository {
+            override suspend fun registerToken(fcmToken: String) = Unit
+            override suspend fun unregisterToken(fcmToken: String) = Unit
+        }
+    ) {
+        override suspend fun registerCurrentToken() = Unit
+        override suspend fun unregisterCurrentToken() = Unit
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private fun viewModel(
         tokenManager: TokenManager = FakeTokenManager(),
         repo: AuthRepository = FakeAuthRepository()
-    ) = SplashViewModel(tokenManager, repo)
+    ) = SplashViewModel(tokenManager, repo, NoOpFcmTokenManager())
 
     @Before
     fun setUp() {

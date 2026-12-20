@@ -3,6 +3,7 @@ package com.jigmnnaga.presentation.common.splash
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.core.datastore.TokenManager
+import com.jigmnnaga.data.repository.FcmTokenManager
 import com.jigmnnaga.domain.model.ReissueResult
 import com.jigmnnaga.domain.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,8 @@ sealed interface SplashAuthState {
  */
 class SplashViewModel(
     private val tokenManager: TokenManager,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val fcmTokenManager: FcmTokenManager
 ) : ViewModel() {
 
     private val _authState = MutableStateFlow<SplashAuthState>(SplashAuthState.Loading)
@@ -64,12 +66,15 @@ class SplashViewModel(
                     SplashAuthState.Unauthenticated
                 } else if (!tokenManager.isAccessTokenExpired()) {
                     // Case A: Access Token 유효
+                    fcmTokenManager.registerCurrentToken()
                     SplashAuthState.Authenticated
                 } else {
                     // Access Token 만료 → Refresh Token 재발급 시도
                     when (val result = authRepository.reissueTokens()) {
-                        ReissueResult.Success ->
+                        ReissueResult.Success -> {
+                            fcmTokenManager.registerCurrentToken()
                             SplashAuthState.Authenticated             // Case B
+                        }
                         ReissueResult.TokenInvalidOrExpired -> {
                             // Case D: 인증 복구 실패 — 토큰·프로필 캐시 모두 초기화
                             authRepository.clearSession()
