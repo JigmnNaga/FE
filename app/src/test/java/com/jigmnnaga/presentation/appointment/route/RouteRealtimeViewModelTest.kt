@@ -652,6 +652,111 @@ class RouteRealtimeViewModelTest {
         assertNull(vm.friend("2").transport)
     }
 
+    // ---- 약속 종료로 위치 공유 종료 ----
+
+    @Test
+    fun `약속이 종료됐다는 소식을 받으면 마커를 내리고 남은 분을 지우며 안내를 한 번만 띄운다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        realtime.locations.tryEmit(location(3L, MemberDepartureStatus.DEPARTED))
+        realtime.etas.tryEmit(MemberEtaUpdate(2L, "2026-11-20T16:50:00", 30))
+        dispatcher.scheduler.runCurrent()
+        assertEquals("이동 중 · 30분 남음", vm.friend("2").description)
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.APPOINTMENT_ENDED))
+        dispatcher.scheduler.runCurrent()
+
+        val friend = vm.friend("2")
+        assertNull(friend.latitude)
+        assertNull(friend.remainingMinutes)
+        assertEquals("이동 중", friend.description)
+        assertEquals(RouteMemberStatus.MOVING, friend.status)
+        assertTrue(vm.uiState.value.locationSharingEnded)
+        assertTrue(vm.uiState.value.locationSharingEndedNotice)
+
+        vm.onLocationSharingEndedNoticeShown()
+        realtime.ends.tryEmit(LocationShareEnd(3L, LocationShareEndReason.APPOINTMENT_ENDED))
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("3").latitude)
+        assertFalse(vm.uiState.value.locationSharingEndedNotice)
+    }
+
+    @Test
+    fun `약속이 취소돼 내 위치 공유가 끝나면 더 보내지 않고 내 마커를 지운다`() {
+        val vm = vm()
+        vm.depart()
+        myPositions.tryEmit(RouteCoordinates(37.1, 127.1))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, realtime.sent.size)
+
+        realtime.ends.tryEmit(LocationShareEnd(1L, LocationShareEndReason.APPOINTMENT_CANCELED))
+        dispatcher.scheduler.runCurrent()
+        now += 10_000L
+        myPositions.tryEmit(RouteCoordinates(37.2, 127.2))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, realtime.sent.size)
+        assertNull(vm.friend("1").latitude)
+        assertTrue(vm.uiState.value.locationSharingEnded)
+    }
+
+    @Test
+    fun `서버가 위치 공유가 종료됐다고 거절하면 더 보내지 않고 내 마커를 지우며 안내를 한 번만 띄운다`() {
+        val vm = vm()
+        vm.depart()
+        myPositions.tryEmit(RouteCoordinates(37.1, 127.1))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(37.1, vm.friend("1").latitude!!, 0.0)
+
+        realtime.errors.tryEmit(LocationShareError.SHARING_ENDED)
+        dispatcher.scheduler.runCurrent()
+        assertNull(vm.friend("1").latitude)
+        assertTrue(vm.uiState.value.locationSharingEnded)
+        assertTrue(vm.uiState.value.locationSharingEndedNotice)
+
+        vm.onLocationSharingEndedNoticeShown()
+        realtime.errors.tryEmit(LocationShareError.SHARING_ENDED)
+        now += 10_000L
+        myPositions.tryEmit(RouteCoordinates(37.2, 127.2))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, realtime.sent.size)
+        assertFalse(vm.uiState.value.locationSharingEndedNotice)
+    }
+
+    @Test
+    fun `위치 공유가 종료된 뒤에 오는 친구의 위치와 도착 예정은 무시한다`() {
+        val vm = vm(RouteSampleData.overview)
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.APPOINTMENT_ENDED))
+        dispatcher.scheduler.runCurrent()
+
+        realtime.locations.tryEmit(location(3L, MemberDepartureStatus.DEPARTED))
+        realtime.etas.tryEmit(MemberEtaUpdate(3L, "2026-11-20T16:50:00", 20))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(RouteMemberStatus.NOT_STARTED, vm.friend("3").status)
+        assertNull(vm.friend("3").latitude)
+        assertNull(vm.friend("3").remainingMinutes)
+    }
+
+    @Test
+    fun `이미 위치 공유가 종료된 약속은 안내만 띄우고 위치를 받거나 보내지 않으며 권한 없음 화면도 보여 주지 않는다`() {
+        val ended = RouteSampleData.selecting.selectTransport(RouteTransport.BUS).copy(locationSharingEnded = true)
+        val vm = vm(ended)
+        assertTrue(vm.uiState.value.locationSharingEndedNotice)
+
+        vm.depart()
+        vm.onLocationPermissionChecked(false)
+        myPositions.tryEmit(RouteCoordinates(37.1, 127.1))
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(realtime.sent.isEmpty())
+        assertNull(vm.friend("2").latitude)
+        assertFalse(vm.uiState.value.needsLocationPermission)
+    }
+
     // ---- 위치 공유 꺼짐 ----
 
     @Test

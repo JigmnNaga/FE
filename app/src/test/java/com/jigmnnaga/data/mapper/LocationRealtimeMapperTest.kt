@@ -20,6 +20,19 @@ class LocationRealtimeMapperTest {
     }
 
     @Test
+    fun `약속이 끝나거나 취소되어 위치 공유가 종료된 사유를 알아본다`() {
+        fun reason(value: String?) = LocationSharingEndedDto(1L, value).toDomain().reason
+
+        assertEquals(LocationShareEndReason.APPOINTMENT_ENDED, reason("APPOINTMENT_ENDED"))
+        assertEquals(LocationShareEndReason.APPOINTMENT_CANCELED, reason("APPOINTMENT_CANCELED"))
+    }
+
+    @Test
+    fun `약속이 끝나 위치 공유가 종료된 오류 코드를 알아본다`() {
+        assertEquals(LocationShareError.SHARING_ENDED, locationShareErrorOf("LOCATION_SHARING_ENDED"))
+    }
+
+    @Test
     fun `설정 때문에 위치 공유가 거절된 오류 코드를 알아본다`() {
         assertEquals(
             LocationShareError.SETTING_DISABLED,

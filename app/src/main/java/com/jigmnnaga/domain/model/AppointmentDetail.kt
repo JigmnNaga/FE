@@ -77,7 +77,11 @@ data class AppointmentDetail(
     val scheduleSubmittedCount: Int,
     val members: List<AppointmentMember>,
     /** 내가 출발했는지(출발 전·이동 중·도착). 서버가 알려 주지 않으면 [MemberDepartureStatus.UNKNOWN]이다. */
-    val myDepartureStatus: MemberDepartureStatus = MemberDepartureStatus.UNKNOWN
+    val myDepartureStatus: MemberDepartureStatus = MemberDepartureStatus.UNKNOWN,
+    /** 위치 공유가 끝날 예정인 시각(`yyyy-MM-dd'T'HH:mm:ss`). 약속이 확정되기 전에는 null이다. */
+    val locationSharingEndsAt: String? = null,
+    /** 약속이 끝나거나 취소되어 위치 공유가 이미 종료됐는지. */
+    val locationSharingEnded: Boolean = false
 )
 
 /** 약속 상세 조회 결과. */

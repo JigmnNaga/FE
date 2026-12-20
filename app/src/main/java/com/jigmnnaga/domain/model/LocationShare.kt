@@ -34,8 +34,18 @@ data class MemberArrival(
     val arrivedAt: String? = null
 )
 
-/** [SETTING_DISABLED]는 마이페이지에서 위치 공유를 끄거나 공유 범위를 "공유 안 함"으로 바꿔 끝났다는 뜻이다. */
-enum class LocationShareEndReason { ARRIVED, USER_REQUEST, SETTING_DISABLED, UNKNOWN }
+/**
+ * [SETTING_DISABLED]는 마이페이지에서 위치 공유를 끄거나 공유 범위를 "공유 안 함"으로 바꿔 끝났다는 뜻이다.
+ * [APPOINTMENT_ENDED]는 약속 시각 + 1시간이 지나서, [APPOINTMENT_CANCELED]는 약속이 취소되어 끝났다는 뜻이다.
+ */
+enum class LocationShareEndReason {
+    ARRIVED,
+    USER_REQUEST,
+    SETTING_DISABLED,
+    APPOINTMENT_ENDED,
+    APPOINTMENT_CANCELED,
+    UNKNOWN
+}
 
 /** 멤버의 위치 공유가 끝났다. */
 data class LocationShareEnd(
@@ -54,6 +64,9 @@ enum class LocationShareError {
 
     /** 마이페이지에서 위치 공유를 끄거나 공유 범위를 "공유 안 함"으로 두어 서버가 거절했다. */
     SETTING_DISABLED,
+
+    /** 약속이 끝나서(약속 시각 + 1시간) 위치 공유가 종료됐다. 더 보내도 계속 거절된다. */
+    SHARING_ENDED,
 
     /** 1초 안에 다시 보냈다. 다음 갱신에서 자연히 해소된다. */
     TOO_FREQUENT,

@@ -121,6 +121,30 @@ class AppointmentDetailRepositoryImplTest {
     }
 
     @Test
+    fun `location sharing end fields are mapped and default to not ended`() = runTest {
+        val ended = FakeApi().apply {
+            onGet = {
+                Response.success(
+                    ApiResponse(
+                        data = dto().copy(
+                            locationSharingEndsAt = "2026-11-20T16:00:00",
+                            locationSharingEnded = true
+                        )
+                    )
+                )
+            }
+        }
+        val endedDetail = (repo(ended).getAppointmentDetail(7L) as AppointmentDetailResult.Success).value
+        assertEquals("2026-11-20T16:00:00", endedDetail.locationSharingEndsAt)
+        assertTrue(endedDetail.locationSharingEnded)
+
+        val plain = FakeApi().apply { onGet = { Response.success(ApiResponse(data = dto())) } }
+        val plainDetail = (repo(plain).getAppointmentDetail(7L) as AppointmentDetailResult.Success).value
+        assertNull(plainDetail.locationSharingEndsAt)
+        assertEquals(false, plainDetail.locationSharingEnded)
+    }
+
+    @Test
     fun `members are mapped and missing member fields get safe defaults`() = runTest {
         val api = FakeApi().apply { onGet = { Response.success(ApiResponse(data = dto())) } }
         val members = (repo(api).getAppointmentDetail(7L) as AppointmentDetailResult.Success).value.members

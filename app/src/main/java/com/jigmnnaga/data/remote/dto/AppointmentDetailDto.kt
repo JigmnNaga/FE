@@ -25,7 +25,11 @@ data class AppointmentDetailDto(
     val myDepartureStatus: String? = null,
     val joinedCount: Int = 0,
     val scheduleSubmittedCount: Int = 0,
-    val members: List<AppointmentMemberDto> = emptyList()
+    val members: List<AppointmentMemberDto> = emptyList(),
+    /** 위치 공유가 끝날 예정인 시각(`yyyy-MM-dd'T'HH:mm:ss`). 약속이 확정되기 전에는 null이다. */
+    val locationSharingEndsAt: String? = null,
+    /** 약속이 끝나거나 취소되어 위치 공유가 이미 종료됐는지. */
+    val locationSharingEnded: Boolean = false
 )
 
 @Serializable

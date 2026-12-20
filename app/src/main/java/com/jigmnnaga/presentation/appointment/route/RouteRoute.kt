@@ -75,6 +75,15 @@ fun RouteRoute(
         }
     }
 
+    // 약속이 끝나거나 취소되어 위치 공유가 종료됐을 때 한 번 알린다.
+    val sharingEndedMessage = stringResource(R.string.route_location_sharing_ended)
+    LaunchedEffect(state.locationSharingEndedNotice) {
+        if (state.locationSharingEndedNotice) {
+            snackbarHostState.showSnackbar(sharingEndedMessage)
+            viewModel.onLocationSharingEndedNoticeShown()
+        }
+    }
+
     Box(modifier = modifier) {
         if (state.needsLocationPermission) {
             ErrorScreen(
