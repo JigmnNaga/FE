@@ -228,9 +228,16 @@ data class RouteUiState(
     /** 약속 이동 단계의 "도착" 버튼을 누를 수 있는지. */
     fun canArrive(): Boolean {
         val moving = moving ?: return false
-        return stage == RouteStage.MOVING && moving.canArrive && !moving.hasArrived &&
+        return stage == RouteStage.MOVING && moving.canArrive && !moving.hasArrived && !locationSharingEnded &&
             actionStatus != RouteRequestStatus.LOADING
     }
+
+    /**
+     * 이동 중에 약속이 끝나거나 취소되어 위치 공유가 종료됐고 아직 도착하지 못했는지.
+     * 이때는 도착 시각을 알 수 없어 내 이동 요약과 하단 버튼을 "위치 공유 종료"로 보여 준다.
+     */
+    val showsSharingEnded: Boolean
+        get() = stage == RouteStage.MOVING && locationSharingEnded && moving?.hasArrived != true
 
     /** 초기화면에서 내 카드를 눌러 경로 선택으로 들어간다. 이미 다른 단계면 그대로 둔다. */
     fun openRouteSelection(): RouteUiState =

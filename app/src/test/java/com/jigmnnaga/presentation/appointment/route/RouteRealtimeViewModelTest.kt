@@ -757,6 +757,34 @@ class RouteRealtimeViewModelTest {
         assertFalse(vm.uiState.value.needsLocationPermission)
     }
 
+    @Test
+    fun `이동 중에 위치 공유가 종료되면 도착 버튼을 막고 종료 상태로 보여 준다`() {
+        val vm = vm()
+        vm.depart()
+        assertFalse(vm.uiState.value.showsSharingEnded)
+
+        realtime.ends.tryEmit(LocationShareEnd(1L, LocationShareEndReason.APPOINTMENT_ENDED))
+        dispatcher.scheduler.runCurrent()
+
+        val state = vm.uiState.value
+        assertTrue(state.showsSharingEnded)
+        assertFalse(state.canArrive())
+    }
+
+    @Test
+    fun `이미 도착했다면 위치 공유가 종료돼도 종료 상태로 바꾸지 않는다`() {
+        val vm = vm()
+        vm.depart()
+        realtime.arrivals.tryEmit(MemberArrival(1L, "2026-11-20T16:50:00"))
+        dispatcher.scheduler.runCurrent()
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.APPOINTMENT_ENDED))
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.showsSharingEnded)
+        assertEquals(true, vm.uiState.value.moving?.hasArrived)
+    }
+
     // ---- 위치 공유 꺼짐 ----
 
     @Test
