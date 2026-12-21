@@ -22,6 +22,11 @@ data class RouteTravelLabels(
     val stepWalk: String = "도보 %1\$d분",
     val stepBus: String = "버스 %1\$d분",
     val stepSubway: String = "지하철 %1\$d분",
+    /** 서버가 노선 이름(버스 번호·지하철 호선)을 알려 주면 쓰는 문구. %1은 노선 이름, %2는 분. */
+    val stepBusNamed: String = "%1\$s 버스 %2\$d분",
+    val stepSubwayNamed: String = "%1\$s %2\$d분",
+    val stepBusDescriptionNamed: String = "%1\$s 버스 탑승",
+    val stepSubwayDescriptionNamed: String = "%1\$s 탑승",
     val stepTaxi: String = "택시 %1\$d분",
     val stepOther: String = "이동 %1\$d분",
     val walkNone: String = "도보 없음",
@@ -332,10 +337,12 @@ internal fun buildRouteSteps(
                 }
             }
             TravelStepType.BUS, TravelStepType.SUBWAY -> {
-                description = if (step.type == TravelStepType.BUS) {
-                    labels.stepBusDescription
-                } else {
-                    labels.stepSubwayDescription
+                val line = step.name
+                description = when {
+                    step.type == TravelStepType.BUS && line != null -> labels.stepBusDescriptionNamed.format(line)
+                    step.type == TravelStepType.BUS -> labels.stepBusDescription
+                    line != null -> labels.stepSubwayDescriptionNamed.format(line)
+                    else -> labels.stepSubwayDescription
                 }
                 timeLabel = times(if (moving) labels.movingRideTimes else labels.rideTimes, from, to)
             }
@@ -386,13 +393,17 @@ internal fun RouteTransport.toTravelMode(): TravelMode = when (this) {
     RouteTransport.TAXI -> TravelMode.TAXI
 }
 
-private fun TravelStep.label(labels: RouteTravelLabels): String = when (type) {
-    TravelStepType.WALK -> labels.stepWalk
-    TravelStepType.BUS -> labels.stepBus
-    TravelStepType.SUBWAY -> labels.stepSubway
-    TravelStepType.TAXI -> labels.stepTaxi
-    TravelStepType.OTHER -> labels.stepOther
-}.format(minutes)
+private fun TravelStep.label(labels: RouteTravelLabels): String = when {
+    type == TravelStepType.BUS && name != null -> labels.stepBusNamed.format(name, minutes)
+    type == TravelStepType.SUBWAY && name != null -> labels.stepSubwayNamed.format(name, minutes)
+    else -> when (type) {
+        TravelStepType.WALK -> labels.stepWalk
+        TravelStepType.BUS -> labels.stepBus
+        TravelStepType.SUBWAY -> labels.stepSubway
+        TravelStepType.TAXI -> labels.stepTaxi
+        TravelStepType.OTHER -> labels.stepOther
+    }.format(minutes)
+}
 
 private fun TravelStep.toRouteStepKind(): RouteStepKind = when (type) {
     TravelStepType.BUS -> RouteStepKind.BUS

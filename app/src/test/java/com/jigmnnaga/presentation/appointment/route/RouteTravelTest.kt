@@ -52,7 +52,7 @@ class RouteTravelTest {
         assertEquals(RouteTransport.BUS, option.transport)
         assertEquals("버스", option.title)
         assertEquals("35분", option.durationLabel)
-        assertEquals("도보 5분 → 버스 24분 → 도보 6분", option.summary)
+        assertEquals("도보 5분 → 146 버스 24분 → 도보 6분", option.summary)
         assertEquals(35, option.durationMinutes)
     }
 
@@ -61,9 +61,9 @@ class RouteTravelTest {
         val steps = options(bus).toRouteOptions("강남역", labels).single().steps
 
         assertEquals(listOf(RouteStepKind.WALK, RouteStepKind.BUS, RouteStepKind.WALK), steps.map { it.kind })
-        assertEquals(listOf("도보 5분", "버스 24분", "도보 6분"), steps.map { it.title })
+        assertEquals(listOf("도보 5분", "146 버스 24분", "도보 6분"), steps.map { it.title })
         assertEquals(
-            listOf("정류장까지 도보 이동", "버스 탑승", "도착지까지 도보 이동"),
+            listOf("정류장까지 도보 이동", "146 버스 탑승", "도착지까지 도보 이동"),
             steps.map { it.description }
         )
         assertEquals(
@@ -93,7 +93,8 @@ class RouteTravelTest {
         val steps = options(subway).toRouteOptions("집", labels).single().steps
 
         assertEquals("지하철역까지 도보 이동", steps[0].description)
-        assertEquals("지하철 탑승", steps[1].description)
+        assertEquals("2호선 탑승", steps[1].description)
+        assertEquals("2호선 20분", steps[1].title)
         assertEquals(RouteStepKind.SUBWAY, steps[1].kind)
     }
 
@@ -364,5 +365,23 @@ class RouteTravelTest {
         assertEquals(2, result.size)
         assertEquals(2, result.first { it.transport == RouteTransport.BUS }.candidates.size)
         assertTrue(result.first { it.transport == RouteTransport.TAXI }.candidates.isEmpty())
+    }
+
+    @Test
+    fun `노선 이름이 없으면 버스와 지하철은 이름 없이 보여 준다`() {
+        val noName = TravelOption(
+            TravelMode.SUBWAY, 32, 9000, "2026-11-20T16:47:00",
+            steps = listOf(
+                TravelStep(TravelStepType.WALK, 6),
+                TravelStep(TravelStepType.BUS, 10),
+                TravelStep(TravelStepType.SUBWAY, 20),
+                TravelStep(TravelStepType.WALK, 6)
+            )
+        )
+        val option = options(noName).toRouteOptions("집", labels).single()
+
+        assertEquals("도보 6분 → 버스 10분 → 지하철 20분 → 도보 6분", option.summary)
+        assertEquals("버스 탑승", option.steps[1].description)
+        assertEquals("지하철 탑승", option.steps[2].description)
     }
 }
