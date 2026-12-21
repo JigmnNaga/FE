@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,6 +56,9 @@ import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
 
 private val CardShape = RoundedCornerShape(16.dp)
+
+/** 오래된 위치의 친구 카드에서 프로필과 이동수단 아이콘을 흐리게 보이는 정도. 지도 마커와 같은 값이다. */
+private const val StaleDimAlpha = 0.55f
 
 private fun TextStyle.sized(size: Int, line: Int, weight: FontWeight? = null): TextStyle =
     copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight ?: fontWeight)
@@ -1119,7 +1123,8 @@ private fun FriendCard(member: RouteMemberUiState) {
             name = member.name,
             size = 38.dp,
             profileColor = member.profileColor,
-            profileImageUrl = member.profileImageUrl
+            profileImageUrl = member.profileImageUrl,
+            modifier = Modifier.alpha(if (member.hasStaleLocation) StaleDimAlpha else 1f)
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -1128,7 +1133,9 @@ private fun FriendCard(member: RouteMemberUiState) {
                 color = AppColors.Monotone.SoftBlack
             )
             Text(
-                text = member.description,
+                text = member.staleMinutes?.takeIf { member.hasStaleLocation }
+                    ?.let { RouteTravelLabels().staleCardLine(it) }
+                    ?: member.description,
                 style = MaterialTheme.typography.labelSmall.sized(12, 18),
                 color = AppColors.Monotone.Gray600
             )
@@ -1137,7 +1144,9 @@ private fun FriendCard(member: RouteMemberUiState) {
             Icon(
                 painter = painterResource(it.iconRes()),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier
+                    .size(18.dp)
+                    .alpha(if (member.hasStaleLocation) StaleDimAlpha else 1f),
                 tint = AppColors.Monotone.Gray700
             )
         }

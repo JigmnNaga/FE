@@ -43,7 +43,7 @@ internal fun RouteUiState.toMapMarkers(
     destinationPoint()?.let {
         add(AppMapMarker(DestinationMarkerId, it.latitude, it.longitude, AppMapMarkerKind.DESTINATION))
     }
-    members.filter { !it.isMe }.forEach { member ->
+    members.filter { !it.isMe && !it.isLocationExpired }.forEach { member ->
         val latitude = member.latitude
         val longitude = member.longitude
         if (latitude != null && longitude != null) {
@@ -55,7 +55,8 @@ internal fun RouteUiState.toMapMarkers(
                     kind = AppMapMarkerKind.FRIEND,
                     profileColor = member.profileColor,
                     profileImageUrl = member.profileImageUrl,
-                    badge = member.mapBadge(labels)
+                    badge = member.mapBadge(labels),
+                    dimmed = member.hasStaleLocation
                 )
             )
         }
@@ -78,10 +79,14 @@ internal fun RouteUiState.toMapMarkers(
 
 /**
  * 친구 마커의 배지. 이동 중이면 이동수단 아이콘과 남은 분(아직 모르면 아이콘만), 도착했으면 체크와 "도착"이다.
+ * 이동 중인데 마지막 위치가 오래됐으면 남은 분 대신 "N분 전"을 점선 배지로 보여 준다.
  * 출발 전이거나 보여 줄 것이 없으면 null이다.
  */
 internal fun RouteMemberUiState.mapBadge(labels: RouteTravelLabels): AppMapMarkerBadge? = when (status) {
-    RouteMemberStatus.MOVING -> {
+    RouteMemberStatus.MOVING -> if (staleMinutes != null) {
+        // 마지막 위치가 오래됐으면 남은 분 대신 "N분 전"을 점선 배지로 보여 준다.
+        AppMapMarkerBadge(iconRes = transport?.iconRes(), text = labels.staleAgo(staleMinutes), stale = true)
+    } else {
         val icon = transport?.iconRes()
         val text = remainingMinutes?.let { labels.mapRemaining.format(it) }
         if (icon == null && text == null) null else AppMapMarkerBadge(iconRes = icon, text = text)

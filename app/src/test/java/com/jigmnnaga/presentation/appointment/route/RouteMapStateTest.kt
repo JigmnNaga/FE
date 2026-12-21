@@ -244,4 +244,68 @@ class RouteMapStateTest {
         assertEquals("LIME", me.profileColor)
         assertNull(me.profileImageUrl)
     }
+
+    // ---- 오래된 위치("N분 전 위치") ----
+
+    private fun staleFriend(minutes: Int?, status: RouteMemberStatus = RouteMemberStatus.MOVING) =
+        movingFriend(status, RouteTransport.SUBWAY, 12).copy(staleMinutes = minutes)
+
+    private fun friendMarker(friend: RouteMemberUiState) =
+        RouteUiState(members = listOf(friend)).toMapMarkers().singleOrNull { it.kind == AppMapMarkerKind.FRIEND }
+
+    @Test
+    fun `오래된 위치의 이동 중 친구는 남은 분 대신 N분 전을 점선 배지로 담고 흐리게 그린다`() {
+        val marker = friendMarker(staleFriend(12))!!
+
+        assertEquals("12분 전", marker.badge?.text)
+        assertEquals(RouteTransport.SUBWAY.iconRes(), marker.badge?.iconRes)
+        assertEquals(true, marker.badge?.stale)
+        assertEquals(true, marker.dimmed)
+    }
+
+    @Test
+    fun `60분이 넘은 위치는 N시간 전으로 담는다`() {
+        assertEquals("1시간 전", friendMarker(staleFriend(75))!!.badge?.text)
+        assertEquals("1시간 전", friendMarker(staleFriend(60))!!.badge?.text)
+        assertEquals("59분 전", friendMarker(staleFriend(59))!!.badge?.text)
+    }
+
+    @Test
+    fun `오래되지 않은 친구는 원래 배지로 그리고 흐리게 하지 않는다`() {
+        val marker = friendMarker(staleFriend(null))!!
+
+        assertEquals("12분", marker.badge?.text)
+        assertEquals(false, marker.badge?.stale)
+        assertEquals(false, marker.dimmed)
+    }
+
+    @Test
+    fun `도착한 친구는 위치가 오래돼도 도착 배지 그대로 흐리게 하지 않는다`() {
+        val marker = friendMarker(staleFriend(30, RouteMemberStatus.ARRIVED))!!
+
+        assertEquals("도착", marker.badge?.text)
+        assertEquals(false, marker.dimmed)
+    }
+
+    @Test
+    fun `서버가 보관하는 2시간이 지난 위치는 지도에서 마커를 뺀다`() {
+        assertNull(friendMarker(staleFriend(120)))
+        assertEquals("1시간 전", friendMarker(staleFriend(119))!!.badge?.text)
+    }
+
+    @Test
+    fun `위치가 오래됐다는 판단은 3분부터이고 시각을 모르거나 시계가 어긋나면 하지 않는다`() {
+        val updated = RouteTime.parseServer("2026-11-20T16:00:00")!!
+
+        assertNull(staleMinutesOf(updated, updated + RouteTime.minutesToMillis(2) + 59_000L))
+        assertEquals(3, staleMinutesOf(updated, updated + RouteTime.minutesToMillis(3)))
+        assertNull(staleMinutesOf(null, updated))
+        assertNull(staleMinutesOf(updated, updated - RouteTime.minutesToMillis(10)))
+    }
+
+    @Test
+    fun `이동 중 친구 카드 문구는 마지막 위치와 경과 시간을 함께 보여 준다`() {
+        assertEquals("마지막 위치 · 12분 전", RouteTravelLabels().staleCardLine(12))
+        assertEquals("마지막 위치 · 2시간 전", RouteTravelLabels().staleCardLine(125))
+    }
 }

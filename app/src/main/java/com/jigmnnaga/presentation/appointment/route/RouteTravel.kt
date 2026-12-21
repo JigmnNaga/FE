@@ -85,6 +85,9 @@ data class RouteTravelLabels(
     val friendRemainingSuffix: String = " · %1\$d분 남음",
     val mapRemaining: String = "%1\$d분",
     val mapArrived: String = "도착",
+    val staleMinutesAgo: String = "%1\$d분 전",
+    val staleHoursAgo: String = "%1\$d시간 전",
+    val staleCardText: String = "마지막 위치 · %1\$s",
     val restoreLoading: String = "이동 경로를 확인하고 있어요",
     val restoreFailed: String = "이동 경로를 불러오지 못했어요. 눌러서 다시 시도해 주세요."
 ) {
@@ -100,6 +103,13 @@ data class RouteTravelLabels(
         val base = friendMovingText(transport)
         return if (remainingMinutes == null) base else base + friendRemainingSuffix.format(remainingMinutes)
     }
+
+    /** 오래된 위치의 경과 시간 문구. 1시간 미만은 "N분 전", 그 이상은 "N시간 전". */
+    fun staleAgo(minutes: Int): String =
+        if (minutes < 60) staleMinutesAgo.format(minutes) else staleHoursAgo.format(minutes / 60)
+
+    /** 이동 중 친구 카드의 오래된 위치 문구. 예: "마지막 위치 · 12분 전" */
+    fun staleCardLine(minutes: Int): String = staleCardText.format(staleAgo(minutes))
 
     fun transportName(mode: TravelMode): String = when (mode) {
         TravelMode.BUS -> transportBus

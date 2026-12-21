@@ -85,6 +85,7 @@ class RouteViewModel(
     private var currentLocationJob: Job? = null
     private var optionsJob: Job? = null
     private var movingTickerJob: Job? = null
+    private var staleTickerJob: Job? = null
     private var departedAtMillis: Long = 0L
     private var appointmentMillis: Long? = null
     private var movingOption: RouteOptionUiState? = null
@@ -778,6 +779,36 @@ class RouteViewModel(
         }
     }
 
+    /**
+     * 시간이 흘러도 "N분 전 위치"가 저절로 바뀌도록 일정 간격으로 친구들의 위치 경과 시간을 다시 계산한다.
+     * 새 위치를 받으면 [locatedBy]가 바로 원래 표시로 되돌리므로 이 간격을 기다리지 않는다.
+     */
+    private fun startStaleLocationTicker() {
+        if (staleTickerJob?.isActive == true) return
+        staleTickerJob = viewModelScope.launch {
+            // 받아 둔 위치가 있는 동안만 돈다. 위치가 하나도 없으면 끝나서, 위치를 받기 전에는 아무 일도 하지 않는다.
+            while (_uiState.value.members.any { it.locationUpdatedAtMillis != null }) {
+                delay(movingTickMillis)
+                refreshStaleLocations()
+            }
+        }
+    }
+
+    private fun refreshStaleLocations() {
+        val now = nowMillis()
+        _uiState.update { state ->
+            state.copy(
+                members = state.members.map { member ->
+                    if (member.isMe || member.locationUpdatedAtMillis == null) {
+                        member
+                    } else {
+                        member.copy(staleMinutes = staleMinutesOf(member.locationUpdatedAtMillis, now))
+                    }
+                }
+            )
+        }
+    }
+
     // ---- 실시간 위치 공유 ----
 
     /**
@@ -891,24 +922,41 @@ class RouteViewModel(
                     )
                 } else {
                     state.updateFriend(update.memberId.toString()) { member ->
-                        if (member.latitude != null && member.longitude != null) member else member.locatedBy(update)
+                        if (member.latitude != null && member.longitude != null) {
+                            member
+                        } else {
+                            member.locatedBy(update, RouteTime.parseServer(update.updatedAt))
+                        }
                     }
                 }
             }
             snapshot.eta?.let(::onEtaUpdate)
         }
+        startStaleLocationTicker()
     }
 
     /** 친구의 위치 소식. 이동 중이면 이동수단과 함께 "이동 중"으로, 도착했으면 "도착 완료"로 바꾼다. */
     private fun onLocationUpdate(update: MemberLocationUpdate) {
         if (isMe(update.memberId) || _uiState.value.locationSharingEnded) return
         _uiState.update { state ->
-            state.updateFriend(update.memberId.toString()) { member -> member.locatedBy(update) }
+            // 실시간으로 받은 위치는 방금 받은 것이다. 서버 시각과 기기 시계가 어긋나도 오래된 위치로 잘못 보이지 않게 지금으로 본다.
+            val receivedAt = nowMillis()
+            state.updateFriend(update.memberId.toString()) { member -> member.locatedBy(update, receivedAt) }
         }
+        startStaleLocationTicker()
     }
 
-    private fun RouteMemberUiState.locatedBy(update: MemberLocationUpdate): RouteMemberUiState {
-        val located = copy(latitude = update.latitude, longitude = update.longitude)
+    /**
+     * 받은 위치를 멤버에 반영한다. [updatedAtMillis]는 그 위치를 서버가 받은 시각이며, 모르면 null이다.
+     * 오래된 위치인지([RouteMemberUiState.staleMinutes])도 여기서 함께 계산한다.
+     */
+    private fun RouteMemberUiState.locatedBy(update: MemberLocationUpdate, updatedAtMillis: Long?): RouteMemberUiState {
+        val located = copy(
+            latitude = update.latitude,
+            longitude = update.longitude,
+            locationUpdatedAtMillis = updatedAtMillis,
+            staleMinutes = staleMinutesOf(updatedAtMillis, nowMillis())
+        )
         return when {
             status == RouteMemberStatus.ARRIVED -> located
             update.departureStatus == MemberDepartureStatus.DEPARTED -> located.asMoving(travelLabels)
@@ -1050,7 +1098,11 @@ class RouteViewModel(
         _uiState.update { state ->
             state.copy(
                 members = state.members.map { member ->
-                    if (member.id == memberId.toString()) member.copy(latitude = null, longitude = null) else member
+                    if (member.id == memberId.toString()) {
+                        member.copy(latitude = null, longitude = null, locationUpdatedAtMillis = null, staleMinutes = null)
+                    } else {
+                        member
+                    }
                 }
             )
         }
@@ -1359,7 +1411,12 @@ private fun mergeMembers(
         old.isMe -> old.copy(name = fresh.name)
         old.status.ordinal >= fresh.status.ordinal ->
             old.copy(name = fresh.name, plannedTransport = fresh.plannedTransport)
-        else -> fresh.copy(latitude = old.latitude, longitude = old.longitude)
+        else -> fresh.copy(
+            latitude = old.latitude,
+            longitude = old.longitude,
+            locationUpdatedAtMillis = old.locationUpdatedAtMillis,
+            staleMinutes = old.staleMinutes
+        )
     }
 }
 

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -83,17 +84,21 @@ data class AppMapMarker(
     val kind: AppMapMarkerKind = AppMapMarkerKind.DEFAULT,
     val profileColor: String? = null,
     val profileImageUrl: String? = null,
-    val badge: AppMapMarkerBadge? = null
+    val badge: AppMapMarkerBadge? = null,
+    /** 오래된 위치라 프로필을 흐리게 그린다. */
+    val dimmed: Boolean = false
 )
 
 /**
  * 프로필 원 아래에 붙는 알약 모양 배지. 아이콘과 문구를 가로로 나란히 그린다.
  * 둘 중 하나만 있어도 되고, 둘 다 없으면 그리지 않는다. [emphasized]는 내 마커처럼 진한 배경으로 그린다.
+ * [stale]은 오래된 위치라서 점선 테두리와 옅은 글자·아이콘으로 그린다.
  */
 data class AppMapMarkerBadge(
     @DrawableRes val iconRes: Int? = null,
     val text: String? = null,
-    val emphasized: Boolean = false
+    val emphasized: Boolean = false,
+    val stale: Boolean = false
 )
 
 /** 프로필 사진을 내려받을 주소 목록. 비어 있는 주소는 빼고 중복은 한 번만 담습니다. */
@@ -255,7 +260,7 @@ fun AppMapView(
             labelLayer?.removeAll()
             markers.forEach { marker ->
                 val photo = marker.profileImageUrl?.let { photos[it] }
-                val styleKey = "${marker.kind}|${marker.profileColor.orEmpty()}|${marker.profileImageUrl.orEmpty()}|${photo != null}|${marker.badge}"
+                val styleKey = "${marker.kind}|${marker.profileColor.orEmpty()}|${marker.profileImageUrl.orEmpty()}|${photo != null}|${marker.badge}|${marker.dimmed}"
                 val styles = styleCache.getOrPut(styleKey) {
                     val image = createMarkerBitmap(context, marker, photo)
                     LabelStyles.from(LabelStyle.from(image.bitmap).setAnchorPoint(0.5f, image.anchorY))
@@ -352,7 +357,8 @@ private fun createMarkerBitmap(context: Context, marker: AppMapMarker, photo: Bi
             ring = AndroidColor.WHITE,
             ringDp = 2.5f,
             photo = photo
-        ).withBadge(context, density, FRIEND_SIZE_DP, marker.badge)
+        ).let { if (marker.dimmed) it.withAlpha(STALE_ALPHA) else it }
+            .withBadge(context, density, FRIEND_SIZE_DP, marker.badge)
         AppMapMarkerKind.DEFAULT -> MarkerImage(createDotBitmap(density), 0.5f)
     }
 }
@@ -375,7 +381,12 @@ private fun Bitmap.withBadge(context: Context, density: Float, circleDp: Int, ba
     val gap = (if (emphasized) BADGE_CONTENT_GAP_ME_DP else BADGE_CONTENT_GAP_DP) * density
     val border = (if (emphasized) BADGE_BORDER_ME_DP else BADGE_BORDER_DP) * density
     val radius = if (emphasized) pillHeight / 2f else minOf(BADGE_RADIUS_DP * density, pillHeight / 2f)
-    val contentColor = if (emphasized) AndroidColor.WHITE else AppColors.MainGreen.Green700.toArgb()
+    val stale = badge.stale
+    val contentColor = when {
+        stale -> AppColors.Monotone.Gray600.toArgb()
+        emphasized -> AndroidColor.WHITE
+        else -> AppColors.MainGreen.Green700.toArgb()
+    }
 
     val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = contentColor
@@ -405,12 +416,20 @@ private fun Bitmap.withBadge(context: Context, density: Float, circleDp: Int, ba
     val inner = RectF(pill).apply { inset(border / 2f, border / 2f) }
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = border
-    paint.color = if (emphasized) AndroidColor.WHITE else AppColors.MainGreen.Green400.toArgb()
+    paint.color = when {
+        stale -> AppColors.Monotone.Gray600.toArgb()
+        emphasized -> AndroidColor.WHITE
+        else -> AppColors.MainGreen.Green400.toArgb()
+    }
+    // 오래된 위치는 점선(3dp 선, 3dp 틈) 테두리로 그린다.
+    if (stale) paint.pathEffect = DashPathEffect(floatArrayOf(STALE_DASH_DP * density, STALE_DASH_DP * density), 0f)
     canvas.drawRoundRect(inner, radius - border / 2f, radius - border / 2f, paint)
+    paint.pathEffect = null
 
     var x = left + padding
     if (icon != null) {
         icon.setTint(contentColor)
+        if (stale) icon.alpha = (STALE_ALPHA * 255).toInt()
         val top = pill.centerY() - iconSize / 2f
         icon.setBounds(x.toInt(), top.toInt(), (x + iconSize).toInt(), (top + iconSize).toInt())
         icon.draw(canvas)
@@ -421,6 +440,14 @@ private fun Bitmap.withBadge(context: Context, density: Float, circleDp: Int, ba
         canvas.drawText(text, x, baseline, textPaint)
     }
     return MarkerImage(bitmap, (circle.height / 2f) / height)
+}
+
+/** 마커 그림을 [alpha](0~1) 투명도로 다시 그린다. 앵커 위치는 그대로다. */
+private fun Bitmap.withAlpha(alpha: Float): Bitmap {
+    val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.alpha = (alpha * 255).toInt() }
+    Canvas(result).drawBitmap(this, 0f, 0f, paint)
+    return result
 }
 
 private fun createDotBitmap(density: Float): Bitmap {
@@ -541,6 +568,10 @@ private const val MARKER_BORDER_COLOR = 0xFFF7F9ED.toInt()
 private const val ME_SIZE_DP = 34
 private const val FRIEND_SIZE_DP = 30
 private const val BADGE_GAP_DP = 1f
+
+/** 오래된 위치 마커의 투명도, 점선 배지의 선·틈 길이(dp). Figma ROU-001-03 / 13~14. */
+private const val STALE_ALPHA = 0.55f
+private const val STALE_DASH_DP = 3f
 private const val BADGE_ICON_DP = 18f
 private const val BADGE_RADIUS_DP = 14f
 private const val BADGE_HEIGHT_DP = 32f
