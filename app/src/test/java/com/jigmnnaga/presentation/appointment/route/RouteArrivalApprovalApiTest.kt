@@ -102,7 +102,8 @@ class RouteArrivalApprovalApiTest {
     }
 
     private class FakeRealtime : LocationRealtime {
-        override val isConnected: Flow<Boolean> = MutableStateFlow(true)
+        val connected = MutableStateFlow(true)
+        override val isConnected: Flow<Boolean> = connected
         val approvals = MutableSharedFlow<ArrivalApprovalEvent>(extraBufferCapacity = 16)
         override fun connect() = Unit
         override fun disconnect() = Unit
@@ -132,7 +133,9 @@ class RouteArrivalApprovalApiTest {
         appointmentId = 7L,
         nowMillis = { now },
         locationRealtime = realtime,
-        arrivalApprovalRepository = repository
+        arrivalApprovalRepository = repository,
+        // 전역 새로고침 신호를 쓰면 다른 테스트가 만든 객체가 받아 오류를 낼 수 있어서 비워 둔다.
+        onRefreshAppointment = {}
     ).also { dispatcher.scheduler.runCurrent() }
 
     private fun approval(
@@ -599,5 +602,31 @@ class RouteArrivalApprovalApiTest {
         assertTrue(sheet.isOpen)
         assertEquals(RouteRequestStatus.FAILED, sheet.submitStatus)
         assertEquals(RouteCorrectionSubmitError.COOLDOWN, sheet.submitError)
+    }
+
+    @Test
+    fun `실시간 연결이 끊겼다가 복구되면 대기 중인 요청을 다시 받아 놓친 요청을 되살린다`() {
+        val vm = vm()
+        assertNull(vm.uiState.value.incomingArrivalRequest)
+        repository.pending = TravelResult.Success(listOf(approval(102, requesterId = 2)))
+
+        realtime.connected.value = false
+        dispatcher.scheduler.runCurrent()
+        realtime.connected.value = true
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(2, repository.calls.count { it == "pending:7" })
+        assertEquals(102L, vm.uiState.value.incomingArrivalRequest?.approvalId)
+    }
+
+    @Test
+    fun `연결이 끊긴 채로 있거나 처음 연결될 때는 대기 중인 요청을 다시 받지 않는다`() {
+        vm()
+        assertEquals(1, repository.calls.count { it == "pending:7" })
+
+        realtime.connected.value = false
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, repository.calls.count { it == "pending:7" })
     }
 }

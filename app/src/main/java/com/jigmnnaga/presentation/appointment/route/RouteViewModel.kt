@@ -29,6 +29,7 @@ import com.jigmnnaga.domain.repository.LocationRealtime
 import com.jigmnnaga.domain.repository.MemberLocationRepository
 import com.jigmnnaga.domain.repository.PlaceSearchRepository
 import com.jigmnnaga.domain.repository.TravelRepository
+import com.jigmnnaga.presentation.appointment.AppointmentRefreshSignal
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,7 +77,9 @@ class RouteViewModel(
     private val locationSendIntervalMillis: Long = DEFAULT_LOCATION_SEND_MILLIS,
     private val addressResolver: CurrentAddressResolver? = null,
     private val arrivalRetryTickMillis: Long = DEFAULT_ARRIVAL_RETRY_TICK_MILLIS,
-    private val arrivalApprovalRepository: ArrivalApprovalRepository? = null
+    private val arrivalApprovalRepository: ArrivalApprovalRepository? = null,
+    /** 실시간 연결이 복구됐을 때 약속 상세를 조용히 다시 받아 오게 하는 신호. 놓친 도착·출발 상태를 맞춘다. */
+    private val onRefreshAppointment: () -> Unit = AppointmentRefreshSignal::notifyChangedQuietly
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(initialState)
     val uiState: StateFlow<RouteUiState> = _uiState.asStateFlow()
@@ -93,6 +96,13 @@ class RouteViewModel(
     private var shareJob: Job? = null
     private val realtimeJobs = mutableListOf<Job>()
     private var locationSnapshot: List<MemberLocationSnapshot> = emptyList()
+    private var snapshotJob: Job? = null
+
+    /** 위치 공유를 끄는 등으로 지도에서 마커를 뺀 멤버. 다시 불러온 위치로 되살리지 않는다. 새 위치를 직접 받으면 풀린다. */
+    private val removedMarkerIds = mutableSetOf<Long>()
+
+    /** 실시간 연결이 한 번이라도 된 적이 있는지. 처음 연결은 입장 시 이미 불러온 값이 있어서 다시 불러오지 않는다. */
+    private var hasConnectedBefore = false
     private var lastSentMillis: Long? = null
     private val myMemberId: String? = initialState.members.firstOrNull { it.isMe }?.id
 
@@ -826,6 +836,7 @@ class RouteViewModel(
         collectRealtime(realtime.departures(appointmentId), ::onDepartureUpdate)
         collectRealtime(realtime.sharingEnds(appointmentId), ::onSharingEnd)
         collectRealtime(realtime.errors(), ::onShareError)
+        collectRealtime(realtime.isConnected, ::onConnectionChanged)
         if (arrivalApprovalRepository != null) {
             collectRealtime(realtime.arrivalApprovals(appointmentId), ::onArrivalApprovalEvent)
         }
@@ -891,22 +902,44 @@ class RouteViewModel(
      * 약속방에 들어올 때 한 번 서버에서 받아 지도에 바로 그린다. 실패해도 실시간 소식으로 이어서 받으므로 따로 알리지 않는다.
      * 받은 값은 멤버 목록이 늦게 채워져도 다시 맞출 수 있게 보관한다.
      */
-    private fun loadLocationSnapshot() {
+    private fun loadLocationSnapshot(overwrite: Boolean = false) {
         val repository = travelRepository ?: return
-        viewModelScope.launch {
+        snapshotJob?.cancel()
+        snapshotJob = viewModelScope.launch {
             val result = repository.getLocations(appointmentId)
             if (result is TravelResult.Success) {
-                locationSnapshot = result.value
-                applyLocationSnapshot()
+                locationSnapshot = result.value.filterNot { it.location.memberId in removedMarkerIds }
+                applyLocationSnapshot(overwrite)
             }
         }
     }
 
     /**
-     * 입장 시 받은 위치를 반영한다. 이미 실시간으로 더 새 위치를 받은 멤버(좌표가 있는 멤버)는 건드리지 않는다.
+     * 실시간 연결 상태가 바뀌었다. 끊겼다가 다시 연결되면 그 사이에 놓친 소식을 서버에서 다시 받아 화면을 맞춘다.
+     * 처음 연결은 입장 시 이미 불러온 값이 있으므로 건너뛴다.
+     */
+    private fun onConnectionChanged(connected: Boolean) {
+        if (!connected) return
+        if (!hasConnectedBefore) {
+            hasConnectedBefore = true
+            return
+        }
+        refreshAfterReconnect()
+    }
+
+    /** 친구 위치(가장 최근 값으로 덮어씀), 도착 승인 요청, 약속 상세(친구·내 도착 상태)를 다시 받아 온다. */
+    private fun refreshAfterReconnect() {
+        if (!_uiState.value.locationSharingEnded) loadLocationSnapshot(overwrite = true)
+        loadArrivalApprovals()
+        onRefreshAppointment()
+    }
+
+    /**
+     * 받아 둔 위치를 반영한다. 이미 실시간으로 더 새 위치를 받은 멤버(좌표가 있는 멤버)는 건드리지 않는다.
+     * [overwrite]이면 연결이 끊겼던 사이에 달라졌을 수 있으므로 친구의 위치를 방금 받은 값으로 덮어쓴다.
      * 내 도착 예정은 이동 중일 때만 반영된다([onEtaUpdate]).
      */
-    private fun applyLocationSnapshot() {
+    private fun applyLocationSnapshot(overwrite: Boolean = false) {
         locationSnapshot.forEach { snapshot ->
             val update = snapshot.location
             _uiState.update { state ->
@@ -922,7 +955,7 @@ class RouteViewModel(
                     )
                 } else {
                     state.updateFriend(update.memberId.toString()) { member ->
-                        if (member.latitude != null && member.longitude != null) {
+                        if (!overwrite && member.latitude != null && member.longitude != null) {
                             member
                         } else {
                             member.locatedBy(update, RouteTime.parseServer(update.updatedAt))
@@ -938,6 +971,7 @@ class RouteViewModel(
     /** 친구의 위치 소식. 이동 중이면 이동수단과 함께 "이동 중"으로, 도착했으면 "도착 완료"로 바꾼다. */
     private fun onLocationUpdate(update: MemberLocationUpdate) {
         if (isMe(update.memberId) || _uiState.value.locationSharingEnded) return
+        removedMarkerIds -= update.memberId
         _uiState.update { state ->
             // 실시간으로 받은 위치는 방금 받은 것이다. 서버 시각과 기기 시계가 어긋나도 오래된 위치로 잘못 보이지 않게 지금으로 본다.
             val receivedAt = nowMillis()
@@ -1094,6 +1128,7 @@ class RouteViewModel(
 
     /** 멤버의 마지막 위치를 지워 지도에서 마커를 없앤다. 이동 상태와 카드는 그대로 두고, 입장 시 받아 둔 위치도 함께 뺀다. */
     private fun removeMarker(memberId: Long) {
+        removedMarkerIds += memberId
         locationSnapshot = locationSnapshot.filterNot { it.location.memberId == memberId }
         _uiState.update { state ->
             state.copy(

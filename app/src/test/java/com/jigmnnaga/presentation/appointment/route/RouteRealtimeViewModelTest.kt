@@ -39,6 +39,7 @@ class RouteRealtimeViewModelTest {
     private class FakeRealtime : LocationRealtime {
         private val connected = MutableStateFlow(false)
         override val isConnected: Flow<Boolean> = connected
+        fun setConnected(value: Boolean) { connected.value = value }
         var connects = 0
         var disconnects = 0
         val locations = MutableSharedFlow<MemberLocationUpdate>(extraBufferCapacity = 16)
@@ -68,6 +69,9 @@ class RouteRealtimeViewModelTest {
         /** 값이 있으면 입장 시 위치 조회가 이 신호를 받을 때까지 기다린다. */
         var gate: CompletableDeferred<Unit>? = null
     ) : TravelRepository {
+        /** 위치 조회를 부른 횟수. */
+        var locationCalls = 0
+
         override suspend fun registerDepartureLocation(
             appointmentId: Long, name: String, latitude: Double, longitude: Double
         ): TravelResult<Unit> = TravelResult.Success(Unit)
@@ -80,6 +84,7 @@ class RouteRealtimeViewModelTest {
             TravelResult.Success(TravelOptions())
 
         override suspend fun getLocations(appointmentId: Long): TravelResult<List<MemberLocationSnapshot>> {
+            locationCalls++
             gate?.await()
             return locations
         }
@@ -108,7 +113,8 @@ class RouteRealtimeViewModelTest {
 
     private fun vm(
         state: RouteUiState = RouteSampleData.selecting.selectTransport(RouteTransport.BUS),
-        travel: FakeTravel = FakeTravel()
+        travel: FakeTravel = FakeTravel(),
+        onRefresh: () -> Unit = {}
     ) =
         RouteViewModel(
             initialState = state,
@@ -117,7 +123,8 @@ class RouteRealtimeViewModelTest {
             nowMillis = { now },
             locationRealtime = realtime,
             locationUpdates = { myPositions },
-            locationSendIntervalMillis = 5_000L
+            locationSendIntervalMillis = 5_000L,
+            onRefreshAppointment = onRefresh
         ).also { dispatcher.scheduler.runCurrent() }
 
     private fun RouteViewModel.depart() {
@@ -996,5 +1003,116 @@ class RouteRealtimeViewModelTest {
 
         assertEquals(12, vm.friend("2").staleMinutes)
         assertNull(vm.uiState.value.members.first { it.isMe }.staleMinutes)
+    }
+
+    // ---- 실시간 연결 복구 시 다시 불러오기 ----
+
+    private fun reconnect() {
+        realtime.setConnected(false)
+        dispatcher.scheduler.runCurrent()
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    @Test
+    fun `처음 연결될 때는 위치를 다시 불러오지 않고 약속 상세도 새로 받지 않는다`() {
+        var refreshes = 0
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        vm(RouteSampleData.overview, travel) { refreshes++ }
+
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, travel.locationCalls)
+        assertEquals(0, refreshes)
+    }
+
+    @Test
+    fun `연결이 끊겼다가 복구되면 위치를 다시 불러와 친구 위치를 최신 값으로 덮어쓴다`() {
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L, 36.0, 126.0))))
+        val vm = vm(RouteSampleData.overview, travel)
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(36.0, vm.friend("2").latitude!!, 0.0)
+
+        travel.locations = TravelResult.Success(listOf(snapshot(2L, 36.7, 126.7)))
+        reconnect()
+
+        assertEquals(2, travel.locationCalls)
+        assertEquals(36.7, vm.friend("2").latitude!!, 0.0)
+        assertEquals(126.7, vm.friend("2").longitude!!, 0.0)
+    }
+
+    @Test
+    fun `연결이 복구되면 약속 상세를 조용히 다시 받아 오라는 신호를 한 번 보낸다`() {
+        var refreshes = 0
+        vm(RouteSampleData.overview) { refreshes++ }
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+
+        reconnect()
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `위치를 다시 불러오지 못해도 기존 위치는 그대로 두고 약속 상세는 다시 받는다`() {
+        var refreshes = 0
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L, 36.0, 126.0))))
+        val vm = vm(RouteSampleData.overview, travel) { refreshes++ }
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+
+        travel.locations = TravelResult.Failure(retryable = true)
+        reconnect()
+
+        assertEquals(36.0, vm.friend("2").latitude!!, 0.0)
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `위치 공유를 끈 친구는 연결이 복구돼 다시 불러와도 마커가 되살아나지 않는다`() {
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(RouteSampleData.overview, travel)
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+        assertNull(vm.friend("2").latitude)
+
+        reconnect()
+
+        assertNull(vm.friend("2").latitude)
+    }
+
+    @Test
+    fun `끈 친구가 다시 위치를 보내면 이후 다시 불러올 때도 마커를 그린다`() {
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L, 36.0, 126.0))))
+        val vm = vm(RouteSampleData.overview, travel)
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        travel.locations = TravelResult.Success(listOf(snapshot(2L, 36.7, 126.7)))
+        reconnect()
+
+        assertEquals(36.7, vm.friend("2").latitude!!, 0.0)
+    }
+
+    @Test
+    fun `이미 위치 공유가 종료된 약속은 연결이 복구돼도 위치를 다시 불러오지 않는다`() {
+        val ended = RouteSampleData.overview.copy(locationSharingEnded = true)
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(ended, travel)
+        realtime.setConnected(true)
+        dispatcher.scheduler.runCurrent()
+
+        reconnect()
+
+        assertEquals(0, travel.locationCalls)
+        assertNull(vm.friend("2").latitude)
     }
 }
