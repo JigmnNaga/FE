@@ -57,10 +57,4 @@ interface TravelApi {
         @Header("Authorization") authorization: String?,
         @Path("appointmentId") appointmentId: Long
     ): Response<Unit>
-
-    @POST("api/v1/appointments/{appointmentId}/travel/arrival")
-    suspend fun arrive(
-        @Header("Authorization") authorization: String?,
-        @Path("appointmentId") appointmentId: Long
-    ): Response<Unit>
 }

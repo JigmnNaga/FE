@@ -68,7 +68,9 @@ data class RouteMemberUiState(
     val profileColor: String? = null,
     val profileImageUrl: String? = null,
     /** 서버가 알려 준 도착까지 남은 분. 아직 받지 못했거나 도착했으면 null이다. 내 카드는 [RouteMovingUiState.remainingMinutes]를 쓴다. */
-    val remainingMinutes: Int? = null
+    val remainingMinutes: Int? = null,
+    /** 도착한 시각. 도착하지 않았거나 시각을 받지 못했으면 null이다. 도착 시각 수정에서 지금 기록으로 보여 준다. */
+    val arrivedAtMillis: Long? = null
 )
 
 /** 약속 이동 단계(ROU-001-03)에서만 쓰는 값. */
@@ -144,13 +146,99 @@ enum class RouteArrivalRequestStatus { NONE, PENDING, REJECTED }
 data class RouteArrivalRequestUiState(
     val status: RouteArrivalRequestStatus = RouteArrivalRequestStatus.NONE,
     /** 거절된 뒤 다시 요청할 수 있을 때까지 남은 초. [RouteArrivalRequestStatus.REJECTED]일 때만 쓴다. */
-    val retryRemainingSeconds: Int = 0
+    val retryRemainingSeconds: Int = 0,
+    /** 서버가 준 요청 ID. 취소하거나 승인·거절 소식을 맞춰 볼 때 쓴다. 서버 없이 바뀐 상태면 null이다. */
+    val approvalId: Long? = null
 ) {
     val isPending: Boolean get() = status == RouteArrivalRequestStatus.PENDING
 
     /** 거절된 뒤 아직 다시 요청할 수 없는 동안인지. */
     val isCoolingDown: Boolean
         get() = status == RouteArrivalRequestStatus.REJECTED && retryRemainingSeconds > 0
+}
+
+/**
+ * 다른 참여자가 보낸 도착 확인 요청 한 건. 내가 실제 도착 시각을 골라 승인하거나 거절한다(Figma ROU-001-03 04·09).
+ * 고를 수 있는 시각은 요청 10분 전([earliestArrivedAtMillis])부터 승인하는 지금까지다.
+ */
+data class RouteIncomingArrivalRequest(
+    val approvalId: Long,
+    val requesterId: String,
+    val requesterName: String,
+    val requestedAtMillis: Long,
+    /** 요청한 참여자가 이미 GPS로 도착 처리됐는지. 이때는 실제 도착 시각만 확인한다. */
+    val requesterArrived: Boolean = false,
+    /** 내가 고른 실제 도착 시각. 처음에는 요청 시각이다. 도착 시각 수정 요청이면 요청한 시각 그대로다. */
+    val selectedArrivedAtMillis: Long = requestedAtMillis,
+    /** 도착 시각 수정(CORRECTION) 요청이면 수정 대상과 시각. 이때는 시각을 고르지 않고 그대로 승인하거나 거절한다. */
+    val correction: RouteIncomingCorrection? = null
+) {
+    val earliestArrivedAtMillis: Long
+        get() = requestedAtMillis - ARRIVAL_SELECT_BEFORE_MILLIS
+
+    companion object {
+        /** 요청 시각보다 얼마나 이른 시각까지 고를 수 있는지(서버 규칙 10분). */
+        const val ARRIVAL_SELECT_BEFORE_MILLIS = 10 * 60_000L
+    }
+}
+
+/** 다른 참여자가 보낸 도착 시각 수정 요청의 대상과 시각(Figma ROU-001-03 12). */
+data class RouteIncomingCorrection(
+    val targetId: String,
+    val targetName: String,
+    /** 수정 대상이 나인지. */
+    val targetIsMe: Boolean = false,
+    /** 지금 기록된 도착 시각. 모르면 null이다. */
+    val previousArrivedAtMillis: Long? = null,
+    val proposedArrivedAtMillis: Long
+)
+
+/** 도착 시각 수정 요청을 보내지 못한 이유. 바텀시트에 안내 문구로 보인다. */
+enum class RouteCorrectionSubmitError { GENERIC, COOLDOWN, ALREADY_PENDING }
+
+/**
+ * 도착 시각 수정(CORRECTION) 요청 바텀시트(Figma ROU-001-03 10). 도착한 참여자 한 명과 바꿀 시각을 고른다.
+ * 고를 수 있는 시각은 약속 당일 0시([earliestMillis])부터 지금([latestMillis], 약속 당일을 넘지 않음)까지다.
+ */
+data class RouteCorrectionSheetUiState(
+    val isOpen: Boolean = false,
+    val targetId: String? = null,
+    val arrivedAtMillis: Long? = null,
+    val earliestMillis: Long = 0L,
+    val latestMillis: Long = 0L,
+    /** "수정 요청"을 서버에 보내는 상태. */
+    val submitStatus: RouteRequestStatus = RouteRequestStatus.IDLE,
+    /** 보내지 못한 이유. [submitStatus]가 FAILED일 때만 쓴다. */
+    val submitError: RouteCorrectionSubmitError = RouteCorrectionSubmitError.GENERIC
+) {
+    val canSubmit: Boolean
+        get() = targetId != null && arrivedAtMillis != null
+}
+
+/** 내가 보낸 도착 시각 수정 요청. 다른 참여자 1명이 승인할 때까지 기다린다(Figma ROU-001-03 11). */
+data class RouteCorrectionRequestUiState(
+    val targetId: String,
+    val targetName: String,
+    val targetIsMe: Boolean,
+    val previousArrivedAtMillis: Long?,
+    val proposedArrivedAtMillis: Long,
+    /** 서버가 준 요청 ID. 서버 없이 바뀐 상태면 null이다. */
+    val approvalId: Long? = null
+)
+
+/**
+ * 도착 시각 선택 목록. [latestMillis](지금)부터 [earliestMillis](요청 10분 전)까지 1분 간격으로, 최근 시각부터 담는다.
+ * 지금이 요청 10분 전보다도 이르면 지금 한 개만 담는다.
+ */
+internal fun arrivalTimeOptions(earliestMillis: Long, latestMillis: Long): List<Long> {
+    val minute = 60_000L
+    val options = mutableListOf<Long>()
+    var time = latestMillis - Math.floorMod(latestMillis, minute)
+    while (time >= earliestMillis) {
+        options += time
+        time -= minute
+    }
+    return options.ifEmpty { listOf(latestMillis) }
 }
 
 /** 화면이 보여 주는 단계. 초기화면 → 내 이동 경로 설정 → 약속 이동 순으로 넘어간다. */
@@ -207,8 +295,22 @@ data class RouteUiState(
     /** 위치 공유가 종료됐다는 안내를 한 번 보여 줘야 하는지. */
     val locationSharingEndedNotice: Boolean = false,
     /** 내 수동 도착 승인 요청 상태. */
-    val arrivalRequest: RouteArrivalRequestUiState = RouteArrivalRequestUiState()
+    val arrivalRequest: RouteArrivalRequestUiState = RouteArrivalRequestUiState(),
+    /** 내가 승인하거나 거절해야 하는 다른 참여자의 도착 요청. 받은 순서대로 쌓고 맨 앞 요청을 팝업으로 보여 준다. */
+    val incomingArrivalRequests: List<RouteIncomingArrivalRequest> = emptyList(),
+    /** 다른 참여자가 먼저 처리한 요청이라 팝업을 닫았다는 안내를 한 번 보여 줘야 하는지. */
+    val arrivalRequestHandledNotice: Boolean = false,
+    /** 도착 시각 수정 요청 바텀시트. */
+    val correctionSheet: RouteCorrectionSheetUiState = RouteCorrectionSheetUiState(),
+    /** 승인을 기다리는 내 도착 시각 수정 요청. 없으면 null이다. */
+    val correctionRequest: RouteCorrectionRequestUiState? = null,
+    /** 팝업의 승인·거절을 서버에 보내는 상태. */
+    val incomingArrivalStatus: RouteRequestStatus = RouteRequestStatus.IDLE
 ) {
+    /** 지금 팝업으로 보여 줄 도착 요청. 없으면 null이다. */
+    val incomingArrivalRequest: RouteIncomingArrivalRequest?
+        get() = incomingArrivalRequests.firstOrNull()
+
     /** 이미 출발했거나 도착해서 내 이동 상태를 되돌려야 하는지. */
     val needsRestore: Boolean
         get() = stage == RouteStage.OVERVIEW &&
@@ -254,11 +356,13 @@ data class RouteUiState(
      * 약속 이동 단계의 "도착했어요"(수동 도착 요청)를 누를 수 있는지.
      * 출발한 뒤 아직 도착하지 않았고 위치 공유가 끝나지 않았으며, 확인해 줄 다른 참여자가 있고,
      * 승인 대기 중인 내 요청이 없고 거절된 뒤 1분이 지났어야 한다. GPS 거리나 도착까지 남은 시간은 보지 않는다.
+     * 서버는 한 사람당 대기 중인 요청을 하나만 받으므로, 도착 시각 수정 요청이 대기 중이어도 누를 수 없다.
      */
     fun canArrive(): Boolean {
         val moving = moving ?: return false
         return stage == RouteStage.MOVING && !moving.hasArrived && !locationSharingEnded && hasArrivalApprover &&
-            !arrivalRequest.isPending && !arrivalRequest.isCoolingDown && actionStatus != RouteRequestStatus.LOADING
+            !arrivalRequest.isPending && !arrivalRequest.isCoolingDown && correctionRequest == null &&
+            actionStatus != RouteRequestStatus.LOADING
     }
 
     /**
@@ -417,9 +521,14 @@ data class RouteUiState(
     }
 
     /** "도착했어요". 바로 도착으로 바꾸지 않고 다른 참여자의 승인을 기다린다. [canArrive]가 아니면 그대로 둔다. */
-    fun requestArrival(): RouteUiState =
+    fun requestArrival(approvalId: Long? = null): RouteUiState =
         if (canArrive()) {
-            copy(arrivalRequest = RouteArrivalRequestUiState(status = RouteArrivalRequestStatus.PENDING))
+            copy(
+                arrivalRequest = RouteArrivalRequestUiState(
+                    status = RouteArrivalRequestStatus.PENDING,
+                    approvalId = approvalId
+                )
+            )
         } else {
             this
         }
@@ -441,6 +550,22 @@ data class RouteUiState(
             this
         }
 
+    /**
+     * 서버가 알려 준 재요청 대기 시간([seconds]초)으로 거절 상태를 맞춘다. 앱을 다시 열었을 때나 서버 시각으로 다시 맞출 때 쓴다.
+     * 승인 대기 중인 새 요청이 있으면 그대로 둔다.
+     */
+    fun withArrivalCooldown(seconds: Int): RouteUiState = when {
+        arrivalRequest.isPending -> this
+        seconds > 0 -> copy(
+            arrivalRequest = RouteArrivalRequestUiState(
+                status = RouteArrivalRequestStatus.REJECTED,
+                retryRemainingSeconds = seconds
+            )
+        )
+        arrivalRequest.status == RouteArrivalRequestStatus.REJECTED -> copy(arrivalRequest = RouteArrivalRequestUiState())
+        else -> this
+    }
+
     /** 거절된 뒤 다시 요청할 수 있을 때까지 남은 초를 바꾼다. 0이 되면 다시 요청할 수 있다. */
     fun withArrivalRetryRemaining(seconds: Int): RouteUiState = when {
         arrivalRequest.status != RouteArrivalRequestStatus.REJECTED -> this
@@ -451,4 +576,112 @@ data class RouteUiState(
     /** 다른 참여자가 승인해 내 요청이 끝났다. 도착 완료 처리는 [RouteViewModel]이 맡는다. */
     fun arrivalRequestApproved(): RouteUiState =
         if (arrivalRequest.isPending) copy(arrivalRequest = RouteArrivalRequestUiState()) else this
+
+    /** 다른 참여자의 도착 요청을 받는다. 이미 받은 요청이면 그대로 둔다. */
+    fun receiveArrivalRequest(request: RouteIncomingArrivalRequest): RouteUiState =
+        if (incomingArrivalRequests.any { it.approvalId == request.approvalId }) {
+            this
+        } else {
+            copy(incomingArrivalRequests = incomingArrivalRequests + request)
+        }
+
+    /**
+     * 팝업에 보이는 요청의 실제 도착 시각을 고른다. 요청 10분 전부터 지금([nowMillis])까지로 맞춘다.
+     * 도착 시각 수정 요청은 요청한 시각 그대로 승인하므로 바꾸지 않는다.
+     */
+    fun selectIncomingArrivalTime(arrivedAtMillis: Long, nowMillis: Long): RouteUiState {
+        val current = incomingArrivalRequest?.takeIf { it.correction == null } ?: return this
+        val latest = maxOf(nowMillis, current.earliestArrivedAtMillis)
+        val chosen = arrivedAtMillis.coerceIn(current.earliestArrivedAtMillis, latest)
+        return copy(
+            incomingArrivalRequests = listOf(current.copy(selectedArrivedAtMillis = chosen)) +
+                incomingArrivalRequests.drop(1)
+        )
+    }
+
+    /** 팝업에 보이는 요청을 승인하거나 거절해 끝낸다. 다음 요청이 있으면 이어서 보여 준다. */
+    fun finishIncomingArrivalRequest(): RouteUiState =
+        if (incomingArrivalRequests.isEmpty()) this else copy(incomingArrivalRequests = incomingArrivalRequests.drop(1))
+
+    /**
+     * [approvalId] 요청을 목록에서 뺀다. 요청한 참여자가 취소했으면 조용히 닫고,
+     * 다른 참여자가 먼저 승인·거절했으면([handledByOther]) 그렇다는 안내를 한 번 보여 준다.
+     */
+    fun removeIncomingArrivalRequest(approvalId: Long, handledByOther: Boolean): RouteUiState =
+        if (incomingArrivalRequests.none { it.approvalId == approvalId }) {
+            this
+        } else {
+            copy(
+                incomingArrivalRequests = incomingArrivalRequests.filterNot { it.approvalId == approvalId },
+                arrivalRequestHandledNotice = arrivalRequestHandledNotice || handledByOther
+            )
+        }
+
+    /** 도착 시각을 고칠 수 있는 참여자(이미 도착한 참여자). 나도 포함한다. */
+    val arrivedMembers: List<RouteMemberUiState>
+        get() = members.filter { it.status == RouteMemberStatus.ARRIVED }
+
+    /**
+     * "도착 시각 수정"을 누를 수 있는지. 도착한 참여자가 있고 승인해 줄 다른 참여자가 있어야 하며,
+     * 승인을 기다리는 내 요청(수정·도착 확인)이 없어야 한다. 약속이 끝난 뒤에도 고칠 수 있다.
+     */
+    val canRequestCorrection: Boolean
+        get() = arrivedMembers.isNotEmpty() && hasArrivalApprover && correctionRequest == null &&
+            !arrivalRequest.isPending
+
+    /** 도착 시각 수정 바텀시트를 연다. 고를 수 있는 시각은 [earliestMillis]부터 [latestMillis]까지다. */
+    fun openCorrectionSheet(earliestMillis: Long, latestMillis: Long): RouteUiState =
+        if (canRequestCorrection && !correctionSheet.isOpen) {
+            copy(
+                correctionSheet = RouteCorrectionSheetUiState(
+                    isOpen = true,
+                    earliestMillis = earliestMillis,
+                    latestMillis = maxOf(earliestMillis, latestMillis)
+                )
+            )
+        } else {
+            this
+        }
+
+    fun closeCorrectionSheet(): RouteUiState =
+        if (correctionSheet.isOpen) copy(correctionSheet = RouteCorrectionSheetUiState()) else this
+
+    /** 수정할 참여자를 고른다. 도착한 참여자만 고를 수 있고, 바꿀 시각은 그 참여자의 지금 기록(없으면 지금)에서 시작한다. */
+    fun selectCorrectionTarget(memberId: String): RouteUiState {
+        val sheet = correctionSheet.takeIf { it.isOpen } ?: return this
+        val member = arrivedMembers.firstOrNull { it.id == memberId } ?: return this
+        val start = (member.arrivedAtMillis ?: sheet.latestMillis).coerceIn(sheet.earliestMillis, sheet.latestMillis)
+        return copy(correctionSheet = sheet.copy(targetId = memberId, arrivedAtMillis = start))
+    }
+
+    /** 바꿀 도착 시각을 고른다. 약속 당일 범위와 지금보다 이른 시각으로 맞춘다. 참여자를 먼저 골라야 한다. */
+    fun selectCorrectionTime(arrivedAtMillis: Long): RouteUiState {
+        val sheet = correctionSheet.takeIf { it.isOpen && it.targetId != null } ?: return this
+        return copy(
+            correctionSheet = sheet.copy(
+                arrivedAtMillis = arrivedAtMillis.coerceIn(sheet.earliestMillis, sheet.latestMillis)
+            )
+        )
+    }
+
+    /** "수정 요청". 바텀시트를 닫고 다른 참여자의 승인을 기다린다. [approvalId]는 서버가 준 요청 ID다. */
+    fun submitCorrection(approvalId: Long? = null): RouteUiState {
+        val sheet = correctionSheet.takeIf { it.isOpen && it.canSubmit } ?: return this
+        val target = arrivedMembers.firstOrNull { it.id == sheet.targetId } ?: return this
+        return copy(
+            correctionSheet = RouteCorrectionSheetUiState(),
+            correctionRequest = RouteCorrectionRequestUiState(
+                targetId = target.id,
+                targetName = target.name,
+                targetIsMe = target.isMe,
+                previousArrivedAtMillis = target.arrivedAtMillis,
+                proposedArrivedAtMillis = sheet.arrivedAtMillis ?: return this,
+                approvalId = approvalId
+            )
+        )
+    }
+
+    /** 승인을 기다리는 내 수정 요청을 취소하거나, 승인·거절돼 끝났을 때 지운다. */
+    fun clearCorrectionRequest(): RouteUiState =
+        if (correctionRequest != null) copy(correctionRequest = null) else this
 }

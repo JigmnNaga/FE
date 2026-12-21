@@ -36,7 +36,4 @@ interface TravelRepository {
 
     /** 출발 상태로 바꾼다. */
     suspend fun depart(appointmentId: Long): TravelResult<Unit>
-
-    /** 도착 상태로 바꾼다. 출발한 뒤에만 할 수 있다. */
-    suspend fun arrive(appointmentId: Long): TravelResult<Unit>
 }

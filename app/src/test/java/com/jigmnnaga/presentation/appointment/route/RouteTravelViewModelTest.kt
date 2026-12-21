@@ -58,7 +58,6 @@ class RouteTravelViewModelTest {
         var register: TravelResult<Unit> = TravelResult.Success(Unit)
         var select: TravelResult<Unit> = TravelResult.Success(Unit)
         var depart: TravelResult<Unit> = TravelResult.Success(Unit)
-        var arrive: TravelResult<Unit> = TravelResult.Success(Unit)
         var estimated: TravelResult<TravelOptions> = options
 
         override suspend fun registerDepartureLocation(
@@ -101,11 +100,6 @@ class RouteTravelViewModelTest {
         override suspend fun depart(appointmentId: Long): TravelResult<Unit> {
             calls += "depart:$appointmentId"
             return depart
-        }
-
-        override suspend fun arrive(appointmentId: Long): TravelResult<Unit> {
-            calls += "arrive:$appointmentId"
-            return arrive
         }
     }
 

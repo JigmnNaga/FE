@@ -1,5 +1,6 @@
 package com.jigmnnaga.domain.repository
 
+import com.jigmnnaga.domain.model.ArrivalApprovalEvent
 import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
@@ -31,6 +32,9 @@ interface LocationRealtime {
     fun departures(appointmentId: Long): Flow<MemberDeparture> = emptyFlow()
 
     fun sharingEnds(appointmentId: Long): Flow<LocationShareEnd>
+
+    /** 수동 도착 승인 요청의 상태 변화(요청·승인·거절·취소). 받으면 승인 요청 목록을 다시 조회한다. */
+    fun arrivalApprovals(appointmentId: Long): Flow<ArrivalApprovalEvent> = emptyFlow()
 
     /** 내가 보낸 위치를 서버가 거절했을 때. 채팅 오류와 같은 채널이라 위치 관련 코드만 걸러서 준다. */
     fun errors(): Flow<LocationShareError>

@@ -81,7 +81,9 @@ fun RouteScreen(
     modifier: Modifier = Modifier,
     onOpenStartPicker: () -> Unit = {},
     onRetryOptions: () -> Unit = {},
-    onCancelArrivalRequest: () -> Unit = {}
+    onCancelArrivalRequest: () -> Unit = {},
+    onCorrectionClick: () -> Unit = {},
+    onCancelCorrectionRequest: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -109,7 +111,9 @@ fun RouteScreen(
             modifier = Modifier.weight(1f),
             onOpenStartPicker = onOpenStartPicker,
             onRetryOptions = onRetryOptions,
-            onCancelArrivalRequest = onCancelArrivalRequest
+            onCancelArrivalRequest = onCancelArrivalRequest,
+            onCorrectionClick = onCorrectionClick,
+            onCancelCorrectionRequest = onCancelCorrectionRequest
         )
     }
 }
@@ -130,7 +134,9 @@ fun RouteBody(
     modifier: Modifier = Modifier,
     onOpenStartPicker: () -> Unit = {},
     onRetryOptions: () -> Unit = {},
-    onCancelArrivalRequest: () -> Unit = {}
+    onCancelArrivalRequest: () -> Unit = {},
+    onCorrectionClick: () -> Unit = {},
+    onCancelCorrectionRequest: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -152,7 +158,8 @@ fun RouteBody(
                 RouteStage.MOVING -> MovingBody(
                     state = state,
                     onToggleMyRoute = onToggleMyRoute,
-                    onMyLocationClick = onMyLocationClick
+                    onMyLocationClick = onMyLocationClick,
+                    onCorrectionClick = onCorrectionClick
                 )
             }
         }
@@ -161,7 +168,8 @@ fun RouteBody(
             state = state,
             onStartMoving = onStartMoving,
             onArrive = onArrive,
-            onCancelArrivalRequest = onCancelArrivalRequest
+            onCancelArrivalRequest = onCancelArrivalRequest,
+            onCancelCorrectionRequest = onCancelCorrectionRequest
         )
     }
 }
@@ -902,7 +910,8 @@ private fun SummaryColumn(caption: String, time: String, note: String, modifier:
 private fun MovingBody(
     state: RouteUiState,
     onToggleMyRoute: () -> Unit,
-    onMyLocationClick: () -> Unit
+    onMyLocationClick: () -> Unit,
+    onCorrectionClick: () -> Unit
 ) {
     RouteMap(state = state, onMyLocationClick = onMyLocationClick)
     Column(
@@ -921,11 +930,24 @@ private fun MovingBody(
                 style = MaterialTheme.typography.titleSmall.sized(14, 21),
                 color = AppColors.Monotone.SoftBlack
             )
-            Text(
-                text = stringResource(R.string.route_my_route_only_hint),
-                style = MaterialTheme.typography.labelSmall.sized(11, 17),
-                color = AppColors.Monotone.Gray600
-            )
+            // 도착한 참여자가 있으면 같은 자리에 "도착 시각 수정"을 보여 준다(Figma ROU-001-03 10·11).
+            if (state.canRequestCorrection) {
+                Text(
+                    text = stringResource(R.string.route_correction_entry),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable(role = Role.Button, onClick = onCorrectionClick)
+                        .testTag("route-correction-entry"),
+                    style = MaterialTheme.typography.labelSmall.sized(11, 17),
+                    color = AppColors.Monotone.Gray600
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.route_my_route_only_hint),
+                    style = MaterialTheme.typography.labelSmall.sized(11, 17),
+                    color = AppColors.Monotone.Gray600
+                )
+            }
         }
         val moving = state.moving
         state.members.forEach { member ->
@@ -954,11 +976,14 @@ private fun MovingBody(
 @Composable
 private fun myRouteCardTexts(state: RouteUiState, moving: RouteMovingUiState): Pair<String, String> {
     val request = state.arrivalRequest
+    val correction = state.correctionRequest
     return when {
-        state.showsSharingEnded -> stringResource(R.string.route_my_title_sharing_ended) to
-            stringResource(R.string.route_my_subtitle_sharing_ended)
         state.showsArrivalTimeCheck -> stringResource(R.string.route_my_title_arrival_time_check) to
             stringResource(R.string.route_my_subtitle_arrival_time_check)
+        correction != null -> stringResource(R.string.route_my_title_correction_pending) to
+            correctionPendingSubtitle(correction)
+        state.showsSharingEnded -> stringResource(R.string.route_my_title_sharing_ended) to
+            stringResource(R.string.route_my_subtitle_sharing_ended)
         moving.hasArrived -> moving.myTitle to moving.mySubtitle
         request.isPending -> stringResource(R.string.route_my_title_arrival_pending) to
             stringResource(R.string.route_my_subtitle_arrival_pending)
@@ -966,6 +991,27 @@ private fun myRouteCardTexts(state: RouteUiState, moving: RouteMovingUiState): P
             stringResource(R.string.route_my_subtitle_arrival_rejected)
         !state.hasArrivalApprover -> moving.myTitle to stringResource(R.string.route_my_subtitle_no_arrival_approver)
         else -> moving.myTitle to moving.mySubtitle
+    }
+}
+
+/** 수정 요청 대기 중인 내 카드 두 번째 줄. 예: "태양 도착 시각 오후 4:58 → 4:52 수정 요청" */
+@Composable
+private fun correctionPendingSubtitle(correction: RouteCorrectionRequestUiState): String {
+    val name = if (correction.targetIsMe) stringResource(R.string.route_correction_me) else correction.targetName
+    val previous = correction.previousArrivedAtMillis
+    return if (previous != null) {
+        stringResource(
+            R.string.route_my_subtitle_correction_pending,
+            name,
+            RouteTime.formatClock(previous),
+            RouteTime.formatClockShort(correction.proposedArrivedAtMillis)
+        )
+    } else {
+        stringResource(
+            R.string.route_my_subtitle_correction_pending_no_previous,
+            name,
+            RouteTime.formatClock(correction.proposedArrivedAtMillis)
+        )
     }
 }
 
@@ -1105,7 +1151,8 @@ private fun ActionBar(
     state: RouteUiState,
     onStartMoving: () -> Unit,
     onArrive: () -> Unit,
-    onCancelArrivalRequest: () -> Unit
+    onCancelArrivalRequest: () -> Unit,
+    onCancelCorrectionRequest: () -> Unit
 ) {
     val moving = state.moving
     val request = state.arrivalRequest
@@ -1142,6 +1189,20 @@ private fun ActionBar(
             rightEnabled = false,
             modifier = buttonModifier,
             leftTestTag = "route-arrival-cancel-button",
+            rightTestTag = "route-action-button"
+        )
+        return
+    }
+    // 도착 시각 수정 요청을 보낸 뒤에는 왼쪽 "요청 취소", 오른쪽 비활성 "수정 승인 대기 중"을 둔다(Figma ROU-001-03 11).
+    if (state.stage == RouteStage.MOVING && state.correctionRequest != null) {
+        AppButtonPair(
+            leftText = stringResource(R.string.route_action_cancel_arrival_request),
+            rightText = stringResource(R.string.route_action_correction_pending),
+            onLeftClick = onCancelCorrectionRequest,
+            onRightClick = {},
+            rightEnabled = false,
+            modifier = buttonModifier,
+            leftTestTag = "route-correction-cancel-button",
             rightTestTag = "route-action-button"
         )
         return
@@ -1283,3 +1344,17 @@ private fun RouteArrivalNoApproverPreview() =
 @Composable
 private fun RouteArrivalTimeCheckPreview() =
     RoutePreview(RouteSampleData.moving.requestArrival().forceArrive())
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892, name = "ROU-001-03 / 11 도착 시각 수정 · 승인 대기")
+@Composable
+private fun RouteCorrectionPendingPreview() = RoutePreview(
+    RouteSampleData.arrived.copy(
+        correctionRequest = RouteCorrectionRequestUiState(
+            targetId = "2",
+            targetName = "태양",
+            targetIsMe = false,
+            previousArrivedAtMillis = 1_797_760_680_000L,
+            proposedArrivedAtMillis = 1_797_760_320_000L
+        )
+    )
+)
