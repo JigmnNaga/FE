@@ -22,6 +22,11 @@ data class RouteTravelLabels(
     val stepWalk: String = "도보 %1\$d분",
     val stepBus: String = "버스 %1\$d분",
     val stepSubway: String = "지하철 %1\$d분",
+    /** 서버가 노선 이름(버스 번호·지하철 호선)을 알려 주면 쓰는 문구. %1은 노선 이름, %2는 분. */
+    val stepBusNamed: String = "%1\$s 버스 %2\$d분",
+    val stepSubwayNamed: String = "%1\$s %2\$d분",
+    val stepBusDescriptionNamed: String = "%1\$s 버스 탑승",
+    val stepSubwayDescriptionNamed: String = "%1\$s 탑승",
     val stepTaxi: String = "택시 %1\$d분",
     val stepOther: String = "이동 %1\$d분",
     val walkNone: String = "도보 없음",
@@ -89,7 +94,10 @@ data class RouteTravelLabels(
     val staleHoursAgo: String = "%1\$d시간 전",
     val staleCardText: String = "마지막 위치 · %1\$s",
     val restoreLoading: String = "이동 경로를 확인하고 있어요",
-    val restoreFailed: String = "이동 경로를 불러오지 못했어요. 눌러서 다시 시도해 주세요."
+    val restoreFailed: String = "이동 경로를 불러오지 못했어요. 눌러서 다시 시도해 주세요.",
+    val candidateFastest: String = "가장 빠름",
+    val candidateMixed: String = "버스+지하철",
+    val candidateTransfer: String = "환승 %1\$d회"
 ) {
     fun friendMovingText(transport: RouteTransport?): String = when (transport) {
         RouteTransport.BUS -> friendMovingBus
@@ -182,8 +190,30 @@ internal fun TravelOptions.toRouteOptions(
     labels: RouteTravelLabels
 ): List<RouteOptionUiState> {
     val appointmentMillis = RouteTime.parseServer(appointmentDateTime)
-    return options.map { option ->
-        option.toRouteOption(appointmentMillis, startName, destinationName?.takeIf { it.isNotBlank() }, labels)
+    val destination = destinationName?.takeIf { it.isNotBlank() }
+    // 서버가 같은 이동수단을 여러 번 보내면 한 줄로 묶고, 소요 시간이 짧은 순으로 후보를 만든다. 첫 후보가 기본으로 선택된다.
+    return options.groupBy { it.mode }.map { (_, group) ->
+        val sorted = group.sortedBy { it.durationMinutes }
+        val candidates = sorted.mapIndexed { index, option ->
+            option.toRouteOption(appointmentMillis, startName, destination, labels)
+                .copy(candidateTag = if (sorted.size > 1) option.candidateTag(index, labels) else null)
+        }
+        candidates.first().copy(
+            candidates = if (candidates.size > 1) candidates else emptyList(),
+            candidateIndex = 0
+        )
+    }
+}
+
+/** 후보 옆에 붙이는 짧은 설명. 첫 후보는 "가장 빠름", 나머지는 버스·지하철 혼합이나 환승 횟수를 알려 준다. */
+private fun TravelOption.candidateTag(index: Int, labels: RouteTravelLabels): String? {
+    if (index == 0) return labels.candidateFastest
+    val transit = steps.filter { it.type == TravelStepType.BUS || it.type == TravelStepType.SUBWAY }
+    val mixed = transit.any { it.type == TravelStepType.BUS } && transit.any { it.type == TravelStepType.SUBWAY }
+    return when {
+        mixed -> labels.candidateMixed
+        transit.size > 1 -> labels.candidateTransfer.format(transit.size - 1)
+        else -> null
     }
 }
 
@@ -201,6 +231,18 @@ private fun TravelOption.toRouteOption(
         steps.isEmpty() -> labels.durationMinutes.format(durationMinutes)
         else -> steps.joinToString(labels.summaryArrow) { it.label(labels) }
     }
+    val summarySegments = if (mode == TravelMode.TAXI) {
+        emptyList()
+    } else {
+        steps.map { step ->
+            val duration = labels.durationMinutes.format(step.minutes)
+            RouteSummarySegment(
+                step.label(labels).removeSuffix(duration).trimEnd(),
+                duration,
+                step.type == TravelStepType.BUS || step.type == TravelStepType.SUBWAY
+            )
+        }
+    }
     val recommendedStart = appointmentMillis?.minus(RouteTime.minutesToMillis(durationMinutes))
     val gap = if (appointmentMillis != null && arrivalMillis != null) {
         RouteTime.minutesBetween(arrivalMillis, appointmentMillis)
@@ -212,6 +254,7 @@ private fun TravelOption.toRouteOption(
         title = labels.transportName(mode),
         durationLabel = labels.durationMinutes.format(durationMinutes),
         summary = summary,
+        summarySegments = summarySegments,
         steps = buildRouteSteps(
             steps, mode, durationMinutes, startMillis, startName, destinationName, labels, moving = false
         ),
@@ -307,10 +350,12 @@ internal fun buildRouteSteps(
                 }
             }
             TravelStepType.BUS, TravelStepType.SUBWAY -> {
-                description = if (step.type == TravelStepType.BUS) {
-                    labels.stepBusDescription
-                } else {
-                    labels.stepSubwayDescription
+                val line = step.name
+                description = when {
+                    step.type == TravelStepType.BUS && line != null -> labels.stepBusDescriptionNamed.format(line)
+                    step.type == TravelStepType.BUS -> labels.stepBusDescription
+                    line != null -> labels.stepSubwayDescriptionNamed.format(line)
+                    else -> labels.stepSubwayDescription
                 }
                 timeLabel = times(if (moving) labels.movingRideTimes else labels.rideTimes, from, to)
             }
@@ -361,13 +406,17 @@ internal fun RouteTransport.toTravelMode(): TravelMode = when (this) {
     RouteTransport.TAXI -> TravelMode.TAXI
 }
 
-private fun TravelStep.label(labels: RouteTravelLabels): String = when (type) {
-    TravelStepType.WALK -> labels.stepWalk
-    TravelStepType.BUS -> labels.stepBus
-    TravelStepType.SUBWAY -> labels.stepSubway
-    TravelStepType.TAXI -> labels.stepTaxi
-    TravelStepType.OTHER -> labels.stepOther
-}.format(minutes)
+private fun TravelStep.label(labels: RouteTravelLabels): String = when {
+    type == TravelStepType.BUS && name != null -> labels.stepBusNamed.format(name, minutes)
+    type == TravelStepType.SUBWAY && name != null -> labels.stepSubwayNamed.format(name, minutes)
+    else -> when (type) {
+        TravelStepType.WALK -> labels.stepWalk
+        TravelStepType.BUS -> labels.stepBus
+        TravelStepType.SUBWAY -> labels.stepSubway
+        TravelStepType.TAXI -> labels.stepTaxi
+        TravelStepType.OTHER -> labels.stepOther
+    }.format(minutes)
+}
 
 private fun TravelStep.toRouteStepKind(): RouteStepKind = when (type) {
     TravelStepType.BUS -> RouteStepKind.BUS

@@ -38,11 +38,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +82,7 @@ fun RouteScreen(
     onMyCardClick: () -> Unit,
     onSelectTransport: (RouteTransport) -> Unit,
     onToggleOption: (RouteTransport) -> Unit,
+    onSelectCandidate: (RouteTransport, Int) -> Unit = { _, _ -> },
     onStartMoving: () -> Unit,
     onToggleMyRoute: () -> Unit,
     onArrive: () -> Unit,
@@ -108,6 +113,7 @@ fun RouteScreen(
             onMyCardClick = onMyCardClick,
             onSelectTransport = onSelectTransport,
             onToggleOption = onToggleOption,
+            onSelectCandidate = onSelectCandidate,
             onStartMoving = onStartMoving,
             onToggleMyRoute = onToggleMyRoute,
             onArrive = onArrive,
@@ -131,6 +137,7 @@ fun RouteBody(
     onMyCardClick: () -> Unit,
     onSelectTransport: (RouteTransport) -> Unit,
     onToggleOption: (RouteTransport) -> Unit,
+    onSelectCandidate: (RouteTransport, Int) -> Unit = { _, _ -> },
     onStartMoving: () -> Unit,
     onToggleMyRoute: () -> Unit,
     onArrive: () -> Unit,
@@ -155,6 +162,7 @@ fun RouteBody(
                     state = state,
                     onSelectTransport = onSelectTransport,
                     onToggleOption = onToggleOption,
+                    onSelectCandidate = onSelectCandidate,
                     onMyLocationClick = onMyLocationClick,
                     onOpenStartPicker = onOpenStartPicker,
                     onRetryOptions = onRetryOptions
@@ -474,6 +482,7 @@ private fun SelectBody(
     state: RouteUiState,
     onSelectTransport: (RouteTransport) -> Unit,
     onToggleOption: (RouteTransport) -> Unit,
+    onSelectCandidate: (RouteTransport, Int) -> Unit = { _, _ -> },
     onMyLocationClick: () -> Unit,
     onOpenStartPicker: () -> Unit,
     onRetryOptions: () -> Unit
@@ -498,12 +507,22 @@ private fun SelectBody(
                 onToggle = { onToggleOption(option.transport) }
             )
             if (option.transport == state.expandedTransport) {
+                val hasCandidates = option.candidates.size > 1
                 StepDetailCard(
-                    title = stringResource(R.string.route_option_detail_title, option.title),
+                    title = if (hasCandidates) {
+                        stringResource(R.string.route_option_candidate_detail_title, option.candidateIndex + 1)
+                    } else {
+                        stringResource(R.string.route_option_detail_title, option.title)
+                    },
                     totalLabel = null,
                     steps = option.steps,
                     footnote = stringResource(R.string.route_estimate_note),
-                    modifier = Modifier.testTag("route-option-detail-${option.transport.name}")
+                    modifier = Modifier.testTag("route-option-detail-${option.transport.name}"),
+                    header = if (hasCandidates) {
+                        { CandidateList(option = option, onSelect = onSelectCandidate) }
+                    } else {
+                        null
+                    }
                 )
             }
         }
@@ -733,6 +752,12 @@ private fun OptionCard(
                     style = MaterialTheme.typography.titleSmall.sized(13, 18),
                     color = AppColors.Monotone.SoftBlack
                 )
+                if (option.candidateIndex > 0) {
+                    CandidateTag(
+                        text = stringResource(R.string.route_option_candidate_title, option.candidateIndex + 1),
+                        highlighted = false
+                    )
+                }
             }
             Text(
                 text = option.summary,
@@ -761,13 +786,116 @@ private fun OptionCard(
     }
 }
 
+/** 같은 이동수단의 경로 후보 목록(ROU-001-02 / 06~09). 하나를 고르면 아래 상세와 위 줄이 그 후보로 바뀐다. */
+@Composable
+private fun CandidateList(option: RouteOptionUiState, onSelect: (RouteTransport, Int) -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.route_option_candidates_caption, option.candidates.size),
+            style = MaterialTheme.typography.labelSmall.sized(11, 16),
+            color = AppColors.Monotone.Gray600
+        )
+        option.candidates.forEachIndexed { index, candidate ->
+            val selected = index == option.candidateIndex
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(if (selected) AppColors.MainGreen.Green200 else Color.White)
+                    .border(
+                        if (selected) 1.5.dp else 1.dp,
+                        if (selected) AppColors.MainGreen.Green700 else AppColors.Monotone.Gray200,
+                        shape
+                    )
+                    .clickable(role = Role.RadioButton) { onSelect(option.transport, index) }
+                    .semantics { this.selected = selected }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .testTag("route-option-candidate-${option.transport.name}-$index"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .background(if (selected) AppColors.MainGreen.Green700 else Color.White, CircleShape)
+                        .border(
+                            1.5.dp,
+                            if (selected) AppColors.MainGreen.Green700 else AppColors.Monotone.Gray300,
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) Box(Modifier.size(8.dp).background(Color.White, CircleShape))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.route_option_candidate_title, index + 1),
+                            style = MaterialTheme.typography.titleSmall.sized(13, 18),
+                            color = AppColors.Monotone.SoftBlack
+                        )
+                        Text(
+                            text = candidate.durationLabel,
+                            style = MaterialTheme.typography.titleSmall.sized(13, 18),
+                            color = AppColors.Monotone.SoftBlack
+                        )
+                        candidate.candidateTag?.let { CandidateTag(it, highlighted = index == 0) }
+                    }
+                    Text(
+                        text = summaryText(candidate),
+                        style = MaterialTheme.typography.labelSmall.sized(11, 16),
+                        color = AppColors.Monotone.Gray600
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val SUMMARY_ARROW = " → "
+
+/** 후보 목록 요약: 탄 노선(버스·지하철)만 굵게 한 줄로 잇는다. 도보와 시간은 아래 상세에서 본다. 노선 정보가 없으면 요약을 그대로 쓴다. */
+@Composable
+private fun summaryText(option: RouteOptionUiState): AnnotatedString {
+    val lines = option.summarySegments.filter { it.transit }
+    if (lines.isEmpty()) return AnnotatedString(option.summary)
+    return buildAnnotatedString {
+        lines.forEachIndexed { index, segment ->
+            if (index > 0) append(SUMMARY_ARROW)
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = AppColors.Monotone.SoftBlack)) {
+                append(segment.name)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CandidateTag(text: String, highlighted: Boolean) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .background(
+                if (highlighted) AppColors.MainGreen.Green700 else AppColors.SubYellow.Yellow500,
+                CircleShape
+            )
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelSmall.sized(10, 14),
+        color = if (highlighted) Color.White else AppColors.SubYellow.Yellow900
+    )
+}
+
 @Composable
 private fun StepDetailCard(
     title: String,
     totalLabel: String?,
     steps: List<RouteStepUiState>,
     footnote: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -776,6 +904,7 @@ private fun StepDetailCard(
             .padding(AppDimens.Spacing16),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        header?.invoke()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,

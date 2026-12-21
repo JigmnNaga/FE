@@ -45,8 +45,21 @@ data class RouteOptionUiState(
     val startName: String? = null,
     val destinationName: String? = null,
     /** 서버가 알려 준 대표 경로의 좌표. 지도에 경로선으로 그린다. 없으면 선을 그리지 않는다. */
-    val path: List<com.jigmnnaga.domain.model.TravelCoordinate> = emptyList()
+    val path: List<com.jigmnnaga.domain.model.TravelCoordinate> = emptyList(),
+    /**
+     * 같은 이동수단의 경로 후보(소요 시간 짧은 순). 후보가 둘 이상일 때만 채워지고, 이 줄의 나머지 값은 [candidateIndex]번 후보의 값이다.
+     * 후보 안의 [candidates]는 비어 있다.
+     */
+    val candidates: List<RouteOptionUiState> = emptyList(),
+    /** 지금 고른 후보의 순서(0부터). */
+    val candidateIndex: Int = 0,
+    /** 후보 목록에서 이 후보 옆에 붙이는 설명("가장 빠름", "버스+지하철", "환승 1회"). */
+    val candidateTag: String? = null,
+    /** [summary]를 구간별로 나눈 것. 후보 목록에서는 이 중 버스·지하철([RouteSummarySegment.transit])만 노선 이름으로 이어서 굵게 보인다. 비어 있으면 [summary]를 그대로 쓴다. */
+    val summarySegments: List<RouteSummarySegment> = emptyList()
 )
+
+data class RouteSummarySegment(val name: String, val duration: String, val transit: Boolean)
 
 enum class RouteMemberStatus { NOT_STARTED, MOVING, ARRIVED }
 
@@ -454,6 +467,23 @@ data class RouteUiState(
         } else {
             this
         }
+    }
+
+    /**
+     * 같은 이동수단의 후보 중 [index]번을 고른다. 그 이동수단도 함께 고르며, 줄의 소요 시간·구간·지도 경로선은 고른 후보의 것으로 바뀐다.
+     * 후보가 없거나 순서가 범위 밖이면 무시한다.
+     */
+    fun selectCandidate(transport: RouteTransport, index: Int): RouteUiState {
+        val option = options.firstOrNull { it.transport == transport }
+        val candidate = option?.candidates?.getOrNull(index)
+        if (stage != RouteStage.SELECT || option == null || candidate == null) return this
+        val chosen = candidate.copy(candidates = option.candidates, candidateIndex = index)
+        return copy(
+            options = options.map { if (it.transport == transport) chosen else it },
+            selectedTransport = transport,
+            destinationEstimateTitle = chosen.estimateTitle ?: destinationEstimateTitle,
+            destinationEstimateNote = chosen.estimateNote ?: destinationEstimateNote
+        )
     }
 
     /** 줄 오른쪽 화살표를 누르면 상세를 펼치거나 접는다. 한 번에 하나만 펼친다. */

@@ -112,6 +112,7 @@ fun RouteRoute(
             onMyCardClick = viewModel::onMyCardClick,
             onSelectTransport = viewModel::onSelectTransport,
             onToggleOption = viewModel::onToggleOption,
+            onSelectCandidate = viewModel::onSelectCandidate,
             onStartMoving = viewModel::onStartMoving,
             onToggleMyRoute = viewModel::onToggleMyRoute,
             onArrive = viewModel::onArrive,

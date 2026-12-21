@@ -646,4 +646,29 @@ class RouteTravelViewModelTest {
         assertEquals(listOf("estimated:7"), travel.calls)
         assertEquals(RouteStage.MOVING, vm.uiState.value.stage)
     }
+
+
+    @Test
+    fun `고른 경로 후보의 소요 시간으로 이동수단을 저장한다`() {
+        val walk = TravelStep(TravelStepType.WALK, 5)
+        fun bus(duration: Int) = TravelOption(
+            mode = TravelMode.BUS,
+            durationMinutes = duration,
+            distanceMeters = 8000,
+            estimatedArrivalTime = "2026-11-20T16:50:00",
+            steps = listOf(walk, TravelStep(TravelStepType.BUS, duration - 10, "146"), walk)
+        )
+        travel.options = TravelResult.Success(sampleOptions.copy(options = listOf(bus(42), bus(35), bus(38))))
+        val vm = vm()
+        vm.pickStart()
+
+        vm.onSelectCandidate(RouteTransport.BUS, 1)
+        val row = vm.uiState.value.options.single { it.transport == RouteTransport.BUS }
+        assertEquals(listOf(35, 38, 42), row.candidates.map { it.durationMinutes })
+        assertEquals(38, vm.uiState.value.selectedOption?.durationMinutes)
+
+        vm.onStartMoving()
+        dispatcher.scheduler.runCurrent()
+        assertTrue(travel.calls.contains("mode:7:BUS:38"))
+    }
 }

@@ -252,6 +252,10 @@ class RouteViewModel(
 
     fun onToggleOption(transport: RouteTransport) = _uiState.update { it.toggleOptionExpanded(transport) }
 
+    /** 같은 이동수단의 경로 후보 중 [index]번을 고른다. */
+    fun onSelectCandidate(transport: RouteTransport, index: Int) =
+        _uiState.update { it.selectCandidate(transport, index) }
+
     /**
      * "지금 출발하기". 이동수단을 서버에 저장한 뒤 출발을 알리고, 둘 다 되면 약속 이동 단계로 넘어간다.
      * 이미 출발한 상태라는 응답은 출발한 것으로 본다. 저장소가 없으면 화면 안에서만 넘어간다.

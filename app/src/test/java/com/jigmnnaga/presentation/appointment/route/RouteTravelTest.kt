@@ -52,7 +52,7 @@ class RouteTravelTest {
         assertEquals(RouteTransport.BUS, option.transport)
         assertEquals("버스", option.title)
         assertEquals("35분", option.durationLabel)
-        assertEquals("도보 5분 → 버스 24분 → 도보 6분", option.summary)
+        assertEquals("도보 5분 → 146 버스 24분 → 도보 6분", option.summary)
         assertEquals(35, option.durationMinutes)
     }
 
@@ -61,9 +61,9 @@ class RouteTravelTest {
         val steps = options(bus).toRouteOptions("강남역", labels).single().steps
 
         assertEquals(listOf(RouteStepKind.WALK, RouteStepKind.BUS, RouteStepKind.WALK), steps.map { it.kind })
-        assertEquals(listOf("도보 5분", "버스 24분", "도보 6분"), steps.map { it.title })
+        assertEquals(listOf("도보 5분", "146 버스 24분", "도보 6분"), steps.map { it.title })
         assertEquals(
-            listOf("정류장까지 도보 이동", "버스 탑승", "도착지까지 도보 이동"),
+            listOf("정류장까지 도보 이동", "146 버스 탑승", "도착지까지 도보 이동"),
             steps.map { it.description }
         )
         assertEquals(
@@ -93,7 +93,8 @@ class RouteTravelTest {
         val steps = options(subway).toRouteOptions("집", labels).single().steps
 
         assertEquals("지하철역까지 도보 이동", steps[0].description)
-        assertEquals("지하철 탑승", steps[1].description)
+        assertEquals("2호선 탑승", steps[1].description)
+        assertEquals("2호선 20분", steps[1].title)
         assertEquals(RouteStepKind.SUBWAY, steps[1].kind)
     }
 
@@ -293,5 +294,114 @@ class RouteTravelTest {
         val start = RouteStartLocation("basic-1", RouteStartKind.BASIC, "집", null, 37.5, 127.0)
         assertTrue(selecting.copy(startLocation = start).canStart())
         assertFalse(selecting.copy(startLocation = start, actionStatus = RouteRequestStatus.LOADING).canStart())
+    }
+
+
+    private fun busCandidate(duration: Int, vararg steps: TravelStep) = TravelOption(
+        mode = TravelMode.BUS,
+        durationMinutes = duration,
+        distanceMeters = 8000,
+        estimatedArrivalTime = "2026-11-20T16:50:00",
+        steps = steps.toList()
+    )
+
+    private val walk5 = TravelStep(TravelStepType.WALK, 5)
+    private val bus146 = TravelStep(TravelStepType.BUS, 20, "146")
+    private val bus402 = TravelStep(TravelStepType.BUS, 15, "402")
+    private val subway2 = TravelStep(TravelStepType.SUBWAY, 18, "2호선")
+
+    @Test
+    fun `같은 이동수단의 후보가 여럿이면 한 줄로 묶고 짧은 순으로 후보를 만든다`() {
+        val result = options(
+            busCandidate(42, walk5, bus146, walk5),
+            busCandidate(35, walk5, bus146, walk5),
+            busCandidate(38, walk5, bus146, subway2, walk5)
+        ).toRouteOptions("강남역", labels)
+
+        val row = result.single()
+        assertEquals(RouteTransport.BUS, row.transport)
+        assertEquals(3, row.candidates.size)
+        assertEquals(listOf(35, 38, 42), row.candidates.map { it.durationMinutes })
+        assertEquals(0, row.candidateIndex)
+        assertEquals("35분", row.durationLabel)
+        assertTrue(row.candidates.all { it.candidates.isEmpty() })
+    }
+
+    @Test
+    fun `후보 설명은 가장 빠름 버스+지하철 환승 횟수 순으로 붙는다`() {
+        val row = options(
+            busCandidate(35, walk5, bus146, walk5),
+            busCandidate(38, walk5, bus146, subway2, walk5),
+            busCandidate(42, walk5, bus146, bus402, walk5)
+        ).toRouteOptions("강남역", labels).single()
+
+        assertEquals(listOf("가장 빠름", "버스+지하철", "환승 1회"), row.candidates.map { it.candidateTag })
+    }
+
+    @Test
+    fun `후보가 하나뿐이면 후보 목록과 설명 없이 기존과 같다`() {
+        val row = options(bus).toRouteOptions("강남역", labels).single()
+
+        assertTrue(row.candidates.isEmpty())
+        assertEquals(0, row.candidateIndex)
+        assertNull(row.candidateTag)
+    }
+
+    @Test
+    fun `이동수단이 다르면 각각 한 줄이고 후보가 있는 줄만 후보를 가진다`() {
+        val taxi = TravelOption(
+            mode = TravelMode.TAXI,
+            durationMinutes = 22,
+            distanceMeters = 9000,
+            estimatedArrivalTime = "2026-11-20T16:37:00",
+            steps = listOf(TravelStep(TravelStepType.TAXI, 22))
+        )
+        val result = options(
+            busCandidate(35, walk5, bus146, walk5),
+            taxi,
+            busCandidate(40, walk5, bus146, walk5)
+        ).toRouteOptions("강남역", labels)
+
+        assertEquals(2, result.size)
+        assertEquals(2, result.first { it.transport == RouteTransport.BUS }.candidates.size)
+        assertTrue(result.first { it.transport == RouteTransport.TAXI }.candidates.isEmpty())
+    }
+
+    @Test
+    fun `노선 이름이 없으면 버스와 지하철은 이름 없이 보여 준다`() {
+        val noName = TravelOption(
+            TravelMode.SUBWAY, 32, 9000, "2026-11-20T16:47:00",
+            steps = listOf(
+                TravelStep(TravelStepType.WALK, 6),
+                TravelStep(TravelStepType.BUS, 10),
+                TravelStep(TravelStepType.SUBWAY, 20),
+                TravelStep(TravelStepType.WALK, 6)
+            )
+        )
+        val option = options(noName).toRouteOptions("집", labels).single()
+
+        assertEquals("도보 6분 → 버스 10분 → 지하철 20분 → 도보 6분", option.summary)
+        assertEquals("버스 탑승", option.steps[1].description)
+        assertEquals("지하철 탑승", option.steps[2].description)
+    }
+
+    @Test
+    fun `요약은 구간 이름과 시간을 나눠 이름만 굵게 표시할 수 있게 한다`() {
+        val option = TravelOption(
+            TravelMode.SUBWAY, 40, 9000, "2026-11-20T16:47:00",
+            steps = listOf(
+                TravelStep(TravelStepType.BUS, 33, "60"),
+                TravelStep(TravelStepType.WALK, 4),
+                TravelStep(TravelStepType.SUBWAY, 11, "경강선")
+            )
+        )
+        val row = options(option).toRouteOptions("집", labels).single()
+
+        assertEquals(
+            listOf("60 버스" to "33분", "도보" to "4분", "경강선" to "11분"),
+            row.summarySegments.map { it.name to it.duration }
+        )
+        assertEquals(listOf(true, false, true), row.summarySegments.map { it.transit })
+        assertEquals(row.summary, row.summarySegments.joinToString(" → ") { "${it.name} ${it.duration}" })
     }
 }
