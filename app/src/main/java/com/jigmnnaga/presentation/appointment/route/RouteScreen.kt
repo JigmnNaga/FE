@@ -38,11 +38,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -842,11 +846,28 @@ private fun CandidateList(option: RouteOptionUiState, onSelect: (RouteTransport,
                         candidate.candidateTag?.let { CandidateTag(it, highlighted = index == 0) }
                     }
                     Text(
-                        text = candidate.summary,
+                        text = summaryText(candidate),
                         style = MaterialTheme.typography.labelSmall.sized(11, 16),
                         color = AppColors.Monotone.Gray600
                     )
                 }
+            }
+        }
+    }
+}
+
+private const val SUMMARY_ARROW = " → "
+
+/** 후보 목록 요약: 탄 노선(버스·지하철)만 굵게 한 줄로 잇는다. 도보와 시간은 아래 상세에서 본다. 노선 정보가 없으면 요약을 그대로 쓴다. */
+@Composable
+private fun summaryText(option: RouteOptionUiState): AnnotatedString {
+    val lines = option.summarySegments.filter { it.transit }
+    if (lines.isEmpty()) return AnnotatedString(option.summary)
+    return buildAnnotatedString {
+        lines.forEachIndexed { index, segment ->
+            if (index > 0) append(SUMMARY_ARROW)
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = AppColors.Monotone.SoftBlack)) {
+                append(segment.name)
             }
         }
     }

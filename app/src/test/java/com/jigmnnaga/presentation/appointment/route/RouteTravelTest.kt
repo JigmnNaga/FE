@@ -384,4 +384,24 @@ class RouteTravelTest {
         assertEquals("버스 탑승", option.steps[1].description)
         assertEquals("지하철 탑승", option.steps[2].description)
     }
+
+    @Test
+    fun `요약은 구간 이름과 시간을 나눠 이름만 굵게 표시할 수 있게 한다`() {
+        val option = TravelOption(
+            TravelMode.SUBWAY, 40, 9000, "2026-11-20T16:47:00",
+            steps = listOf(
+                TravelStep(TravelStepType.BUS, 33, "60"),
+                TravelStep(TravelStepType.WALK, 4),
+                TravelStep(TravelStepType.SUBWAY, 11, "경강선")
+            )
+        )
+        val row = options(option).toRouteOptions("집", labels).single()
+
+        assertEquals(
+            listOf("60 버스" to "33분", "도보" to "4분", "경강선" to "11분"),
+            row.summarySegments.map { it.name to it.duration }
+        )
+        assertEquals(listOf(true, false, true), row.summarySegments.map { it.transit })
+        assertEquals(row.summary, row.summarySegments.joinToString(" → ") { "${it.name} ${it.duration}" })
+    }
 }

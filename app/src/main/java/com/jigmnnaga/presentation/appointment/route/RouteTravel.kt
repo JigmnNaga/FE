@@ -231,6 +231,18 @@ private fun TravelOption.toRouteOption(
         steps.isEmpty() -> labels.durationMinutes.format(durationMinutes)
         else -> steps.joinToString(labels.summaryArrow) { it.label(labels) }
     }
+    val summarySegments = if (mode == TravelMode.TAXI) {
+        emptyList()
+    } else {
+        steps.map { step ->
+            val duration = labels.durationMinutes.format(step.minutes)
+            RouteSummarySegment(
+                step.label(labels).removeSuffix(duration).trimEnd(),
+                duration,
+                step.type == TravelStepType.BUS || step.type == TravelStepType.SUBWAY
+            )
+        }
+    }
     val recommendedStart = appointmentMillis?.minus(RouteTime.minutesToMillis(durationMinutes))
     val gap = if (appointmentMillis != null && arrivalMillis != null) {
         RouteTime.minutesBetween(arrivalMillis, appointmentMillis)
@@ -242,6 +254,7 @@ private fun TravelOption.toRouteOption(
         title = labels.transportName(mode),
         durationLabel = labels.durationMinutes.format(durationMinutes),
         summary = summary,
+        summarySegments = summarySegments,
         steps = buildRouteSteps(
             steps, mode, durationMinutes, startMillis, startName, destinationName, labels, moving = false
         ),
