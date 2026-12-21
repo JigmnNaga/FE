@@ -70,8 +70,31 @@ data class RouteMemberUiState(
     /** 서버가 알려 준 도착까지 남은 분. 아직 받지 못했거나 도착했으면 null이다. 내 카드는 [RouteMovingUiState.remainingMinutes]를 쓴다. */
     val remainingMinutes: Int? = null,
     /** 도착한 시각. 도착하지 않았거나 시각을 받지 못했으면 null이다. 도착 시각 수정에서 지금 기록으로 보여 준다. */
-    val arrivedAtMillis: Long? = null
-)
+    val arrivedAtMillis: Long? = null,
+    /** 이 멤버의 마지막 위치를 서버가 받은 시각. 위치를 받은 적이 없거나 시각을 모르면 null이다. */
+    val locationUpdatedAtMillis: Long? = null,
+    /** 마지막 위치가 이만큼(분) 오래됐다. [StaleLocationMinutes]분 미만이거나 시각을 모르면 null이다. 일정 간격으로 다시 계산한다. */
+    val staleMinutes: Int? = null
+) {
+    /** 이동 중인데 마지막 위치가 오래됐다. 지도 마커와 카드를 "N분 전 위치"로 보여 준다. */
+    val hasStaleLocation: Boolean get() = status == RouteMemberStatus.MOVING && staleMinutes != null
+
+    /** 마지막 위치가 너무 오래돼 서버도 더는 보관하지 않는 시간이 지났다. 지도에서 마커를 뺀다. */
+    val isLocationExpired: Boolean get() = (staleMinutes ?: 0) >= LocationKeepMinutes
+}
+
+/** 마지막 위치가 이 분 수 이상 지나면 "N분 전 위치"로 보여 준다. */
+internal const val StaleLocationMinutes = 3
+
+/** 서버가 위치를 보관하는 시간(분). 이 시간이 지나면 지도에서 마커를 보여 주지 않는다. */
+internal const val LocationKeepMinutes = 120
+
+/** [updatedAtMillis] 이후 [nowMillis]까지 지난 분. [StaleLocationMinutes]분 미만이거나 시각을 모르면 null이다. */
+internal fun staleMinutesOf(updatedAtMillis: Long?, nowMillis: Long): Int? {
+    val updated = updatedAtMillis ?: return null
+    val minutes = RouteTime.minutesBetween(updated, nowMillis)
+    return if (minutes >= StaleLocationMinutes) minutes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else null
+}
 
 /** 약속 이동 단계(ROU-001-03)에서만 쓰는 값. */
 data class RouteMovingUiState(

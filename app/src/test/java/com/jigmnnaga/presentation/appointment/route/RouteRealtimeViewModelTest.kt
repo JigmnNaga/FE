@@ -882,4 +882,119 @@ class RouteRealtimeViewModelTest {
 
         assertNull(vm.friend("2").latitude)
     }
+
+    // ---- 오래된 위치("N분 전 위치") ----
+
+    private fun snapshotAt(memberId: Long, updatedAt: String) = MemberLocationSnapshot(
+        MemberLocationUpdate(memberId, 36.0, 126.0, MemberDepartureStatus.DEPARTED, updatedAt)
+    )
+
+    private fun staleVm(updatedAt: String) = vm(
+        RouteSampleData.overview,
+        FakeTravel(TravelResult.Success(listOf(snapshotAt(2L, updatedAt))))
+    )
+
+    @Test
+    fun `입장 시 받은 위치가 3분 이상 지났으면 지난 분을 담고 오래된 위치로 본다`() {
+        val vm = staleVm("2026-11-20T16:03:00")
+
+        val friend = vm.friend("2")
+        assertEquals(12, friend.staleMinutes)
+        assertEquals(RouteTime.parseServer("2026-11-20T16:03:00"), friend.locationUpdatedAtMillis)
+        assertTrue(friend.hasStaleLocation)
+    }
+
+    @Test
+    fun `입장 시 받은 위치가 3분이 안 됐으면 오래된 위치로 보지 않고 3분부터 본다`() {
+        assertNull(staleVm("2026-11-20T16:13:00").friend("2").staleMinutes)
+        assertEquals(3, staleVm("2026-11-20T16:12:00").friend("2").staleMinutes)
+    }
+
+    @Test
+    fun `위치를 받은 시각을 모르면 오래된 위치로 보지 않는다`() {
+        val vm = vm(
+            RouteSampleData.overview,
+            FakeTravel(
+                TravelResult.Success(
+                    listOf(MemberLocationSnapshot(MemberLocationUpdate(2L, 36.0, 126.0, MemberDepartureStatus.DEPARTED, null)))
+                )
+            )
+        )
+
+        assertNull(vm.friend("2").locationUpdatedAtMillis)
+        assertNull(vm.friend("2").staleMinutes)
+        assertFalse(vm.friend("2").hasStaleLocation)
+    }
+
+    @Test
+    fun `시간이 흐르면 지난 분이 저절로 다시 계산된다`() {
+        val vm = staleVm("2026-11-20T16:14:00")
+        assertNull(vm.friend("2").staleMinutes)
+
+        now = RouteTime.parseServer("2026-11-20T16:20:00")!!
+        dispatcher.scheduler.advanceTimeBy(30_001L)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(6, vm.friend("2").staleMinutes)
+    }
+
+    @Test
+    fun `새 위치를 받으면 오래된 위치 표시를 지우고 받은 시각을 지금으로 바꾼다`() {
+        val vm = staleVm("2026-11-20T16:03:00")
+        assertEquals(12, vm.friend("2").staleMinutes)
+
+        realtime.locations.tryEmit(location(2L, MemberDepartureStatus.DEPARTED))
+        dispatcher.scheduler.runCurrent()
+
+        val friend = vm.friend("2")
+        assertNull(friend.staleMinutes)
+        assertEquals(now, friend.locationUpdatedAtMillis)
+        assertFalse(friend.hasStaleLocation)
+    }
+
+    @Test
+    fun `서버가 보낸 위치 시각이 오래됐어도 실시간으로 방금 받은 위치는 오래된 위치로 보지 않는다`() {
+        val vm = vm(RouteSampleData.overview)
+
+        realtime.locations.tryEmit(
+            MemberLocationUpdate(2L, 37.5, 127.0, MemberDepartureStatus.DEPARTED, "2026-11-20T15:00:00")
+        )
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("2").staleMinutes)
+        assertEquals(now, vm.friend("2").locationUpdatedAtMillis)
+    }
+
+    @Test
+    fun `도착한 친구는 위치가 오래돼도 오래된 위치로 보지 않는다`() {
+        val vm = staleVm("2026-11-20T16:03:00")
+
+        realtime.arrivals.tryEmit(MemberArrival(2L, "2026-11-20T16:10:00"))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(RouteMemberStatus.ARRIVED, vm.friend("2").status)
+        assertFalse(vm.friend("2").hasStaleLocation)
+    }
+
+    @Test
+    fun `친구의 위치 공유가 끝나 마커를 내리면 지난 분도 함께 지운다`() {
+        val vm = staleVm("2026-11-20T16:03:00")
+
+        realtime.ends.tryEmit(LocationShareEnd(2L, LocationShareEndReason.SETTING_DISABLED))
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.friend("2").latitude)
+        assertNull(vm.friend("2").locationUpdatedAtMillis)
+        assertNull(vm.friend("2").staleMinutes)
+    }
+
+    @Test
+    fun `약속 정보가 바뀌어도 받아 둔 위치의 지난 분은 지키고 내 카드는 건드리지 않는다`() {
+        val vm = staleVm("2026-11-20T16:03:00")
+
+        vm.onAppointmentInfoChanged(RouteSampleData.overview)
+
+        assertEquals(12, vm.friend("2").staleMinutes)
+        assertNull(vm.uiState.value.members.first { it.isMe }.staleMinutes)
+    }
 }
