@@ -31,6 +31,7 @@ private fun NotificationType.toActivityType(): ActivityNotificationType = when (
     NotificationType.DEPARTURE_INPUT_REQUESTED -> ActivityNotificationType.DEPARTED
     NotificationType.ATTENDANCE_REQUESTED -> ActivityNotificationType.ARRIVED
     NotificationType.APPOINTMENT_CONFIRMED -> ActivityNotificationType.JOINED
+    in NotificationType.ArrivalApprovalTypes -> ActivityNotificationType.ARRIVED
     else -> ActivityNotificationType.REMINDER
 }
 
