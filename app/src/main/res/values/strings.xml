@@ -668,6 +668,9 @@
     <string name="route_step_start">출발</string>
     <string name="route_step_arrival">도착</string>
     <string name="route_option_detail_title">%1$s 이동 경로</string>
+    <string name="route_option_candidates_caption">경로 후보 %1$d개 · 소요 시간 짧은 순</string>
+    <string name="route_option_candidate_title">경로 %1$d</string>
+    <string name="route_option_candidate_detail_title">경로 %1$d · 이동 경로</string>
     <string name="route_expand_description">%1$s 경로 상세 펼치기</string>
     <string name="route_collapse_description">%1$s 경로 상세 접기</string>
     <string name="route_my_card_description">%1$s 이동 경로 설정</string>

@@ -46,7 +46,7 @@ class TravelRepositoryImpl @Inject constructor(
         latitude: Double,
         longitude: Double
     ) = request(
-        call = { auth -> api.getTravelOptions(auth, appointmentId, latitude, longitude) },
+        call = { auth -> api.getTravelOptions(auth, appointmentId, latitude, longitude, includeAlternatives = true) },
         onSuccess = { response ->
             response.body()?.data?.toDomain()
                 ?.let { TravelResult.Success(it) }

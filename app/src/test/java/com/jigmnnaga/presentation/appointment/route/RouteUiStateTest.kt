@@ -241,4 +241,45 @@ class RouteUiStateTest {
         assertNull(overview.meetingDate)
         assertTrue(overview.departureOpen)
     }
+
+
+    private fun withCandidates(): RouteUiState {
+        val bus = selecting.options.first { it.transport == RouteTransport.BUS }
+        val candidates = listOf(
+            bus.copy(durationMinutes = 35, durationLabel = "35분", candidateTag = "가장 빠름"),
+            bus.copy(durationMinutes = 38, durationLabel = "38분", candidateTag = "버스+지하철"),
+            bus.copy(durationMinutes = 42, durationLabel = "42분", candidateTag = "환승 1회")
+        )
+        val row = candidates.first().copy(candidates = candidates, candidateIndex = 0)
+        return selecting.copy(options = selecting.options.map { if (it.transport == RouteTransport.BUS) row else it })
+    }
+
+    @Test
+    fun selectCandidateReplacesRowWithChosenCandidateAndSelectsTransport() {
+        val chosen = withCandidates().selectCandidate(RouteTransport.BUS, 1)
+
+        val row = chosen.options.first { it.transport == RouteTransport.BUS }
+        assertEquals(1, row.candidateIndex)
+        assertEquals(38, row.durationMinutes)
+        assertEquals(3, row.candidates.size)
+        assertEquals(RouteTransport.BUS, chosen.selectedTransport)
+        assertEquals(38, chosen.selectedOption?.durationMinutes)
+    }
+
+    @Test
+    fun selectCandidateCanGoBackToFirstCandidate() {
+        val back = withCandidates().selectCandidate(RouteTransport.BUS, 2).selectCandidate(RouteTransport.BUS, 0)
+
+        assertEquals(0, back.selectedOption?.candidateIndex)
+        assertEquals(35, back.selectedOption?.durationMinutes)
+    }
+
+    @Test
+    fun selectCandidateIgnoresBadIndexMissingCandidatesAndOtherStages() {
+        val state = withCandidates()
+        assertSame(state, state.selectCandidate(RouteTransport.BUS, 3))
+        assertSame(state, state.selectCandidate(RouteTransport.BUS, -1))
+        assertSame(state, state.selectCandidate(RouteTransport.SUBWAY, 0))
+        assertSame(overview, overview.selectCandidate(RouteTransport.BUS, 0))
+    }
 }

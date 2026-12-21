@@ -35,7 +35,9 @@ interface TravelApi {
         @Header("Authorization") authorization: String?,
         @Path("appointmentId") appointmentId: Long,
         @Query("latitude") latitude: Double,
-        @Query("longitude") longitude: Double
+        @Query("longitude") longitude: Double,
+        /** true이면 버스·지하철을 각각 최대 3개 후보로 받는다. 생략하면 이동수단마다 대표 경로 하나만 온다. */
+        @Query("includeAlternatives") includeAlternatives: Boolean
     ): Response<ApiResponse<TravelOptionsDto>>
 
     /** 미리 등록한 내 출발 위치에서 약속 장소까지 이동수단별 경로를 조회한다. 출발한 뒤에도 쓸 수 있다. */

@@ -294,4 +294,75 @@ class RouteTravelTest {
         assertTrue(selecting.copy(startLocation = start).canStart())
         assertFalse(selecting.copy(startLocation = start, actionStatus = RouteRequestStatus.LOADING).canStart())
     }
+
+
+    private fun busCandidate(duration: Int, vararg steps: TravelStep) = TravelOption(
+        mode = TravelMode.BUS,
+        durationMinutes = duration,
+        distanceMeters = 8000,
+        estimatedArrivalTime = "2026-11-20T16:50:00",
+        steps = steps.toList()
+    )
+
+    private val walk5 = TravelStep(TravelStepType.WALK, 5)
+    private val bus146 = TravelStep(TravelStepType.BUS, 20, "146")
+    private val bus402 = TravelStep(TravelStepType.BUS, 15, "402")
+    private val subway2 = TravelStep(TravelStepType.SUBWAY, 18, "2호선")
+
+    @Test
+    fun `같은 이동수단의 후보가 여럿이면 한 줄로 묶고 짧은 순으로 후보를 만든다`() {
+        val result = options(
+            busCandidate(42, walk5, bus146, walk5),
+            busCandidate(35, walk5, bus146, walk5),
+            busCandidate(38, walk5, bus146, subway2, walk5)
+        ).toRouteOptions("강남역", labels)
+
+        val row = result.single()
+        assertEquals(RouteTransport.BUS, row.transport)
+        assertEquals(3, row.candidates.size)
+        assertEquals(listOf(35, 38, 42), row.candidates.map { it.durationMinutes })
+        assertEquals(0, row.candidateIndex)
+        assertEquals("35분", row.durationLabel)
+        assertTrue(row.candidates.all { it.candidates.isEmpty() })
+    }
+
+    @Test
+    fun `후보 설명은 가장 빠름 버스+지하철 환승 횟수 순으로 붙는다`() {
+        val row = options(
+            busCandidate(35, walk5, bus146, walk5),
+            busCandidate(38, walk5, bus146, subway2, walk5),
+            busCandidate(42, walk5, bus146, bus402, walk5)
+        ).toRouteOptions("강남역", labels).single()
+
+        assertEquals(listOf("가장 빠름", "버스+지하철", "환승 1회"), row.candidates.map { it.candidateTag })
+    }
+
+    @Test
+    fun `후보가 하나뿐이면 후보 목록과 설명 없이 기존과 같다`() {
+        val row = options(bus).toRouteOptions("강남역", labels).single()
+
+        assertTrue(row.candidates.isEmpty())
+        assertEquals(0, row.candidateIndex)
+        assertNull(row.candidateTag)
+    }
+
+    @Test
+    fun `이동수단이 다르면 각각 한 줄이고 후보가 있는 줄만 후보를 가진다`() {
+        val taxi = TravelOption(
+            mode = TravelMode.TAXI,
+            durationMinutes = 22,
+            distanceMeters = 9000,
+            estimatedArrivalTime = "2026-11-20T16:37:00",
+            steps = listOf(TravelStep(TravelStepType.TAXI, 22))
+        )
+        val result = options(
+            busCandidate(35, walk5, bus146, walk5),
+            taxi,
+            busCandidate(40, walk5, bus146, walk5)
+        ).toRouteOptions("강남역", labels)
+
+        assertEquals(2, result.size)
+        assertEquals(2, result.first { it.transport == RouteTransport.BUS }.candidates.size)
+        assertTrue(result.first { it.transport == RouteTransport.TAXI }.candidates.isEmpty())
+    }
 }
