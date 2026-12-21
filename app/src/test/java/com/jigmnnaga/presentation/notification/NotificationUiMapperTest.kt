@@ -104,4 +104,17 @@ class NotificationUiMapperTest {
         assertNull(parseServerDateTime("not a date"))
         assertNull(parseServerDateTime("2026-13-45T99:00:00"))
     }
+
+    @Test
+    fun `도착 승인 알림은 도착 아이콘으로 보이고 약속 이름을 꺼낸다`() {
+        NotificationType.ArrivalApprovalTypes.forEach { type ->
+            val item = notification(
+                type = type,
+                title = "태양님이 도착했다고 알렸어요",
+                body = "'금요일 저녁 모임'에서 도착 시각을 확인해 주세요."
+            ).toActivityItem(now)
+            assertEquals(type.name, ActivityNotificationType.ARRIVED, item.type)
+            assertEquals("금요일 저녁 모임", item.appointmentName)
+        }
+    }
 }

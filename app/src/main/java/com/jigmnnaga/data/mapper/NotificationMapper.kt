@@ -16,18 +16,13 @@ internal fun NotificationPageDto.toDomain(): NotificationPage = NotificationPage
 
 internal fun NotificationDto.toDomain(): AppNotification = AppNotification(
     id = notificationId,
-    type = type.toNotificationType(),
+    type = NotificationType.from(type),
     title = title,
     body = body,
     appointmentId = appointmentId,
     read = read,
     createdAtMillis = createdAt?.let(::parseServerDateTime)
 )
-
-private fun String?.toNotificationType(): NotificationType {
-    val name = this?.uppercase() ?: return NotificationType.OTHER
-    return NotificationType.values().firstOrNull { it.name == name } ?: NotificationType.OTHER
-}
 
 /**
  * 서버의 `2026-11-14T13:20:15.123456` 형식을 기기 시간대 기준 epoch 밀리초로 바꾼다.

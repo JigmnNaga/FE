@@ -44,7 +44,14 @@ internal fun NotificationType.toNotificationTarget(): NotificationTarget = when 
     NotificationType.DEPARTURE_START_TIME_REMINDER,
     NotificationType.DEPARTED,
     NotificationType.LATE_EXPECTED,
-    NotificationType.ARRIVED -> NotificationTarget.ROOM_MAP_STATUS
+    NotificationType.ARRIVED,
+    NotificationType.ARRIVAL_APPROVAL_REQUESTED,
+    NotificationType.ARRIVAL_APPROVED,
+    NotificationType.ARRIVAL_REJECTED,
+    NotificationType.ARRIVAL_APPROVAL_CANCELLED,
+    NotificationType.CORRECTION_REQUESTED,
+    NotificationType.CORRECTION_APPROVED,
+    NotificationType.CORRECTION_REJECTED -> NotificationTarget.ROOM_MAP_STATUS
 
     NotificationType.RESPONSE_DEADLINE_CLOSED -> NotificationTarget.HOST_CONFIRMATION
 
@@ -60,6 +67,17 @@ internal fun NotificationType.toNotificationTarget(): NotificationTarget = when 
     NotificationType.HOST_DELEGATED,
     NotificationType.OTHER -> NotificationTarget.ROOM
 }
+
+/**
+ * 푸시 알림을 눌러 약속방으로 들어갈 때 열 탭. 출발·도착·도착 승인처럼 지도·현황 탭에서 처리하는 알림이면 지도·현황 탭,
+ * 채팅 메시지를 포함한 나머지는 채팅 탭이다. [type]은 FCM data의 `type` 문자열이다.
+ */
+internal fun pushRoomTab(type: String?): AppointmentRoomInitialTab =
+    if (NotificationType.from(type).toNotificationTarget() == NotificationTarget.ROOM_MAP_STATUS) {
+        AppointmentRoomInitialTab.MAP_STATUS
+    } else {
+        AppointmentRoomInitialTab.CHAT
+    }
 
 /** [appointmentId] 약속의 이 화면으로 가는 목적지. [NotificationTarget.NONE]은 호출하지 않는다. */
 internal fun NotificationTarget.toDestination(appointmentId: Long): Any = when (this) {
