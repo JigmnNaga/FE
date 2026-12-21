@@ -32,6 +32,12 @@ object PushNotificationHelper {
     const val EXTRA_APPOINTMENT_ID = "appointmentId"
 
     /**
+     * 알림 클릭 시 MainActivity에 전달하는 알림 종류 extra 키. FCM data의 `type`과 같은 키라,
+     * 백그라운드에서 FCM이 직접 띄운 알림을 눌러도 같은 값이 들어온다.
+     */
+    const val EXTRA_TYPE = "type"
+
+    /**
      * 앱에서 사용할 알림 채널을 등록한다.
      * Android 8.0(API 26) 미만에서는 채널 개념이 없으므로 호출해도 무해하다.
      * 이미 존재하는 채널은 중요도가 변경되지 않으므로 멱등적으로 호출 가능하다.
@@ -103,13 +109,37 @@ object PushNotificationHelper {
         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         .build()
 
+    /**
+     * 약속 관련 푸시 알림(도착 승인 등)을 빌드한다. 누르면 [type]에 맞는 약속방 탭으로 들어간다.
+     *
+     * @param type FCM data의 `type`. 앱이 열릴 때 어느 탭으로 갈지 정한다.
+     */
+    fun buildAppointmentNotification(
+        context: Context,
+        title: String,
+        body: String,
+        appointmentId: Long,
+        type: String,
+        notificationId: Int
+    ): Notification = NotificationCompat.Builder(context, CHANNEL_ID_GENERAL)
+        .setSmallIcon(R.drawable.ic_push_notification)
+        .setContentTitle(title)
+        .setContentText(body)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        .setAutoCancel(true)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setContentIntent(buildChatPendingIntent(context, appointmentId, notificationId, type))
+        .build()
+
     private fun buildChatPendingIntent(
         context: Context,
         appointmentId: Long,
-        requestCode: Int
+        requestCode: Int,
+        type: String? = null
     ): PendingIntent {
         val intent = Intent(context, Class.forName("com.jigmnnaga.MainActivity")).apply {
             putExtra(EXTRA_APPOINTMENT_ID, appointmentId.toString())
+            type?.let { putExtra(EXTRA_TYPE, it) }
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(

@@ -5,6 +5,7 @@ import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.jigmnnaga.di.FcmTokenEntryPoint
+import com.jigmnnaga.domain.model.NotificationType
 import com.jigmnnaga.domain.repository.DeviceRepository
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.EntryPointAccessors
@@ -21,6 +22,7 @@ private const val TAG = "JigmnnagaFCM"
 private const val DATA_TYPE = "type"
 private const val DATA_APPOINTMENT_ID = "appointmentId"
 private const val DATA_MESSAGE_ID = "messageId"
+private const val DATA_APPROVAL_ID = "approvalId"
 private const val TYPE_CHAT_MESSAGE = "CHAT_MESSAGE"
 
 @AndroidEntryPoint
@@ -61,6 +63,10 @@ class JigmnnagaMessagingService : FirebaseMessagingService() {
         val data = message.data
         val type = data[DATA_TYPE] ?: return
 
+        if (NotificationType.from(type) in NotificationType.ArrivalApprovalTypes) {
+            showArrivalApprovalNotification(message, type)
+            return
+        }
         if (type != TYPE_CHAT_MESSAGE) return
 
         val appointmentId = data[DATA_APPOINTMENT_ID]?.toLongOrNull() ?: return
@@ -84,5 +90,27 @@ class JigmnnagaMessagingService : FirebaseMessagingService() {
 
         val manager = getSystemService(NotificationManager::class.java)
         manager?.notify(notificationId, notification)
+    }
+
+    /**
+     * 포그라운드에서 받은 도착 승인 알림(요청·승인·거절·취소, 도착 시각 수정)을 시스템 알림으로 띄운다.
+     * 누르면 해당 약속방의 지도·현황 탭으로 들어간다. 같은 요청의 같은 종류 알림은 하나로 갱신한다.
+     */
+    private fun showArrivalApprovalNotification(message: RemoteMessage, type: String) {
+        val data = message.data
+        val appointmentId = data[DATA_APPOINTMENT_ID]?.toLongOrNull() ?: return
+        val title = message.notification?.title ?: data["title"] ?: return
+        val body = message.notification?.body ?: data["body"] ?: return
+        val notificationId = (type + (data[DATA_APPROVAL_ID] ?: message.messageId ?: body)).hashCode()
+
+        val notification = PushNotificationHelper.buildAppointmentNotification(
+            context = applicationContext,
+            title = title,
+            body = body,
+            appointmentId = appointmentId,
+            type = type,
+            notificationId = notificationId
+        )
+        getSystemService(NotificationManager::class.java)?.notify(notificationId, notification)
     }
 }

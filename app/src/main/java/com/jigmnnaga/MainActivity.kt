@@ -43,6 +43,8 @@ import com.jigmnnaga.presentation.common.login.terms.PrivacyPolicyScreen
 import com.jigmnnaga.presentation.common.login.terms.TermsOfServiceRoute
 import com.jigmnnaga.presentation.common.login.terms.TermsOfServiceScreen
 import com.jigmnnaga.presentation.common.splash.SplashRoute
+import com.jigmnnaga.presentation.appointment.AppointmentRoomInitialTab
+import com.jigmnnaga.presentation.notification.pushRoomTab
 
 class MainActivity : ComponentActivity() {
 
@@ -55,10 +57,14 @@ class MainActivity : ComponentActivity() {
     /** 채팅 푸시 알림 클릭으로 앱이 열렸을 때 꺼낸 약속 ID. 화면 이동을 마치면 비운다. */
     private var pendingChatAppointmentId by mutableStateOf<Long?>(null)
 
+    /** 푸시 알림 클릭으로 앱이 열렸을 때 들어갈 약속방 탭. 도착 승인 알림이면 지도·현황 탭이다. */
+    private var pendingPushRoomTab = AppointmentRoomInitialTab.CHAT
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingInviteCode = extractInviteCode(intent)
         pendingChatAppointmentId = extractChatAppointmentId(intent)
+        pendingPushRoomTab = pushRoomTab(intent?.getStringExtra(PushNotificationHelper.EXTRA_TYPE))
         requestNotificationPermissionIfNeeded()
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.light(
@@ -82,7 +88,7 @@ class MainActivity : ComponentActivity() {
                         val chatAppointmentId = pendingChatAppointmentId
                         LaunchedEffect(chatAppointmentId) {
                             if (chatAppointmentId != null) {
-                                navigator.navigate(AppointmentRoomDestination(chatAppointmentId))
+                                navigator.navigate(AppointmentRoomDestination(chatAppointmentId, pendingPushRoomTab))
                                 pendingChatAppointmentId = null
                             }
                         }
@@ -161,7 +167,10 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         extractInviteCode(intent)?.let { pendingInviteCode = it }
-        extractChatAppointmentId(intent)?.let { pendingChatAppointmentId = it }
+        extractChatAppointmentId(intent)?.let {
+            pendingPushRoomTab = pushRoomTab(intent.getStringExtra(PushNotificationHelper.EXTRA_TYPE))
+            pendingChatAppointmentId = it
+        }
     }
 
     private fun extractInviteCode(intent: Intent?): String? =

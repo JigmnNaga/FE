@@ -85,4 +85,35 @@ class NotificationTargetTest {
         )
         assertEquals(AppointmentManageDestination(5L), NotificationTarget.MANAGE.toDestination(5L))
     }
+
+    @Test
+    fun `도착 승인 알림은 약속방 지도·현황 탭으로 간다`() {
+        NotificationType.ArrivalApprovalTypes.forEach {
+            assertEquals(it.name, NotificationTarget.ROOM_MAP_STATUS, target(it))
+        }
+        assertEquals(7, NotificationType.ArrivalApprovalTypes.size)
+    }
+
+    @Test
+    fun `서버 알림 종류 문자열을 알림 종류로 바꾼다`() {
+        assertEquals(NotificationType.ARRIVAL_APPROVAL_REQUESTED, NotificationType.from("ARRIVAL_APPROVAL_REQUESTED"))
+        assertEquals(NotificationType.CORRECTION_REJECTED, NotificationType.from("correction_rejected"))
+        assertEquals(NotificationType.OTHER, NotificationType.from("CHAT_MESSAGE"))
+        assertEquals(NotificationType.OTHER, NotificationType.from(null))
+    }
+
+    @Test
+    fun `도착 승인 푸시를 누르면 지도·현황 탭, 채팅 푸시는 채팅 탭으로 들어간다`() {
+        listOf(
+            "ARRIVAL_APPROVAL_REQUESTED",
+            "ARRIVAL_APPROVED",
+            "ARRIVAL_REJECTED",
+            "ARRIVAL_APPROVAL_CANCELLED",
+            "CORRECTION_REQUESTED",
+            "CORRECTION_APPROVED",
+            "CORRECTION_REJECTED"
+        ).forEach { assertEquals(it, AppointmentRoomInitialTab.MAP_STATUS, pushRoomTab(it)) }
+        assertEquals(AppointmentRoomInitialTab.CHAT, pushRoomTab("CHAT_MESSAGE"))
+        assertEquals(AppointmentRoomInitialTab.CHAT, pushRoomTab(null))
+    }
 }
