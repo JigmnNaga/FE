@@ -51,12 +51,19 @@ fun RouteRoute(
     // 앱 설정에서 권한을 바꾸고 돌아오면 화면이 다시 앞에 오는 때 권한 상태를 새로 확인한다.
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onLocationPermissionChecked(context.hasLocationPermission())
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.onLocationPermissionChecked(context.hasLocationPermission())
+                // 화면이 앞에 있는 동안만 일정 간격으로 위치·도착·승인 상태를 다시 받아 온다.
+                Lifecycle.Event.ON_START -> viewModel.onScreenActive(true)
+                Lifecycle.Event.ON_STOP -> viewModel.onScreenActive(false)
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onScreenActive(false)
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(

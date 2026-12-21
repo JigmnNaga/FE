@@ -1115,4 +1115,126 @@ class RouteRealtimeViewModelTest {
         assertEquals(0, travel.locationCalls)
         assertNull(vm.friend("2").latitude)
     }
+
+    private fun elapse(millis: Long) {
+        dispatcher.scheduler.advanceTimeBy(millis)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    @Test
+    fun `화면이 앞에 있는 동안 30초마다 위치와 약속 상세를 다시 받아 온다`() {
+        var refreshes = 0
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L, 36.0, 126.0))))
+        val vm = vm(RouteSampleData.overview, travel) { refreshes++ }
+
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+        // 처음 앞에 올 때는 입장 시 불러온 값이 있어서 바로 다시 받지 않는다.
+        assertEquals(1, travel.locationCalls)
+        assertEquals(0, refreshes)
+
+        elapse(29_999L)
+        assertEquals(1, travel.locationCalls)
+        elapse(1L)
+        assertEquals(2, travel.locationCalls)
+        assertEquals(1, refreshes)
+
+        elapse(30_000L)
+        assertEquals(3, travel.locationCalls)
+        assertEquals(2, refreshes)
+        vm.onScreenActive(false)
+    }
+
+    @Test
+    fun `다시 받아 온 위치는 서버 값으로 덮어쓴다`() {
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L, 36.0, 126.0))))
+        val vm = vm(RouteSampleData.overview, travel)
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+
+        travel.locations = TravelResult.Success(listOf(snapshot(2L, 36.5, 126.5)))
+        elapse(30_000L)
+
+        assertEquals(36.5, vm.friend("2").latitude!!, 0.0)
+        vm.onScreenActive(false)
+    }
+
+    @Test
+    fun `화면이 뒤로 가면 다시 받아 오기를 멈춘다`() {
+        var refreshes = 0
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(RouteSampleData.overview, travel) { refreshes++ }
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+
+        vm.onScreenActive(false)
+        elapse(120_000L)
+
+        assertEquals(1, travel.locationCalls)
+        assertEquals(0, refreshes)
+    }
+
+    @Test
+    fun `앱을 다시 열어 화면이 앞으로 돌아오면 바로 한 번 받아 오고 이어서 반복한다`() {
+        var refreshes = 0
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(RouteSampleData.overview, travel) { refreshes++ }
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+        vm.onScreenActive(false)
+        elapse(100_000L)
+        assertEquals(0, refreshes)
+
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, refreshes)
+        assertEquals(2, travel.locationCalls)
+
+        elapse(30_000L)
+        assertEquals(2, refreshes)
+        vm.onScreenActive(false)
+    }
+
+    @Test
+    fun `앞으로 여러 번 알려도 다시 받아 오기는 한 줄기로만 돈다`() {
+        var refreshes = 0
+        val vm = vm(RouteSampleData.overview) { refreshes++ }
+        vm.onScreenActive(true)
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+
+        elapse(30_000L)
+
+        assertEquals(1, refreshes)
+        vm.onScreenActive(false)
+    }
+
+    @Test
+    fun `이미 위치 공유가 종료된 약속은 일정 간격으로도 다시 받아 오지 않는다`() {
+        var refreshes = 0
+        val ended = RouteSampleData.overview.copy(locationSharingEnded = true)
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(ended, travel) { refreshes++ }
+
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+        elapse(120_000L)
+
+        assertEquals(0, travel.locationCalls)
+        assertEquals(0, refreshes)
+        assertNull(vm.friend("2").latitude)
+    }
+
+    @Test
+    fun `화면 모델이 정리되면 일정 간격 다시 받아 오기도 멈춘다`() {
+        var refreshes = 0
+        val vm = vm(RouteSampleData.overview) { refreshes++ }
+        vm.onScreenActive(true)
+        dispatcher.scheduler.runCurrent()
+
+        vm.clear()
+        elapse(120_000L)
+
+        assertEquals(0, refreshes)
+    }
 }

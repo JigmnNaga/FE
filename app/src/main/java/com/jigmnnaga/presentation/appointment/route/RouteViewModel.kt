@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
  * @param locationSendIntervalMillis 내 위치를 서버에 보내는 최소 간격(서버는 1초 안의 반복 전송을 거절한다)
  * @param arrivalRetryTickMillis 도착 요청이 거절된 뒤 다시 요청할 수 있을 때까지 남은 초를 다시 계산하는 간격
  * @param arrivalApprovalRepository 수동 도착 승인 API. 없으면 승인 요청·승인·거절·수정이 화면 안에서만 바뀐다.
+ * @param periodicRefreshMillis 화면이 앞에 있는 동안 위치·도착·승인 상태를 서버에서 다시 받아 오는 간격
  */
 class RouteViewModel(
     initialState: RouteUiState = RouteUiState(),
@@ -79,7 +80,8 @@ class RouteViewModel(
     private val arrivalRetryTickMillis: Long = DEFAULT_ARRIVAL_RETRY_TICK_MILLIS,
     private val arrivalApprovalRepository: ArrivalApprovalRepository? = null,
     /** 실시간 연결이 복구됐을 때 약속 상세를 조용히 다시 받아 오게 하는 신호. 놓친 도착·출발 상태를 맞춘다. */
-    private val onRefreshAppointment: () -> Unit = AppointmentRefreshSignal::notifyChangedQuietly
+    private val onRefreshAppointment: () -> Unit = AppointmentRefreshSignal::notifyChangedQuietly,
+    private val periodicRefreshMillis: Long = DEFAULT_PERIODIC_REFRESH_MILLIS
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(initialState)
     val uiState: StateFlow<RouteUiState> = _uiState.asStateFlow()
@@ -103,6 +105,12 @@ class RouteViewModel(
 
     /** 실시간 연결이 한 번이라도 된 적이 있는지. 처음 연결은 입장 시 이미 불러온 값이 있어서 다시 불러오지 않는다. */
     private var hasConnectedBefore = false
+
+    /** 일정 간격 재조회. 화면이 앞에 있는 동안만 돈다. */
+    private var periodicRefreshJob: Job? = null
+
+    /** 화면이 앞에 온 적이 있는지. 처음 앞에 올 때는 입장 시 이미 불러온 값이 있어서 바로 다시 받지 않는다. */
+    private var hasBeenActive = false
     private var lastSentMillis: Long? = null
     private val myMemberId: String? = initialState.members.firstOrNull { it.isMe }?.id
 
@@ -935,6 +943,35 @@ class RouteViewModel(
     }
 
     /**
+     * 화면이 앞에 오거나(true) 뒤로 가는(false) 때 부른다. 앞에 있는 동안 [periodicRefreshMillis]마다 위치·도착·승인 상태를 다시 받아 와서,
+     * 실시간 소식을 놓쳤을 때도 화면이 서버 상태에 맞춰지게 한다. 뒤로 가면 멈춘다.
+     * 앱을 다시 열어 화면이 앞으로 돌아오면 그동안 바뀐 것이 있을 수 있어 바로 한 번 받아 온다.
+     * 위치 공유가 이미 종료된 약속은 서버가 위치를 더 주지 않으므로 다시 받지 않는다.
+     */
+    fun onScreenActive(active: Boolean) {
+        if (!active) {
+            periodicRefreshJob?.cancel()
+            periodicRefreshJob = null
+            return
+        }
+        if (periodicRefreshJob?.isActive == true || _uiState.value.locationSharingEnded) return
+        val returning = hasBeenActive
+        hasBeenActive = true
+        periodicRefreshJob = viewModelScope.launch {
+            if (returning) refreshPeriodically()
+            while (!_uiState.value.locationSharingEnded) {
+                delay(periodicRefreshMillis)
+                refreshPeriodically()
+            }
+        }
+    }
+
+    private fun refreshPeriodically() {
+        if (_uiState.value.locationSharingEnded) return
+        refreshAfterReconnect()
+    }
+
+    /**
      * 받아 둔 위치를 반영한다. 이미 실시간으로 더 새 위치를 받은 멤버(좌표가 있는 멤버)는 건드리지 않는다.
      * [overwrite]이면 연결이 끊겼던 사이에 달라졌을 수 있으므로 친구의 위치를 방금 받은 값으로 덮어쓴다.
      * 내 도착 예정은 이동 중일 때만 반영된다([onEtaUpdate]).
@@ -1173,6 +1210,7 @@ class RouteViewModel(
     }
 
     override fun onCleared() {
+        periodicRefreshJob?.cancel()
         realtimeJobs.forEach { it.cancel() }
         realtimeJobs.clear()
         stopLocationSharing()
@@ -1392,6 +1430,9 @@ class RouteViewModel(
         const val DEFAULT_MOVING_TICK_MILLIS = 30_000L
         const val DEFAULT_LOCATION_SEND_MILLIS = 5_000L
         const val DEFAULT_ARRIVAL_RETRY_TICK_MILLIS = 1_000L
+
+        /** 화면이 앞에 있는 동안 위치·도착·승인 상태를 다시 받아 오는 간격 */
+        const val DEFAULT_PERIODIC_REFRESH_MILLIS = 30_000L
 
         /** 도착 요청이 거절된 뒤 다시 요청할 수 있을 때까지 기다리는 시간(서버 규칙 1분). */
         const val ARRIVAL_RETRY_MILLIS = 60_000L
