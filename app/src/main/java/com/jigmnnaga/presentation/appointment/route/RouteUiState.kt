@@ -193,6 +193,9 @@ data class RouteIncomingCorrection(
     val proposedArrivedAtMillis: Long
 )
 
+/** 도착 시각 수정 요청을 보내지 못한 이유. 바텀시트에 안내 문구로 보인다. */
+enum class RouteCorrectionSubmitError { GENERIC, COOLDOWN, ALREADY_PENDING }
+
 /**
  * 도착 시각 수정(CORRECTION) 요청 바텀시트(Figma ROU-001-03 10). 도착한 참여자 한 명과 바꿀 시각을 고른다.
  * 고를 수 있는 시각은 약속 당일 0시([earliestMillis])부터 지금([latestMillis], 약속 당일을 넘지 않음)까지다.
@@ -204,7 +207,9 @@ data class RouteCorrectionSheetUiState(
     val earliestMillis: Long = 0L,
     val latestMillis: Long = 0L,
     /** "수정 요청"을 서버에 보내는 상태. */
-    val submitStatus: RouteRequestStatus = RouteRequestStatus.IDLE
+    val submitStatus: RouteRequestStatus = RouteRequestStatus.IDLE,
+    /** 보내지 못한 이유. [submitStatus]가 FAILED일 때만 쓴다. */
+    val submitError: RouteCorrectionSubmitError = RouteCorrectionSubmitError.GENERIC
 ) {
     val canSubmit: Boolean
         get() = targetId != null && arrivedAtMillis != null
@@ -351,11 +356,13 @@ data class RouteUiState(
      * 약속 이동 단계의 "도착했어요"(수동 도착 요청)를 누를 수 있는지.
      * 출발한 뒤 아직 도착하지 않았고 위치 공유가 끝나지 않았으며, 확인해 줄 다른 참여자가 있고,
      * 승인 대기 중인 내 요청이 없고 거절된 뒤 1분이 지났어야 한다. GPS 거리나 도착까지 남은 시간은 보지 않는다.
+     * 서버는 한 사람당 대기 중인 요청을 하나만 받으므로, 도착 시각 수정 요청이 대기 중이어도 누를 수 없다.
      */
     fun canArrive(): Boolean {
         val moving = moving ?: return false
         return stage == RouteStage.MOVING && !moving.hasArrived && !locationSharingEnded && hasArrivalApprover &&
-            !arrivalRequest.isPending && !arrivalRequest.isCoolingDown && actionStatus != RouteRequestStatus.LOADING
+            !arrivalRequest.isPending && !arrivalRequest.isCoolingDown && correctionRequest == null &&
+            actionStatus != RouteRequestStatus.LOADING
     }
 
     /**
@@ -543,6 +550,22 @@ data class RouteUiState(
             this
         }
 
+    /**
+     * 서버가 알려 준 재요청 대기 시간([seconds]초)으로 거절 상태를 맞춘다. 앱을 다시 열었을 때나 서버 시각으로 다시 맞출 때 쓴다.
+     * 승인 대기 중인 새 요청이 있으면 그대로 둔다.
+     */
+    fun withArrivalCooldown(seconds: Int): RouteUiState = when {
+        arrivalRequest.isPending -> this
+        seconds > 0 -> copy(
+            arrivalRequest = RouteArrivalRequestUiState(
+                status = RouteArrivalRequestStatus.REJECTED,
+                retryRemainingSeconds = seconds
+            )
+        )
+        arrivalRequest.status == RouteArrivalRequestStatus.REJECTED -> copy(arrivalRequest = RouteArrivalRequestUiState())
+        else -> this
+    }
+
     /** 거절된 뒤 다시 요청할 수 있을 때까지 남은 초를 바꾼다. 0이 되면 다시 요청할 수 있다. */
     fun withArrivalRetryRemaining(seconds: Int): RouteUiState = when {
         arrivalRequest.status != RouteArrivalRequestStatus.REJECTED -> this
@@ -600,10 +623,11 @@ data class RouteUiState(
 
     /**
      * "도착 시각 수정"을 누를 수 있는지. 도착한 참여자가 있고 승인해 줄 다른 참여자가 있어야 하며,
-     * 승인을 기다리는 내 수정 요청이 없어야 한다. 약속이 끝난 뒤에도 고칠 수 있다.
+     * 승인을 기다리는 내 요청(수정·도착 확인)이 없어야 한다. 약속이 끝난 뒤에도 고칠 수 있다.
      */
     val canRequestCorrection: Boolean
-        get() = arrivedMembers.isNotEmpty() && hasArrivalApprover && correctionRequest == null
+        get() = arrivedMembers.isNotEmpty() && hasArrivalApprover && correctionRequest == null &&
+            !arrivalRequest.isPending
 
     /** 도착 시각 수정 바텀시트를 연다. 고를 수 있는 시각은 [earliestMillis]부터 [latestMillis]까지다. */
     fun openCorrectionSheet(earliestMillis: Long, latestMillis: Long): RouteUiState =

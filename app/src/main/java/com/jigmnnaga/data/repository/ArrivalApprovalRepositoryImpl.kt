@@ -7,6 +7,10 @@ import com.jigmnnaga.data.remote.dto.ApiErrorBody
 import com.jigmnnaga.data.remote.dto.ArrivalApprovalRequestDto
 import com.jigmnnaga.data.remote.dto.ArrivalApproveRequestDto
 import com.jigmnnaga.domain.model.ArrivalApproval
+import com.jigmnnaga.domain.model.ArrivalApprovalCooldown
+import com.jigmnnaga.domain.model.ArrivalApprovalDetail
+import com.jigmnnaga.domain.model.ArrivalApprovalType
+import com.jigmnnaga.domain.model.MyLatestArrivalApproval
 import com.jigmnnaga.domain.model.TravelRejectReason
 import com.jigmnnaga.domain.model.TravelResult
 import com.jigmnnaga.domain.repository.ArrivalApprovalRepository
@@ -70,6 +74,31 @@ class ArrivalApprovalRepositoryImpl @Inject constructor(
         onSuccess = { TravelResult.Success(Unit) }
     )
 
+    override suspend fun getCooldown(
+        appointmentId: Long,
+        type: ArrivalApprovalType
+    ): TravelResult<ArrivalApprovalCooldown> = request(
+        call = { auth ->
+            api.getCooldown(auth, appointmentId, if (type == ArrivalApprovalType.CORRECTION) TYPE_CORRECTION else TYPE_ARRIVAL)
+        },
+        onSuccess = { response -> TravelResult.Success(response.body()?.data?.toDomain() ?: ArrivalApprovalCooldown()) }
+    )
+
+    override suspend fun getApproval(appointmentId: Long, approvalId: Long): TravelResult<ArrivalApprovalDetail> =
+        request(
+            call = { auth -> api.getApproval(auth, appointmentId, approvalId) },
+            onSuccess = { response ->
+                response.body()?.data?.toDomain()
+                    ?.let { TravelResult.Success(it) }
+                    ?: TravelResult.Failure(retryable = false)
+            }
+        )
+
+    override suspend fun getMyLatest(appointmentId: Long): TravelResult<MyLatestArrivalApproval?> = request(
+        call = { auth -> api.getMyLatest(auth, appointmentId) },
+        onSuccess = { response -> TravelResult.Success(response.body()?.data?.toDomain()) }
+    )
+
     private fun createdId(id: Long?): TravelResult<Long> =
         id?.let { TravelResult.Success(it) } ?: TravelResult.Failure(retryable = false)
 
@@ -110,12 +139,15 @@ class ArrivalApprovalRepositoryImpl @Inject constructor(
 }
 
 /**
- * 도착 승인 API 오류. 이미 승인·거절·취소돼 대기 중이 아닌 요청(409)은 [TravelRejectReason.APPROVAL_NOT_PENDING]으로 본다.
- * 나머지는 이동 API와 같은 규칙을 따른다.
+ * 도착 승인 API 오류(BE `ErrorCode`). 이미 처리된 요청(409 `ARRIVAL_APPROVAL_NOT_PENDING`)과
+ * 없거나 다른 약속 소속인 요청(404 `ARRIVAL_APPROVAL_NOT_FOUND`)은 [TravelRejectReason.APPROVAL_NOT_PENDING]으로 본다.
+ * 나머지는 이동 API와 같은 규칙을 따른다(403 `NOT_APPOINTMENT_PARTICIPANT`는 참여자가 아님).
  */
-internal fun mapArrivalApprovalError(httpStatus: Int, errorCode: String?): TravelResult<Nothing> =
-    if (httpStatus == 409 && errorCode !in setOf("ALREADY_ARRIVED", "ALREADY_DEPARTED")) {
+internal fun mapArrivalApprovalError(httpStatus: Int, errorCode: String?): TravelResult<Nothing> = when (errorCode) {
+    "ARRIVAL_APPROVAL_NOT_PENDING", "ARRIVAL_APPROVAL_NOT_FOUND" ->
         TravelResult.Rejected(TravelRejectReason.APPROVAL_NOT_PENDING)
-    } else {
-        mapTravelError(httpStatus, errorCode)
-    }
+    "ARRIVAL_APPROVAL_ALREADY_PENDING" -> TravelResult.Rejected(TravelRejectReason.APPROVAL_ALREADY_PENDING)
+    "ARRIVAL_APPROVAL_COOLDOWN" -> TravelResult.Rejected(TravelRejectReason.APPROVAL_COOLDOWN)
+    "ARRIVAL_APPROVAL_NO_APPROVER" -> TravelResult.Rejected(TravelRejectReason.APPROVAL_NO_APPROVER)
+    else -> mapTravelError(httpStatus, errorCode)
+}

@@ -144,7 +144,13 @@ internal fun RouteCorrectionSheetContent(
         )
         if (sheet.submitStatus == RouteRequestStatus.FAILED) {
             Text(
-                text = stringResource(R.string.route_action_failed),
+                text = stringResource(
+                    when (sheet.submitError) {
+                        RouteCorrectionSubmitError.COOLDOWN -> R.string.route_correction_error_cooldown
+                        RouteCorrectionSubmitError.ALREADY_PENDING -> R.string.route_correction_error_already_pending
+                        RouteCorrectionSubmitError.GENERIC -> R.string.route_action_failed
+                    }
+                ),
                 modifier = Modifier.testTag("route-correction-failed"),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,

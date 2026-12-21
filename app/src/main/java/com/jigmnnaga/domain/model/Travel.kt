@@ -51,8 +51,14 @@ enum class TravelRejectReason {
     NOT_YET_DEPARTED,
     INVALID_INPUT,
     NOT_PARTICIPANT,
-    /** 도착 승인 요청이 이미 승인·거절·취소돼 더 이상 대기 중이 아니다. */
-    APPROVAL_NOT_PENDING
+    /** 도착 승인 요청이 이미 승인·거절·취소됐거나 없는 요청이라 더 이상 대기 중이 아니다. */
+    APPROVAL_NOT_PENDING,
+    /** 승인을 기다리는 내 요청(도착 확인·수정 중 하나)이 이미 있어 새로 요청할 수 없다. */
+    APPROVAL_ALREADY_PENDING,
+    /** 같은 종류의 요청이 거절된 뒤 1분이 지나지 않았다. */
+    APPROVAL_COOLDOWN,
+    /** 승인해 줄 다른 참여자가 없다. */
+    APPROVAL_NO_APPROVER
 }
 
 /** 이동 API 호출 결과. */

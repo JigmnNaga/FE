@@ -3,6 +3,7 @@ package com.jigmnnaga.presentation.appointment.route
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.ArrivalApproval
+import com.jigmnnaga.domain.model.ArrivalApprovalCooldown
 import com.jigmnnaga.domain.model.ArrivalApprovalEvent
 import com.jigmnnaga.domain.model.ArrivalApprovalStatus
 import com.jigmnnaga.domain.model.ArrivalApprovalType
@@ -109,6 +110,7 @@ class RouteViewModel(
         if (_uiState.value.locationSharingEnded) showSharingEndedNotice() else loadLocationSnapshot()
         restoreMyMovement()
         loadArrivalApprovals()
+        restoreMyLatestApproval()
     }
 
     /**
@@ -285,6 +287,16 @@ class RouteViewModel(
                 is TravelResult.Success -> _uiState.update {
                     it.copy(actionStatus = RouteRequestStatus.IDLE).requestArrival(result.value)
                 }
+                // 다른 기기에서 이미 요청했으면 대기 목록을 받아 승인 대기로 맞춘다.
+                TravelResult.Rejected(TravelRejectReason.APPROVAL_ALREADY_PENDING) -> {
+                    setActionStatus(RouteRequestStatus.IDLE)
+                    loadArrivalApprovals()
+                }
+                // 거절된 지 1분이 안 됐으면 서버가 알려 주는 남은 시간으로 카운트다운을 보여 준다.
+                TravelResult.Rejected(TravelRejectReason.APPROVAL_COOLDOWN) -> {
+                    setActionStatus(RouteRequestStatus.IDLE)
+                    refreshArrivalCooldown(force = true)
+                }
                 else -> setActionStatus(RouteRequestStatus.FAILED)
             }
         }
@@ -325,16 +337,50 @@ class RouteViewModel(
         _uiState.update { it.arrivalRequestApproved() }
     }
 
-    /** 다른 참여자가 내 도착 요청을 거절했다. 1분 동안 다시 요청할 수 없고, 남은 초를 매초 줄여 보여 준다. */
+    /**
+     * 다른 참여자가 내 도착 요청을 거절했다. 1분 동안 다시 요청할 수 없고, 남은 초를 매초 줄여 보여 준다.
+     * 서버에 재요청 가능 시각을 물어 기기 시계와의 차이를 맞춘다.
+     */
     fun onArrivalRequestRejected() {
         if (!_uiState.value.arrivalRequest.isPending) return
         val retryAt = nowMillis() + ARRIVAL_RETRY_MILLIS
         _uiState.update { it.arrivalRequestRejected(secondsUntil(retryAt)) }
+        runArrivalRetryTicker(retryAt)
+        refreshArrivalCooldown()
+    }
+
+    /** [retryAt]이 될 때까지 남은 초를 매초 다시 계산한다. 0이 되면 다시 요청할 수 있다. */
+    private fun runArrivalRetryTicker(retryAt: Long) {
         arrivalRetryJob?.cancel()
         arrivalRetryJob = viewModelScope.launch {
             while (_uiState.value.arrivalRequest.isCoolingDown) {
                 delay(arrivalRetryTickMillis)
                 _uiState.update { it.withArrivalRetryRemaining(secondsUntil(retryAt)) }
+            }
+        }
+    }
+
+    /** 서버가 알려 준 재요청 가능 시각으로 거절 상태를 맞추고, 그 뒤로는 기기 시계로 남은 초를 줄인다. */
+    private fun applyArrivalCooldown(cooldown: ArrivalApprovalCooldown) {
+        val seconds = cooldownSeconds(cooldown)
+        _uiState.update { it.withArrivalCooldown(seconds) }
+        if (_uiState.value.arrivalRequest.isCoolingDown) runArrivalRetryTicker(nowMillis() + seconds * 1_000L)
+    }
+
+    /** 재요청까지 남은 초. 서버 현재 시각 기준으로 계산하고, 재요청 가능 시각이 없으면 0이다. */
+    private fun cooldownSeconds(cooldown: ArrivalApprovalCooldown): Int {
+        val retryAt = RouteTime.parseServer(cooldown.retryAvailableAt) ?: return 0
+        val serverNow = RouteTime.parseServer(cooldown.serverNow) ?: nowMillis()
+        return ((retryAt - serverNow + 999L) / 1_000L).coerceAtLeast(0L).toInt()
+    }
+
+    /** 서버에 재요청 가능 시각을 물어 남은 초를 맞춘다. [force]면 거절 상태가 아니어도 남은 시간이 있으면 거절 상태로 바꾼다. */
+    private fun refreshArrivalCooldown(force: Boolean = false) {
+        val repository = arrivalApprovalRepository ?: return
+        viewModelScope.launch {
+            val result = repository.getCooldown(appointmentId, ArrivalApprovalType.ARRIVAL)
+            if (result is TravelResult.Success && (force || _uiState.value.arrivalRequest.isCoolingDown)) {
+                applyArrivalCooldown(result.value)
             }
         }
     }
@@ -439,14 +485,23 @@ class RouteViewModel(
         viewModelScope.launch {
             when (val result = repository.requestCorrection(appointmentId, targetId, RouteTime.formatServer(arrivedAt))) {
                 is TravelResult.Success -> _uiState.update { it.submitCorrection(result.value) }
+                TravelResult.Rejected(TravelRejectReason.APPROVAL_COOLDOWN) ->
+                    setCorrectionSubmitStatus(RouteRequestStatus.FAILED, RouteCorrectionSubmitError.COOLDOWN)
+                TravelResult.Rejected(TravelRejectReason.APPROVAL_ALREADY_PENDING) -> {
+                    setCorrectionSubmitStatus(RouteRequestStatus.FAILED, RouteCorrectionSubmitError.ALREADY_PENDING)
+                    loadArrivalApprovals()
+                }
                 else -> setCorrectionSubmitStatus(RouteRequestStatus.FAILED)
             }
         }
     }
 
-    private fun setCorrectionSubmitStatus(status: RouteRequestStatus) = _uiState.update { state ->
+    private fun setCorrectionSubmitStatus(
+        status: RouteRequestStatus,
+        error: RouteCorrectionSubmitError = RouteCorrectionSubmitError.GENERIC
+    ) = _uiState.update { state ->
         if (state.correctionSheet.isOpen) {
-            state.copy(correctionSheet = state.correctionSheet.copy(submitStatus = status))
+            state.copy(correctionSheet = state.correctionSheet.copy(submitStatus = status, submitError = error))
         } else {
             state
         }
@@ -489,26 +544,90 @@ class RouteViewModel(
         }
     }
 
+    /**
+     * 받은 대기 목록으로 화면을 맞춘다. 내 요청이 목록에서 빠졌는데 아직 승인 대기로 보이면(소식을 놓친 경우)
+     * 그 요청의 결과를 따로 조회해 승인·거절·취소를 반영한다.
+     */
     private fun applyPendingApprovals(approvals: List<ArrivalApproval>) {
         val mineArrival = approvals.firstOrNull { isMe(it.requesterId) && it.type == ArrivalApprovalType.ARRIVAL }
         val mineCorrection = approvals.firstOrNull { isMe(it.requesterId) && it.type == ArrivalApprovalType.CORRECTION }
+        val before = _uiState.value
+        val missing = listOfNotNull(
+            before.arrivalRequest.takeIf { it.isPending }?.approvalId,
+            before.correctionRequest?.approvalId
+        ).filter { id -> approvals.none { it.id == id } }
         _uiState.update { state ->
             val arrival = when {
                 mineArrival != null && state.arrivalRequest.approvalId != mineArrival.id ->
                     RouteArrivalRequestUiState(status = RouteArrivalRequestStatus.PENDING, approvalId = mineArrival.id)
-                mineArrival == null && state.arrivalRequest.isPending && state.arrivalRequest.approvalId != null ->
-                    RouteArrivalRequestUiState()
                 else -> state.arrivalRequest
             }
             val correction = when {
                 mineCorrection != null -> mineCorrection.toCorrectionRequest() ?: state.correctionRequest
-                state.correctionRequest?.approvalId != null -> null
                 else -> state.correctionRequest
             }
             val incoming = approvals.filterNot { isMe(it.requesterId) }.mapNotNull { approval ->
                 approval.toIncoming(state.incomingArrivalRequests.firstOrNull { it.approvalId == approval.id })
             }
             state.copy(arrivalRequest = arrival, correctionRequest = correction, incomingArrivalRequests = incoming)
+        }
+        missing.forEach { resolveMyRequest(it) }
+    }
+
+    /**
+     * 앱을 다시 열었을 때 내 가장 최근 요청으로 상태를 되돌린다. 승인 대기는 대기 목록이 되돌리므로,
+     * 여기서는 거절된 도착 확인 요청의 재요청 대기 시간만 맞춘다. 승인된 도착은 약속 상세의 내 출발 상태가 되돌린다.
+     */
+    private fun restoreMyLatestApproval() {
+        val repository = arrivalApprovalRepository ?: return
+        viewModelScope.launch {
+            val latest = (repository.getMyLatest(appointmentId) as? TravelResult.Success)?.value ?: return@launch
+            if (latest.type == ArrivalApprovalType.ARRIVAL && latest.status == ArrivalApprovalStatus.REJECTED) {
+                applyArrivalCooldown(latest.cooldown)
+            }
+        }
+    }
+
+    /**
+     * 내 요청 [approvalId]의 결과를 서버에서 조회해 반영한다. 도착 확인이 승인됐으면 승인한 참여자가 고른 시각으로 도착 처리한다.
+     * 조회에 실패하면 소식으로 받은 [fallback] 상태를 쓴다.
+     */
+    private fun resolveMyRequest(approvalId: Long, fallback: ArrivalApprovalStatus? = null) {
+        val repository = arrivalApprovalRepository ?: return
+        viewModelScope.launch {
+            when (val result = repository.getApproval(appointmentId, approvalId)) {
+                is TravelResult.Success -> applyMyRequestStatus(
+                    approvalId,
+                    result.value.status,
+                    RouteTime.parseServer(result.value.proposedArrivedAt)
+                )
+                TravelResult.Rejected(TravelRejectReason.APPROVAL_NOT_PENDING) ->
+                    applyMyRequestStatus(approvalId, ArrivalApprovalStatus.CANCELLED, null)
+                else -> fallback?.let { applyMyRequestStatus(approvalId, it, null) }
+            }
+        }
+    }
+
+    private fun applyMyRequestStatus(approvalId: Long, status: ArrivalApprovalStatus, arrivedAtMillis: Long?) {
+        val state = _uiState.value
+        if (state.arrivalRequest.isPending && state.arrivalRequest.approvalId == approvalId) {
+            when (status) {
+                ArrivalApprovalStatus.APPROVED -> if (arrivedAtMillis != null) {
+                    onArrivalRequestApproved(arrivedAtMillis)
+                } else {
+                    _uiState.update { it.arrivalRequestApproved() }
+                }
+                ArrivalApprovalStatus.REJECTED -> onArrivalRequestRejected()
+                ArrivalApprovalStatus.CANCELLED -> _uiState.update { it.cancelArrivalRequest() }
+                else -> Unit
+            }
+        } else if (state.correctionRequest?.approvalId == approvalId) {
+            when (status) {
+                ArrivalApprovalStatus.APPROVED -> onCorrectionRequestApproved()
+                ArrivalApprovalStatus.REJECTED -> onCorrectionRequestRejected()
+                ArrivalApprovalStatus.CANCELLED -> _uiState.update { it.clearCorrectionRequest() }
+                else -> Unit
+            }
         }
     }
 
@@ -562,25 +681,16 @@ class RouteViewModel(
     }
 
     /**
-     * 승인 요청 소식. 내 요청이 승인·거절·취소됐으면 바로 반영하고, 다른 참여자가 먼저 승인·거절한 요청이면 팝업을 닫고 안내한다.
-     * 그 뒤 목록을 다시 받아 화면을 맞춘다. 내 도착 확인이 승인되면 도착 시각은 도착 소식으로 받는다.
+     * 승인 요청 소식. 내 요청이 승인·거절·취소됐으면 그 요청의 결과를 조회해 반영하고(승인된 도착 시각 포함),
+     * 다른 참여자가 먼저 승인·거절한 요청이면 팝업을 닫고 안내한다. 그 뒤 목록을 다시 받아 화면을 맞춘다.
      */
     private fun onArrivalApprovalEvent(event: ArrivalApprovalEvent) {
         val state = _uiState.value
         val id = event.approvalId
         when {
-            state.arrivalRequest.isPending && state.arrivalRequest.approvalId == id -> when (event.status) {
-                ArrivalApprovalStatus.APPROVED -> _uiState.update { it.arrivalRequestApproved() }
-                ArrivalApprovalStatus.REJECTED -> onArrivalRequestRejected()
-                ArrivalApprovalStatus.CANCELLED -> _uiState.update { it.cancelArrivalRequest() }
-                else -> Unit
-            }
-            state.correctionRequest?.approvalId == id -> when (event.status) {
-                ArrivalApprovalStatus.APPROVED -> onCorrectionRequestApproved()
-                ArrivalApprovalStatus.REJECTED -> onCorrectionRequestRejected()
-                ArrivalApprovalStatus.CANCELLED -> _uiState.update { it.clearCorrectionRequest() }
-                else -> Unit
-            }
+            (state.arrivalRequest.isPending && state.arrivalRequest.approvalId == id) ||
+                state.correctionRequest?.approvalId == id ->
+                if (event.status != ArrivalApprovalStatus.PENDING) resolveMyRequest(id, fallback = event.status)
             id in handlingApprovalIds -> Unit
             event.status == ArrivalApprovalStatus.APPROVED || event.status == ArrivalApprovalStatus.REJECTED ->
                 _uiState.update { it.removeIncomingArrivalRequest(id, handledByOther = true) }

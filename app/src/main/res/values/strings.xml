@@ -659,6 +659,8 @@
     <string name="route_correction_approval_time_label">도착 시각 변경</string>
     <string name="route_correction_approval_time_change">%1$s  →  %2$s</string>
     <string name="route_correction_approval_time_hint">승인하면 요청한 시각이 그대로 적용돼요</string>
+    <string name="route_correction_error_cooldown">수정 요청이 거절된 뒤 1분이 지나야 다시 요청할 수 있어요</string>
+    <string name="route_correction_error_already_pending">승인을 기다리는 내 요청이 이미 있어요</string>
     <string name="route_transport_bus">버스</string>
     <string name="route_transport_subway">지하철</string>
     <string name="route_transport_taxi">택시</string>

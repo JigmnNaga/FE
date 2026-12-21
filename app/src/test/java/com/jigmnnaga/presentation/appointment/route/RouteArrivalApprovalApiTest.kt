@@ -1,6 +1,8 @@
 package com.jigmnnaga.presentation.appointment.route
 
 import com.jigmnnaga.domain.model.ArrivalApproval
+import com.jigmnnaga.domain.model.ArrivalApprovalCooldown
+import com.jigmnnaga.domain.model.ArrivalApprovalDetail
 import com.jigmnnaga.domain.model.ArrivalApprovalEvent
 import com.jigmnnaga.domain.model.ArrivalApprovalStatus
 import com.jigmnnaga.domain.model.ArrivalApprovalType
@@ -10,6 +12,7 @@ import com.jigmnnaga.domain.model.MemberArrival
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
 import com.jigmnnaga.domain.model.MemberLocationUpdate
+import com.jigmnnaga.domain.model.MyLatestArrivalApproval
 import com.jigmnnaga.domain.model.TravelRejectReason
 import com.jigmnnaga.domain.model.TravelResult
 import com.jigmnnaga.domain.repository.ArrivalApprovalRepository
@@ -41,6 +44,9 @@ class RouteArrivalApprovalApiTest {
         var approve: TravelResult<Unit> = TravelResult.Success(Unit)
         var reject: TravelResult<Unit> = TravelResult.Success(Unit)
         var cancel: TravelResult<Unit> = TravelResult.Success(Unit)
+        var cooldown: TravelResult<ArrivalApprovalCooldown> = TravelResult.Failure(retryable = true)
+        val details = mutableMapOf<Long, TravelResult<ArrivalApprovalDetail>>()
+        var latest: TravelResult<MyLatestArrivalApproval?> = TravelResult.Success(null)
 
         override suspend fun requestArrival(appointmentId: Long): TravelResult<Long> {
             calls += "arrival:$appointmentId"
@@ -74,6 +80,24 @@ class RouteArrivalApprovalApiTest {
         override suspend fun cancel(appointmentId: Long, approvalId: Long): TravelResult<Unit> {
             calls += "cancel:$approvalId"
             return cancel
+        }
+
+        override suspend fun getCooldown(
+            appointmentId: Long,
+            type: ArrivalApprovalType
+        ): TravelResult<ArrivalApprovalCooldown> {
+            calls += "cooldown:$type"
+            return cooldown
+        }
+
+        override suspend fun getApproval(appointmentId: Long, approvalId: Long): TravelResult<ArrivalApprovalDetail> {
+            calls += "detail:$approvalId"
+            return details[approvalId] ?: TravelResult.Failure(retryable = true)
+        }
+
+        override suspend fun getMyLatest(appointmentId: Long): TravelResult<MyLatestArrivalApproval?> {
+            calls += "latest"
+            return latest
         }
     }
 
@@ -402,5 +426,178 @@ class RouteArrivalApprovalApiTest {
         assertTrue(vm.uiState.value.correctionSheet.isOpen)
         assertEquals(RouteRequestStatus.FAILED, vm.uiState.value.correctionSheet.submitStatus)
         assertNull(vm.uiState.value.correctionRequest)
+    }
+
+    private fun detail(id: Long, status: ArrivalApprovalStatus, proposedArrivedAt: String? = null) =
+        TravelResult.Success(
+            ArrivalApprovalDetail(
+                id = id,
+                type = ArrivalApprovalType.ARRIVAL,
+                status = status,
+                proposedArrivedAt = proposedArrivedAt
+            )
+        )
+
+    @Test
+    fun `거절 후 서버가 알려 준 재요청 가능 시각으로 남은 초를 맞춘다`() {
+        repository.cooldown = TravelResult.Success(
+            ArrivalApprovalCooldown(
+                lastRejectedAt = "2026-12-20T16:51:45",
+                retryAvailableAt = "2026-12-20T16:52:45",
+                serverNow = "2026-12-20T16:52:00"
+            )
+        )
+        val vm = vm()
+        vm.onArrive()
+        dispatcher.scheduler.runCurrent()
+
+        event(101, ArrivalApprovalStatus.REJECTED)
+
+        assertTrue(repository.calls.contains("cooldown:ARRIVAL"))
+        assertEquals(45, vm.uiState.value.arrivalRequest.retryRemainingSeconds)
+        assertFalse(vm.uiState.value.canArrive())
+    }
+
+    @Test
+    fun `내 도착 확인이 승인되면 승인한 참여자가 고른 시각으로 도착 완료가 된다`() {
+        repository.details[101L] = detail(101, ArrivalApprovalStatus.APPROVED, "2026-12-20T16:47:00")
+        val vm = vm()
+        vm.onArrive()
+        dispatcher.scheduler.runCurrent()
+
+        event(101, ArrivalApprovalStatus.APPROVED)
+
+        assertTrue(repository.calls.contains("detail:101"))
+        val state = vm.uiState.value
+        assertTrue(state.moving!!.hasArrived)
+        assertFalse(state.arrivalRequest.isPending)
+        assertEquals(RouteTime.parseServer("2026-12-20T16:47:00"), state.members.first { it.isMe }.arrivedAtMillis)
+    }
+
+    @Test
+    fun `소식을 놓쳐 내 요청이 목록에서 빠졌으면 결과를 조회해 반영한다`() {
+        val vm = vm()
+        vm.onArrive()
+        dispatcher.scheduler.runCurrent()
+        repository.details[101L] = detail(101, ArrivalApprovalStatus.REJECTED)
+
+        repository.pending = TravelResult.Success(listOf(approval(106, requesterId = 2)))
+        event(106, ArrivalApprovalStatus.PENDING)
+
+        assertTrue(repository.calls.contains("detail:101"))
+        assertTrue(vm.uiState.value.arrivalRequest.isCoolingDown)
+        assertEquals(106L, vm.uiState.value.incomingArrivalRequest?.approvalId)
+    }
+
+    @Test
+    fun `없는 요청이면 승인 대기를 닫는다`() {
+        val vm = vm()
+        vm.onArrive()
+        dispatcher.scheduler.runCurrent()
+        repository.details[101L] = TravelResult.Rejected(TravelRejectReason.APPROVAL_NOT_PENDING)
+
+        event(101, ArrivalApprovalStatus.UNKNOWN)
+        repository.pending = TravelResult.Success(emptyList())
+        event(107, ArrivalApprovalStatus.PENDING)
+
+        assertFalse(vm.uiState.value.arrivalRequest.isPending)
+        assertTrue(vm.uiState.value.canArrive())
+    }
+
+    @Test
+    fun `앱을 다시 열었을 때 최근 요청이 거절이면 남은 재요청 대기 시간을 되돌린다`() {
+        repository.latest = TravelResult.Success(
+            MyLatestArrivalApproval(
+                approvalId = 42,
+                type = ArrivalApprovalType.ARRIVAL,
+                status = ArrivalApprovalStatus.REJECTED,
+                cooldown = ArrivalApprovalCooldown(
+                    lastRejectedAt = "2026-12-21T02:29:00",
+                    retryAvailableAt = "2026-12-21T02:30:00",
+                    serverNow = "2026-12-21T02:29:30"
+                )
+            )
+        )
+        val vm = vm()
+
+        assertTrue(repository.calls.contains("latest"))
+        assertEquals(30, vm.uiState.value.arrivalRequest.retryRemainingSeconds)
+        assertFalse(vm.uiState.value.canArrive())
+
+        now += 30_000L
+        dispatcher.scheduler.advanceTimeBy(30_001L)
+        dispatcher.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.canArrive())
+    }
+
+    @Test
+    fun `최근 요청이 이미 재요청 가능하면 거절 상태로 바꾸지 않는다`() {
+        repository.latest = TravelResult.Success(
+            MyLatestArrivalApproval(
+                approvalId = 42,
+                type = ArrivalApprovalType.ARRIVAL,
+                status = ArrivalApprovalStatus.REJECTED,
+                cooldown = ArrivalApprovalCooldown(retryAvailableAt = null, serverNow = "2026-12-21T02:31:00")
+            )
+        )
+        val vm = vm()
+
+        assertFalse(vm.uiState.value.arrivalRequest.isCoolingDown)
+        assertTrue(vm.uiState.value.canArrive())
+    }
+
+    @Test
+    fun `이미 대기 중인 요청이 있다는 응답이면 대기 목록을 받아 승인 대기로 맞춘다`() {
+        val vm = vm()
+        repository.request = TravelResult.Rejected(TravelRejectReason.APPROVAL_ALREADY_PENDING)
+        repository.pending = TravelResult.Success(listOf(approval(108, requesterId = 1)))
+
+        vm.onArrive()
+        dispatcher.scheduler.runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(RouteRequestStatus.IDLE, state.actionStatus)
+        assertTrue(state.arrivalRequest.isPending)
+        assertEquals(108L, state.arrivalRequest.approvalId)
+    }
+
+    @Test
+    fun `거절 후 1분이 안 됐다는 응답이면 서버가 알려 준 남은 시간으로 카운트다운한다`() {
+        val vm = vm()
+        repository.request = TravelResult.Rejected(TravelRejectReason.APPROVAL_COOLDOWN)
+        repository.cooldown = TravelResult.Success(
+            ArrivalApprovalCooldown(retryAvailableAt = "2026-12-20T16:52:20", serverNow = "2026-12-20T16:52:00")
+        )
+
+        vm.onArrive()
+        dispatcher.scheduler.runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(RouteRequestStatus.IDLE, state.actionStatus)
+        assertTrue(state.arrivalRequest.isCoolingDown)
+        assertEquals(20, state.arrivalRequest.retryRemainingSeconds)
+    }
+
+    @Test
+    fun `도착 시각 수정이 거절 후 1분 안이면 바텀시트에 그 이유를 보여 준다`() {
+        repository.request = TravelResult.Rejected(TravelRejectReason.APPROVAL_COOLDOWN)
+        val arrived = RouteSampleData.arrived.let { state ->
+            state.copy(
+                meetingDate = "2026-12-20",
+                members = state.members.map { member ->
+                    if (member.id == "2") member.copy(status = RouteMemberStatus.ARRIVED) else member
+                }
+            )
+        }
+        val vm = vm(arrived)
+        vm.onOpenCorrectionSheet()
+        vm.onSelectCorrectionTarget("2")
+        vm.onSubmitCorrection()
+        dispatcher.scheduler.runCurrent()
+
+        val sheet = vm.uiState.value.correctionSheet
+        assertTrue(sheet.isOpen)
+        assertEquals(RouteRequestStatus.FAILED, sheet.submitStatus)
+        assertEquals(RouteCorrectionSubmitError.COOLDOWN, sheet.submitError)
     }
 }

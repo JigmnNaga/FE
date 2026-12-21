@@ -32,3 +32,39 @@ data class ArrivalApprovalEvent(
     val type: ArrivalApprovalType,
     val status: ArrivalApprovalStatus
 )
+
+/**
+ * 거절 후 재요청 가능 시각(`GET .../arrival-approvals/cooldown`). [retryAvailableAt]이 null이면 바로 다시 요청할 수 있다.
+ * 남은 시간은 기기 시계가 아니라 [serverNow] 기준으로 계산한다.
+ */
+data class ArrivalApprovalCooldown(
+    val lastRejectedAt: String? = null,
+    val retryAvailableAt: String? = null,
+    val serverNow: String? = null
+)
+
+/** 요청 한 건의 현재 상태(`GET .../arrival-approvals/{approvalId}`). 해당하지 않는 처리 시각은 null이다. */
+data class ArrivalApprovalDetail(
+    val id: Long,
+    val type: ArrivalApprovalType,
+    val status: ArrivalApprovalStatus,
+    val requestedAt: String? = null,
+    /** 도착 확인은 승인한 참여자가 고른 실제 도착 시각, 도착 시각 수정은 바꿀 시각이다. */
+    val proposedArrivedAt: String? = null,
+    val previousArrivedAt: String? = null,
+    val approvedAt: String? = null,
+    val rejectedAt: String? = null,
+    val cancelledAt: String? = null,
+    val requesterId: Long? = null,
+    val targetMemberId: Long? = null,
+    val approverId: Long? = null
+)
+
+/** 내 가장 최근 요청 한 건(`GET .../arrival-approvals/my-latest`). 도착 확인과 도착 시각 수정을 모두 포함한다. */
+data class MyLatestArrivalApproval(
+    val approvalId: Long,
+    val type: ArrivalApprovalType,
+    val status: ArrivalApprovalStatus,
+    val requestedAt: String? = null,
+    val cooldown: ArrivalApprovalCooldown = ArrivalApprovalCooldown()
+)

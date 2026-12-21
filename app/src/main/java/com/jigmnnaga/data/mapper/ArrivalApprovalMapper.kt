@@ -1,12 +1,18 @@
 package com.jigmnnaga.data.mapper
 
 import com.jigmnnaga.data.remote.dto.ArrivalApprovalBroadcastDto
+import com.jigmnnaga.data.remote.dto.ArrivalApprovalCooldownDto
+import com.jigmnnaga.data.remote.dto.ArrivalApprovalDetailDto
 import com.jigmnnaga.data.remote.dto.ArrivalApprovalDto
+import com.jigmnnaga.data.remote.dto.MyLatestArrivalApprovalDto
 import com.jigmnnaga.domain.model.ArrivalApproval
+import com.jigmnnaga.domain.model.ArrivalApprovalCooldown
+import com.jigmnnaga.domain.model.ArrivalApprovalDetail
 import com.jigmnnaga.domain.model.ArrivalApprovalEvent
 import com.jigmnnaga.domain.model.ArrivalApprovalStatus
 import com.jigmnnaga.domain.model.ArrivalApprovalType
 import com.jigmnnaga.domain.model.MemberDepartureStatus
+import com.jigmnnaga.domain.model.MyLatestArrivalApproval
 
 internal fun ArrivalApprovalDto.toDomain() = ArrivalApproval(
     id = id,
@@ -47,3 +53,36 @@ internal fun arrivalApprovalStatusOf(value: String?): ArrivalApprovalStatus = wh
     "CANCELLED" -> ArrivalApprovalStatus.CANCELLED
     else -> ArrivalApprovalStatus.UNKNOWN
 }
+
+internal fun ArrivalApprovalCooldownDto.toDomain() = ArrivalApprovalCooldown(
+    lastRejectedAt = lastRejectedAt,
+    retryAvailableAt = retryAvailableAt,
+    serverNow = serverNow
+)
+
+internal fun ArrivalApprovalDetailDto.toDomain() = ArrivalApprovalDetail(
+    id = id,
+    type = arrivalApprovalTypeOf(type),
+    status = arrivalApprovalStatusOf(status),
+    requestedAt = requestedAt,
+    proposedArrivedAt = proposedArrivedAt,
+    previousArrivedAt = previousArrivedAt,
+    approvedAt = approvedAt,
+    rejectedAt = rejectedAt,
+    cancelledAt = cancelledAt,
+    requesterId = requester?.memberId,
+    targetMemberId = targetMember?.memberId,
+    approverId = approver?.memberId
+)
+
+internal fun MyLatestArrivalApprovalDto.toDomain() = MyLatestArrivalApproval(
+    approvalId = approvalId,
+    type = arrivalApprovalTypeOf(type),
+    status = arrivalApprovalStatusOf(status),
+    requestedAt = requestedAt,
+    cooldown = ArrivalApprovalCooldown(
+        lastRejectedAt = lastRejectedAt,
+        retryAvailableAt = retryAvailableAt,
+        serverNow = serverNow
+    )
+)

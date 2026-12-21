@@ -2,9 +2,12 @@ package com.jigmnnaga.data.repository
 
 import com.jigmnnaga.data.mapper.toDomain
 import com.jigmnnaga.data.remote.dto.ArrivalApprovalBroadcastDto
+import com.jigmnnaga.data.remote.dto.ArrivalApprovalCooldownDto
+import com.jigmnnaga.data.remote.dto.ArrivalApprovalDetailDto
 import com.jigmnnaga.data.remote.dto.ArrivalApprovalDto
 import com.jigmnnaga.data.remote.dto.ArrivalApprovalRequestDto
 import com.jigmnnaga.data.remote.dto.ArrivalApproveRequestDto
+import com.jigmnnaga.data.remote.dto.MyLatestArrivalApprovalDto
 import com.jigmnnaga.domain.model.ArrivalApprovalStatus
 import com.jigmnnaga.domain.model.ArrivalApprovalType
 import com.jigmnnaga.domain.model.MemberDepartureStatus
@@ -112,12 +115,78 @@ class ArrivalApprovalRepositoryImplTest {
     }
 
     @Test
-    fun `이미 처리된 요청(409)은 대기 중이 아닌 요청으로 본다`() {
+    fun `BE 오류 코드에 따라 거절 이유를 나눈다`() {
         assertEquals(
             TravelResult.Rejected(TravelRejectReason.APPROVAL_NOT_PENDING),
-            mapArrivalApprovalError(409, null)
+            mapArrivalApprovalError(409, "ARRIVAL_APPROVAL_NOT_PENDING")
+        )
+        assertEquals(
+            TravelResult.Rejected(TravelRejectReason.APPROVAL_ALREADY_PENDING),
+            mapArrivalApprovalError(409, "ARRIVAL_APPROVAL_ALREADY_PENDING")
+        )
+        assertEquals(
+            TravelResult.Rejected(TravelRejectReason.APPROVAL_COOLDOWN),
+            mapArrivalApprovalError(429, "ARRIVAL_APPROVAL_COOLDOWN")
+        )
+        assertEquals(
+            TravelResult.Rejected(TravelRejectReason.APPROVAL_NO_APPROVER),
+            mapArrivalApprovalError(400, "ARRIVAL_APPROVAL_NO_APPROVER")
         )
         assertEquals(TravelResult.LoginRequired, mapArrivalApprovalError(401, null))
         assertEquals(TravelResult.Failure(retryable = true), mapArrivalApprovalError(500, null))
+    }
+
+    @Test
+    fun `재요청 가능 시각 응답을 바꾼다`() {
+        val body = """{"lastRejectedAt":"2026-12-21T02:29:00","retryAvailableAt":"2026-12-21T02:30:00","serverNow":"2026-12-21T02:29:30"}"""
+        val cooldown = json.decodeFromString(ArrivalApprovalCooldownDto.serializer(), body).toDomain()
+        assertEquals("2026-12-21T02:30:00", cooldown.retryAvailableAt)
+        assertEquals("2026-12-21T02:29:30", cooldown.serverNow)
+    }
+
+    @Test
+    fun `개별 요청 상태 응답을 바꾸고 빠진 처리 시각은 null로 둔다`() {
+        val body = """
+            {"id":42,"appointmentId":10,"type":"ARRIVAL","status":"APPROVED",
+             "requestedAt":"2026-12-21T02:28:00","approvedAt":"2026-12-21T02:28:30",
+             "proposedArrivedAt":"2026-12-21T02:25:00","previousArrivedAt":null,
+             "requester":{"memberId":1,"nickname":"태양"},"targetMember":null,
+             "approver":{"memberId":2,"nickname":"태희"}}
+        """.trimIndent()
+        val detail = json.decodeFromString(ArrivalApprovalDetailDto.serializer(), body).toDomain()
+        assertEquals(42L, detail.id)
+        assertEquals(ArrivalApprovalStatus.APPROVED, detail.status)
+        assertEquals("2026-12-21T02:25:00", detail.proposedArrivedAt)
+        assertEquals("2026-12-21T02:28:30", detail.approvedAt)
+        assertNull(detail.rejectedAt)
+        assertNull(detail.cancelledAt)
+        assertEquals(1L, detail.requesterId)
+        assertNull(detail.targetMemberId)
+        assertEquals(2L, detail.approverId)
+    }
+
+    @Test
+    fun `내 최근 요청 응답을 바꾼다`() {
+        val body = """
+            {"approvalId":42,"type":"ARRIVAL","status":"REJECTED","requestedAt":"2026-12-21T02:28:00",
+             "lastRejectedAt":"2026-12-21T02:29:00","retryAvailableAt":"2026-12-21T02:30:00",
+             "serverNow":"2026-12-21T02:29:30"}
+        """.trimIndent()
+        val latest = json.decodeFromString(MyLatestArrivalApprovalDto.serializer(), body).toDomain()
+        assertEquals(42L, latest.approvalId)
+        assertEquals(ArrivalApprovalStatus.REJECTED, latest.status)
+        assertEquals("2026-12-21T02:30:00", latest.cooldown.retryAvailableAt)
+    }
+
+    @Test
+    fun `없는 요청(404)은 대기 중이 아닌 요청으로, 비참여자(403)는 참여자가 아님으로 본다`() {
+        assertEquals(
+            TravelResult.Rejected(TravelRejectReason.APPROVAL_NOT_PENDING),
+            mapArrivalApprovalError(404, "ARRIVAL_APPROVAL_NOT_FOUND")
+        )
+        assertEquals(
+            TravelResult.Rejected(TravelRejectReason.NOT_PARTICIPANT),
+            mapArrivalApprovalError(403, "NOT_APPOINTMENT_PARTICIPANT")
+        )
     }
 }

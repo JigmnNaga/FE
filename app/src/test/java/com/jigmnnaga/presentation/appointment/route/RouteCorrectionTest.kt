@@ -164,4 +164,16 @@ class RouteCorrectionTest {
         assertEquals(now - 15 * minute, me.arrivedAtMillis)
         assertTrue(vm.uiState.value.moving!!.mySubtitle.startsWith(RouteTime.formatClock(now - 15 * minute)))
     }
+
+    @Test
+    fun `대기 중인 요청은 한 사람당 하나라 도착 확인과 수정 요청을 함께 보낼 수 없다`() {
+        val correcting = arrived.openCorrectionSheet(dayStart, now).selectCorrectionTarget("2").submitCorrection()
+        val movingWithCorrection = RouteSampleData.moving.copy(correctionRequest = correcting.correctionRequest)
+        assertFalse(movingWithCorrection.canArrive())
+
+        val waitingArrival = arrived.copy(
+            arrivalRequest = RouteArrivalRequestUiState(status = RouteArrivalRequestStatus.PENDING)
+        )
+        assertFalse(waitingArrival.canRequestCorrection)
+    }
 }
