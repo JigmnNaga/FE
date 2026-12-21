@@ -1,5 +1,6 @@
 package com.jigmnnaga.data.repository
 
+import android.util.Log
 import com.jigmnnaga.core.websocket.StompClient
 import com.jigmnnaga.core.websocket.StompConnectionState
 import com.jigmnnaga.data.mapper.locationShareErrorOf
@@ -88,13 +89,30 @@ class StompLocationRealtime(
 
     override fun errors(): Flow<LocationShareError> =
         stomp.subscribe("/user/queue/errors").mapNotNull { message ->
-            locationShareErrorOf(decode<ApiErrorBody>(message.body)?.code)
+            val code = decode<ApiErrorBody>(message.body)?.code
+            val error = locationShareErrorOf(code)
+            // 앱이 모르는 코드는 error가 null이라 화면에서 조용히 무시되므로, 받은 코드를 그대로 남긴다.
+            Log.w(TAG, "위치 공유 오류 수신: code=$code, 처리=${error ?: "무시(알 수 없는 코드)"}")
+            error
         }
 
-    override fun sendLocation(appointmentId: Long, latitude: Double, longitude: Double): Boolean = stomp.send(
-        destination = "/pub/appointments/$appointmentId/location",
-        body = json.encodeToString(LocationSendRequestDto.serializer(), LocationSendRequestDto(latitude, longitude))
-    )
+    override fun sendLocation(appointmentId: Long, latitude: Double, longitude: Double): Boolean {
+        val sent = stomp.send(
+            destination = "/pub/appointments/$appointmentId/location",
+            body = json.encodeToString(LocationSendRequestDto.serializer(), LocationSendRequestDto(latitude, longitude))
+        )
+        // 좌표는 남기지 않는다. 보내지 못한 경우(연결 끊김 등)만 경고로 남기고, 성공은 디버그로 남긴다.
+        if (sent) {
+            Log.d(TAG, "위치 전송 성공: appointmentId=$appointmentId")
+        } else {
+            Log.w(TAG, "위치 전송 실패(보내지 못함): appointmentId=$appointmentId")
+        }
+        return sent
+    }
+
+    private companion object {
+        const val TAG = "LocationRealtime"
+    }
 
     private inline fun <reified T> decode(body: String): T? = try {
         json.decodeFromString<T>(body)

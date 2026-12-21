@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jigmnnaga.domain.model.ArrivalApproval
@@ -1067,6 +1068,8 @@ class RouteViewModel(
 
     /** 서버가 내 위치를 거절했을 때. 너무 자주 보낸 경우와 출발 전 오류는 다음 갱신에서 풀리므로 계속 보낸다. */
     private fun onShareError(error: LocationShareError) {
+        val stops = error !in KeepsSharingErrors
+        Log.w(LOCATION_LOG_TAG, "서버가 내 위치를 거절: error=$error, 위치 전송 ${if (stops) "중단" else "계속"}")
         when (error) {
             LocationShareError.SETTING_DISABLED -> {
                 stopLocationSharing()
@@ -1295,6 +1298,8 @@ class RouteViewModel(
     }
 
     private companion object {
+        const val LOCATION_LOG_TAG = "RouteLocation"
+        val KeepsSharingErrors = setOf(LocationShareError.NOT_DEPARTED, LocationShareError.TOO_FREQUENT)
         const val DEFAULT_CURRENT_LOCATION_NAME = "현재 위치"
         const val DEFAULT_SEARCH_DEBOUNCE_MILLIS = 300L
         const val DEFAULT_MOVING_TICK_MILLIS = 30_000L
