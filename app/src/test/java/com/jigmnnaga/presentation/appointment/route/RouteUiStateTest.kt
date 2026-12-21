@@ -135,36 +135,80 @@ class RouteUiStateTest {
     }
 
     @Test
-    fun arriveIsIgnoredUntilNearArrival() {
-        val moving = RouteSampleData.moving
-        assertFalse(moving.canArrive())
-        assertSame(moving, moving.arrive())
-    }
-
-    @Test
-    fun nearArrivalEnablesArrive() {
+    fun movingCanRequestArrivalWithoutWaitingForNearArrival() {
+        assertTrue(RouteSampleData.moving.canArrive())
         assertTrue(RouteSampleData.nearArrival.canArrive())
     }
 
     @Test
-    fun arriveMarksMeArrivedAndDisablesButton() {
-        val arrived = RouteSampleData.nearArrival.arrive()
-        assertTrue(arrived.moving?.hasArrived == true)
-        assertFalse(arrived.canArrive())
-        assertEquals(RouteMemberStatus.ARRIVED, arrived.members.first { it.isMe }.status)
+    fun requestArrivalWaitsForApprovalInsteadOfArriving() {
+        val before = RouteSampleData.moving
+        val pending = before.requestArrival()
+        assertTrue(pending.arrivalRequest.isPending)
+        assertFalse(pending.moving!!.hasArrived)
+        assertFalse(pending.canArrive())
+        assertSame(pending, pending.requestArrival())
+        assertEquals(before.members, pending.members)
     }
 
     @Test
-    fun arriveLeavesFriendsUntouched() {
-        val before = RouteSampleData.nearArrival
-        val after = before.arrive()
-        assertEquals(before.members.filter { !it.isMe }, after.members.filter { !it.isMe })
+    fun cancelledRequestCanBeSentAgainRightAway() {
+        val cancelled = RouteSampleData.moving.requestArrival().cancelArrivalRequest()
+        assertEquals(RouteArrivalRequestStatus.NONE, cancelled.arrivalRequest.status)
+        assertTrue(cancelled.canArrive())
     }
 
     @Test
-    fun arriveCannotRunTwice() {
-        val arrived = RouteSampleData.nearArrival.arrive()
-        assertSame(arrived, arrived.arrive())
+    fun rejectedRequestBlocksRetryUntilTheWaitEnds() {
+        val rejected = RouteSampleData.moving.requestArrival().arrivalRequestRejected(60)
+        assertTrue(rejected.arrivalRequest.isCoolingDown)
+        assertEquals(60, rejected.arrivalRequest.retryRemainingSeconds)
+        assertFalse(rejected.canArrive())
+
+        val later = rejected.withArrivalRetryRemaining(1)
+        assertEquals(1, later.arrivalRequest.retryRemainingSeconds)
+        assertFalse(later.canArrive())
+
+        val done = later.withArrivalRetryRemaining(0)
+        assertEquals(RouteArrivalRequestStatus.NONE, done.arrivalRequest.status)
+        assertTrue(done.canArrive())
+    }
+
+    @Test
+    fun rejectionIsIgnoredWithoutPendingRequest() {
+        val moving = RouteSampleData.moving
+        assertSame(moving, moving.arrivalRequestRejected(60))
+        assertSame(moving, moving.cancelArrivalRequest())
+        assertSame(moving, moving.arrivalRequestApproved())
+    }
+
+    @Test
+    fun cannotRequestArrivalWithoutAnotherMemberToApprove() {
+        val alone = RouteSampleData.moving.let { state -> state.copy(members = state.members.filter { it.isMe }) }
+        assertFalse(alone.hasArrivalApprover)
+        assertFalse(alone.canArrive())
+        assertSame(alone, alone.requestArrival())
+    }
+
+    @Test
+    fun cannotRequestArrivalAfterArrivingOrWhenSharingEnded() {
+        assertFalse(RouteSampleData.arrived.canArrive())
+        assertFalse(RouteSampleData.moving.copy(locationSharingEnded = true).canArrive())
+    }
+
+    @Test
+    fun gpsArrivalKeepsPendingRequestForArrivalTimeCheck() {
+        val checking = RouteSampleData.moving.requestArrival().forceArrive()
+        assertTrue(checking.moving!!.hasArrived)
+        assertTrue(checking.arrivalRequest.isPending)
+        assertTrue(checking.showsArrivalTimeCheck)
+        assertFalse(RouteSampleData.moving.requestArrival().showsArrivalTimeCheck)
+    }
+
+    @Test
+    fun approvedRequestEnds() {
+        val approved = RouteSampleData.moving.requestArrival().arrivalRequestApproved()
+        assertEquals(RouteArrivalRequestStatus.NONE, approved.arrivalRequest.status)
     }
 
     @Test

@@ -100,6 +100,7 @@ fun RouteRoute(
             onToggleMyRoute = viewModel::onToggleMyRoute,
             onArrive = viewModel::onArrive,
             onMyLocationClick = {},
+            onCancelArrivalRequest = viewModel::onCancelArrivalRequest,
             modifier = Modifier.fillMaxSize(),
             onOpenStartPicker = viewModel::onOpenStartPicker,
             onRetryOptions = viewModel::onRetryTravelOptions

@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
 
 /**
  * 이동 경로 화면(ROU-001)의 단계 전환, 출발 위치 선택, 이동 API 연동을 맡는다.
- * 고른 출발 위치를 약속에 등록하고 이동수단 후보를 불러오며, "지금 출발하기"와 "도착"을 서버에 알린다.
+ * 고른 출발 위치를 약속에 등록하고 이동수단 후보를 불러오며, "지금 출발하기"를 서버에 알린다.
+ * "도착했어요"는 바로 도착 완료가 아니라 다른 참여자의 승인을 기다리는 수동 도착 요청이다.
  * 실시간 위치 공유(STOMP)도 맡는다. 화면이 만들어지면 연결해 친구들의 이동·도착 소식과 내 도착 예정 시각을 받고,
  * 내가 출발하면 내 위치를 일정 간격으로 서버에 보낸다. 지도 위 표식 그리기는 후속 작업이다.
  *
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
  * @param locationUpdates 이동 중 내 위치 변화
  * @param addressResolver 현재 위치 좌표를 주소로 바꾸는 도구. 없거나 실패하면 주소 없이 "현재 위치"만 보여 준다.
  * @param locationSendIntervalMillis 내 위치를 서버에 보내는 최소 간격(서버는 1초 안의 반복 전송을 거절한다)
+ * @param arrivalRetryTickMillis 도착 요청이 거절된 뒤 다시 요청할 수 있을 때까지 남은 초를 다시 계산하는 간격
  */
 class RouteViewModel(
     initialState: RouteUiState = RouteUiState(),
@@ -64,7 +66,8 @@ class RouteViewModel(
     private val locationRealtime: LocationRealtime? = null,
     private val locationUpdates: CurrentLocationUpdates? = null,
     private val locationSendIntervalMillis: Long = DEFAULT_LOCATION_SEND_MILLIS,
-    private val addressResolver: CurrentAddressResolver? = null
+    private val addressResolver: CurrentAddressResolver? = null,
+    private val arrivalRetryTickMillis: Long = DEFAULT_ARRIVAL_RETRY_TICK_MILLIS
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(initialState)
     val uiState: StateFlow<RouteUiState> = _uiState.asStateFlow()
@@ -84,6 +87,7 @@ class RouteViewModel(
     private val myMemberId: String? = initialState.members.firstOrNull { it.isMe }?.id
 
     private var restoreJob: Job? = null
+    private var arrivalRetryJob: Job? = null
     private var sharingDisabledNoticed = false
     private var sharingEndedNoticed = false
 
@@ -252,26 +256,43 @@ class RouteViewModel(
     fun onToggleMyRoute() = _uiState.update { it.toggleMyRouteExpanded() }
 
     /**
-     * "도착". 서버에 도착을 알린 뒤 도착 완료로 바꾼다. 이미 도착한 상태라는 응답은 도착한 것으로 본다.
-     * 저장소가 없으면 화면 안에서만 바뀐다.
+     * "도착했어요". 바로 도착 완료로 바꾸지 않고 다른 참여자의 승인을 기다리는 상태로 바꾼다.
+     * 서버 요청(`POST /arrival-approvals`)과 승인·거절 소식 연결은 도착 승인 API 연동 작업에서 붙인다.
      */
-    fun onArrive() {
-        val repository = travelRepository
-        if (repository == null) {
-            _uiState.update { it.arrive() }
-            return
+    fun onArrive() = _uiState.update { it.requestArrival() }
+
+    /** 승인 대기 중인 내 도착 요청을 취소한다. 취소하면 바로 다시 요청할 수 있다. */
+    fun onCancelArrivalRequest() = _uiState.update { it.cancelArrivalRequest() }
+
+    /**
+     * 다른 참여자가 내 도착 요청을 승인했다. [arrivedAtMillis]는 승인한 참여자가 고른 실제 도착 시각이다.
+     * GPS로 이미 도착 처리됐다면 도착 시각만 승인된 시각으로 바꾼다.
+     */
+    fun onArrivalRequestApproved(arrivedAtMillis: Long) {
+        if (!_uiState.value.arrivalRequest.isPending) return
+        if (_uiState.value.moving?.hasArrived == true) {
+            _uiState.update { it.withMyArrivedAt(arrivedAtMillis) }
+        } else {
+            applyMyArrival(arrivedAtMillis)
         }
-        if (!_uiState.value.canArrive()) return
-        setActionStatus(RouteRequestStatus.LOADING)
-        viewModelScope.launch {
-            val result = repository.arrive(appointmentId)
-            if (result.isSuccessOr(TravelRejectReason.ALREADY_ARRIVED)) {
-                applyMyArrival(nowMillis())
-            } else {
-                setActionStatus(RouteRequestStatus.FAILED)
+        _uiState.update { it.arrivalRequestApproved() }
+    }
+
+    /** 다른 참여자가 내 도착 요청을 거절했다. 1분 동안 다시 요청할 수 없고, 남은 초를 매초 줄여 보여 준다. */
+    fun onArrivalRequestRejected() {
+        if (!_uiState.value.arrivalRequest.isPending) return
+        val retryAt = nowMillis() + ARRIVAL_RETRY_MILLIS
+        _uiState.update { it.arrivalRequestRejected(secondsUntil(retryAt)) }
+        arrivalRetryJob?.cancel()
+        arrivalRetryJob = viewModelScope.launch {
+            while (_uiState.value.arrivalRequest.isCoolingDown) {
+                delay(arrivalRetryTickMillis)
+                _uiState.update { it.withArrivalRetryRemaining(secondsUntil(retryAt)) }
             }
         }
     }
+
+    private fun secondsUntil(at: Long): Int = ((at - nowMillis() + 999L) / 1_000L).coerceAtLeast(0L).toInt()
 
     /** 내 도착을 화면에 반영한다. 서버 응답으로도, 서버가 위치로 도착을 알아챈 소식으로도 들어오며 한 번만 반영한다. */
     private fun applyMyArrival(at: Long) {
@@ -279,17 +300,21 @@ class RouteViewModel(
         movingTickerJob?.cancel()
         stopLocationSharing()
         _uiState.update { state ->
-            val arrived = state.copy(actionStatus = RouteRequestStatus.IDLE).forceArrive()
-            val moving = arrived.moving?.toArrived(at, appointmentMillis, travelLabels)
-            arrived.copy(
-                moving = moving,
-                destinationEstimateTitle = travelLabels.arrivedEstimateTitle.format(RouteTime.formatClock(at)),
-                destinationEstimateNote = arrivedEstimateNote(at, appointmentMillis, travelLabels),
-                members = arrived.members.map { member ->
-                    if (member.isMe && moving != null) member.copy(description = moving.mySubtitle) else member
-                }
-            )
+            state.copy(actionStatus = RouteRequestStatus.IDLE).forceArrive().withMyArrivedAt(at)
         }
+    }
+
+    /** 도착 완료 상태의 도착 시각을 [at]으로 맞춘다. 내 카드, 도착지 카드, 출발·도착 요약이 모두 이 시각을 쓴다. */
+    private fun RouteUiState.withMyArrivedAt(at: Long): RouteUiState {
+        val arrived = moving?.takeIf { it.hasArrived }?.toArrived(at, appointmentMillis, travelLabels) ?: return this
+        return copy(
+            moving = arrived,
+            destinationEstimateTitle = travelLabels.arrivedEstimateTitle.format(RouteTime.formatClock(at)),
+            destinationEstimateNote = arrivedEstimateNote(at, appointmentMillis, travelLabels),
+            members = members.map { member ->
+                if (member.isMe) member.copy(description = arrived.mySubtitle) else member
+            }
+        )
     }
 
     private fun setActionStatus(status: RouteRequestStatus) =
@@ -840,6 +865,10 @@ class RouteViewModel(
         const val DEFAULT_SEARCH_DEBOUNCE_MILLIS = 300L
         const val DEFAULT_MOVING_TICK_MILLIS = 30_000L
         const val DEFAULT_LOCATION_SEND_MILLIS = 5_000L
+        const val DEFAULT_ARRIVAL_RETRY_TICK_MILLIS = 1_000L
+
+        /** 도착 요청이 거절된 뒤 다시 요청할 수 있을 때까지 기다리는 시간(서버 규칙 1분). */
+        const val ARRIVAL_RETRY_MILLIS = 60_000L
         const val CURRENT_LOCATION_ID = "current"
         val RetryableCurrentStatuses = setOf(
             RouteCurrentLocationStatus.FAILED,

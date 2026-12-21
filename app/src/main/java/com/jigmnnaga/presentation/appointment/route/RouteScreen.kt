@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.component.AppButton
+import com.jigmnnaga.core.designsystem.component.AppButtonPair
 import com.jigmnnaga.core.designsystem.component.ButtonVariant
 import com.jigmnnaga.core.designsystem.component.MeetingHeader
 import com.jigmnnaga.core.designsystem.theme.AppColors
@@ -79,7 +80,8 @@ fun RouteScreen(
     onMyLocationClick: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenStartPicker: () -> Unit = {},
-    onRetryOptions: () -> Unit = {}
+    onRetryOptions: () -> Unit = {},
+    onCancelArrivalRequest: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -106,7 +108,8 @@ fun RouteScreen(
             onMyLocationClick = onMyLocationClick,
             modifier = Modifier.weight(1f),
             onOpenStartPicker = onOpenStartPicker,
-            onRetryOptions = onRetryOptions
+            onRetryOptions = onRetryOptions,
+            onCancelArrivalRequest = onCancelArrivalRequest
         )
     }
 }
@@ -126,7 +129,8 @@ fun RouteBody(
     onMyLocationClick: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenStartPicker: () -> Unit = {},
-    onRetryOptions: () -> Unit = {}
+    onRetryOptions: () -> Unit = {},
+    onCancelArrivalRequest: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -153,7 +157,12 @@ fun RouteBody(
             }
         }
 
-        ActionBar(state = state, onStartMoving = onStartMoving, onArrive = onArrive)
+        ActionBar(
+            state = state,
+            onStartMoving = onStartMoving,
+            onArrive = onArrive,
+            onCancelArrivalRequest = onCancelArrivalRequest
+        )
     }
 }
 
@@ -921,11 +930,13 @@ private fun MovingBody(
         val moving = state.moving
         state.members.forEach { member ->
             if (member.isMe && moving != null) {
+                val (title, subtitle) = myRouteCardTexts(state, moving)
                 MyRouteCard(
                     member = member,
                     moving = moving,
+                    title = title,
+                    subtitle = subtitle,
                     expanded = state.isMyRouteExpanded,
-                    sharingEnded = state.showsSharingEnded,
                     onToggle = onToggleMyRoute
                 )
             } else {
@@ -936,12 +947,35 @@ private fun MovingBody(
     }
 }
 
+/**
+ * 내 카드의 두 줄. 위치 공유 종료, 수동 도착 요청(승인 대기·거절·GPS 도착 후 시각 확인), 확인해 줄 참여자 없음 순서로
+ * 이동 중 문구 대신 보여 준다(Figma ROU-001-03 03·05·06·07·08).
+ */
+@Composable
+private fun myRouteCardTexts(state: RouteUiState, moving: RouteMovingUiState): Pair<String, String> {
+    val request = state.arrivalRequest
+    return when {
+        state.showsSharingEnded -> stringResource(R.string.route_my_title_sharing_ended) to
+            stringResource(R.string.route_my_subtitle_sharing_ended)
+        state.showsArrivalTimeCheck -> stringResource(R.string.route_my_title_arrival_time_check) to
+            stringResource(R.string.route_my_subtitle_arrival_time_check)
+        moving.hasArrived -> moving.myTitle to moving.mySubtitle
+        request.isPending -> stringResource(R.string.route_my_title_arrival_pending) to
+            stringResource(R.string.route_my_subtitle_arrival_pending)
+        request.isCoolingDown -> stringResource(R.string.route_my_title_arrival_rejected) to
+            stringResource(R.string.route_my_subtitle_arrival_rejected)
+        !state.hasArrivalApprover -> moving.myTitle to stringResource(R.string.route_my_subtitle_no_arrival_approver)
+        else -> moving.myTitle to moving.mySubtitle
+    }
+}
+
 @Composable
 private fun MyRouteCard(
     member: RouteMemberUiState,
     moving: RouteMovingUiState,
+    title: String,
+    subtitle: String,
     expanded: Boolean,
-    sharingEnded: Boolean,
     onToggle: () -> Unit
 ) {
     val toggleDescription = stringResource(
@@ -976,12 +1010,12 @@ private fun MyRouteCard(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (sharingEnded) stringResource(R.string.route_my_title_sharing_ended) else moving.myTitle,
+                    text = title,
                     style = MaterialTheme.typography.titleSmall.sized(14, 21),
                     color = AppColors.Monotone.SoftBlack
                 )
                 Text(
-                    text = if (sharingEnded) stringResource(R.string.route_my_subtitle_sharing_ended) else moving.mySubtitle,
+                    text = subtitle,
                     style = MaterialTheme.typography.labelSmall.sized(12, 18),
                     color = AppColors.Monotone.Gray600
                 )
@@ -1067,24 +1101,14 @@ private fun FriendCard(member: RouteMemberUiState) {
 // ---------------------------------------------------------------- 하단 버튼
 
 @Composable
-private fun ActionBar(state: RouteUiState, onStartMoving: () -> Unit, onArrive: () -> Unit) {
+private fun ActionBar(
+    state: RouteUiState,
+    onStartMoving: () -> Unit,
+    onArrive: () -> Unit,
+    onCancelArrivalRequest: () -> Unit
+) {
     val moving = state.moving
-    val label = when (state.stage) {
-        RouteStage.OVERVIEW -> stringResource(R.string.route_action_leave_now)
-        RouteStage.SELECT -> stringResource(R.string.route_action_depart_now)
-        RouteStage.MOVING -> stringResource(
-            when {
-                state.showsSharingEnded -> R.string.route_action_sharing_ended
-                state.canArrive() || moving?.hasArrived == true -> R.string.route_action_arrive
-                else -> R.string.route_action_moving
-            }
-        )
-    }
-    val enabled = when (state.stage) {
-        RouteStage.OVERVIEW -> false
-        RouteStage.SELECT -> state.canStart()
-        RouteStage.MOVING -> state.canArrive()
-    }
+    val request = state.arrivalRequest
     if (state.actionStatus == RouteRequestStatus.FAILED) {
         Text(
             text = stringResource(R.string.route_action_failed),
@@ -1098,15 +1122,56 @@ private fun ActionBar(state: RouteUiState, onStartMoving: () -> Unit, onArrive: 
             textAlign = TextAlign.Center
         )
     }
+    val buttonModifier = Modifier
+        .padding(horizontal = AppDimens.Spacing20)
+        .padding(top = 1.dp, bottom = 15.dp)
+    // 승인 대기 중에는 왼쪽 "요청 취소", 오른쪽 비활성 "승인 대기 중"(GPS로 먼저 도착했으면 "시각 확인 대기 중")을 둔다.
+    if (state.stage == RouteStage.MOVING && request.isPending && !state.showsSharingEnded) {
+        AppButtonPair(
+            leftText = stringResource(R.string.route_action_cancel_arrival_request),
+            rightText = stringResource(
+                if (moving?.hasArrived == true) {
+                    R.string.route_action_arrival_time_check_pending
+                } else {
+                    R.string.route_action_arrival_pending
+                }
+            ),
+            onLeftClick = onCancelArrivalRequest,
+            onRightClick = {},
+            leftEnabled = state.actionStatus != RouteRequestStatus.LOADING,
+            rightEnabled = false,
+            modifier = buttonModifier,
+            leftTestTag = "route-arrival-cancel-button",
+            rightTestTag = "route-action-button"
+        )
+        return
+    }
+    val label = when (state.stage) {
+        RouteStage.OVERVIEW -> stringResource(R.string.route_action_leave_now)
+        RouteStage.SELECT -> stringResource(R.string.route_action_depart_now)
+        RouteStage.MOVING -> when {
+            state.showsSharingEnded -> stringResource(R.string.route_action_sharing_ended)
+            moving?.hasArrived == true -> stringResource(R.string.route_action_arrive)
+            request.isCoolingDown -> stringResource(
+                R.string.route_action_arrival_retry_wait,
+                request.retryRemainingSeconds
+            )
+            !state.hasArrivalApprover -> stringResource(R.string.route_action_arrival_unavailable)
+            state.canArrive() -> stringResource(R.string.route_action_request_arrival)
+            else -> stringResource(R.string.route_action_moving)
+        }
+    }
+    val enabled = when (state.stage) {
+        RouteStage.OVERVIEW -> false
+        RouteStage.SELECT -> state.canStart()
+        RouteStage.MOVING -> state.canArrive()
+    }
     AppButton(
         text = label,
         variant = ButtonVariant.DEFAULT,
         enabled = enabled,
         onClick = if (state.stage == RouteStage.MOVING) onArrive else onStartMoving,
-        modifier = Modifier
-            .padding(horizontal = AppDimens.Spacing20)
-            .padding(top = 1.dp, bottom = 15.dp)
-            .testTag("route-action-button")
+        modifier = buttonModifier.testTag("route-action-button")
     )
 }
 
@@ -1199,3 +1264,22 @@ private fun RouteNearArrivalPreview() = RoutePreview(RouteSampleData.nearArrival
 @Preview(showBackground = true, widthDp = 412, heightDp = 960)
 @Composable
 private fun RouteArrivedPreview() = RoutePreview(RouteSampleData.arrived)
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892, name = "ROU-001-03 / 03 수동 도착 · 승인 대기")
+@Composable
+private fun RouteArrivalPendingPreview() = RoutePreview(RouteSampleData.moving.requestArrival())
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892, name = "ROU-001-03 / 06 수동 도착 · 요청 거절")
+@Composable
+private fun RouteArrivalRejectedPreview() =
+    RoutePreview(RouteSampleData.moving.requestArrival().arrivalRequestRejected(52))
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892, name = "ROU-001-03 / 07 수동 도착 · 확인해 줄 참여자 없음")
+@Composable
+private fun RouteArrivalNoApproverPreview() =
+    RoutePreview(RouteSampleData.moving.let { state -> state.copy(members = state.members.filter { it.isMe }) })
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 892, name = "ROU-001-03 / 08 GPS 도착 완료 · 시각 확인 대기")
+@Composable
+private fun RouteArrivalTimeCheckPreview() =
+    RoutePreview(RouteSampleData.moving.requestArrival().forceArrive())

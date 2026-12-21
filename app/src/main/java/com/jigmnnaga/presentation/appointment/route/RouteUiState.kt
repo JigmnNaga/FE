@@ -134,6 +134,25 @@ data class RouteStartPickerUiState(
 /** 서버 요청이 진행 중인지 실패했는지. */
 enum class RouteRequestStatus { IDLE, LOADING, FAILED }
 
+/** 내 수동 도착 승인 요청 상태. 요청하지 않았거나 취소·승인으로 끝났으면 NONE이다. */
+enum class RouteArrivalRequestStatus { NONE, PENDING, REJECTED }
+
+/**
+ * 내 수동 도착 승인 요청. "도착했어요"를 누르면 바로 도착이 되지 않고, 다른 참여자가 승인할 때까지 기다린다.
+ * 거절되면 [retryRemainingSeconds]초 동안 다시 요청할 수 없다.
+ */
+data class RouteArrivalRequestUiState(
+    val status: RouteArrivalRequestStatus = RouteArrivalRequestStatus.NONE,
+    /** 거절된 뒤 다시 요청할 수 있을 때까지 남은 초. [RouteArrivalRequestStatus.REJECTED]일 때만 쓴다. */
+    val retryRemainingSeconds: Int = 0
+) {
+    val isPending: Boolean get() = status == RouteArrivalRequestStatus.PENDING
+
+    /** 거절된 뒤 아직 다시 요청할 수 없는 동안인지. */
+    val isCoolingDown: Boolean
+        get() = status == RouteArrivalRequestStatus.REJECTED && retryRemainingSeconds > 0
+}
+
 /** 화면이 보여 주는 단계. 초기화면 → 내 이동 경로 설정 → 약속 이동 순으로 넘어간다. */
 enum class RouteStage { OVERVIEW, SELECT, MOVING }
 
@@ -186,7 +205,9 @@ data class RouteUiState(
     /** 약속이 끝나거나 취소되어 위치 공유가 종료됐는지. 종료되면 위치를 보내지도 받지도 않는다. */
     val locationSharingEnded: Boolean = false,
     /** 위치 공유가 종료됐다는 안내를 한 번 보여 줘야 하는지. */
-    val locationSharingEndedNotice: Boolean = false
+    val locationSharingEndedNotice: Boolean = false,
+    /** 내 수동 도착 승인 요청 상태. */
+    val arrivalRequest: RouteArrivalRequestUiState = RouteArrivalRequestUiState()
 ) {
     /** 이미 출발했거나 도착해서 내 이동 상태를 되돌려야 하는지. */
     val needsRestore: Boolean
@@ -225,12 +246,27 @@ data class RouteUiState(
             actionStatus != RouteRequestStatus.LOADING
     }
 
-    /** 약속 이동 단계의 "도착" 버튼을 누를 수 있는지. */
+    /** 내 도착을 확인해 줄 다른 참여자가 있는지. 없으면 수동 도착을 요청할 수 없다. */
+    val hasArrivalApprover: Boolean
+        get() = members.any { !it.isMe }
+
+    /**
+     * 약속 이동 단계의 "도착했어요"(수동 도착 요청)를 누를 수 있는지.
+     * 출발한 뒤 아직 도착하지 않았고 위치 공유가 끝나지 않았으며, 확인해 줄 다른 참여자가 있고,
+     * 승인 대기 중인 내 요청이 없고 거절된 뒤 1분이 지났어야 한다. GPS 거리나 도착까지 남은 시간은 보지 않는다.
+     */
     fun canArrive(): Boolean {
         val moving = moving ?: return false
-        return stage == RouteStage.MOVING && moving.canArrive && !moving.hasArrived && !locationSharingEnded &&
-            actionStatus != RouteRequestStatus.LOADING
+        return stage == RouteStage.MOVING && !moving.hasArrived && !locationSharingEnded && hasArrivalApprover &&
+            !arrivalRequest.isPending && !arrivalRequest.isCoolingDown && actionStatus != RouteRequestStatus.LOADING
     }
+
+    /**
+     * GPS로 먼저 도착 처리됐지만 내 수동 도착 요청이 아직 승인 대기 중인지.
+     * 이때는 다른 참여자가 실제 도착 시각을 확인하는 중이라 내 카드와 하단 버튼을 "시각 확인 대기"로 보여 준다.
+     */
+    val showsArrivalTimeCheck: Boolean
+        get() = stage == RouteStage.MOVING && moving?.hasArrived == true && arrivalRequest.isPending
 
     /**
      * 이동 중에 약속이 끝나거나 취소되어 위치 공유가 종료됐고 아직 도착하지 못했는지.
@@ -380,18 +416,39 @@ data class RouteUiState(
         }
     }
 
-    /** 도착 버튼. 도착 직전이 아니면 그대로 둔다. */
-    fun arrive(): RouteUiState {
-        val current = moving
-        return if (canArrive() && current != null) {
-            copy(
-                moving = current.copy(canArrive = false, hasArrived = true),
-                members = members.map { member ->
-                    if (member.isMe) member.copy(status = RouteMemberStatus.ARRIVED) else member
-                }
-            )
+    /** "도착했어요". 바로 도착으로 바꾸지 않고 다른 참여자의 승인을 기다린다. [canArrive]가 아니면 그대로 둔다. */
+    fun requestArrival(): RouteUiState =
+        if (canArrive()) {
+            copy(arrivalRequest = RouteArrivalRequestUiState(status = RouteArrivalRequestStatus.PENDING))
         } else {
             this
         }
+
+    /** 승인 대기 중인 내 요청을 취소한다. 직접 취소하면 1분을 기다리지 않고 바로 다시 요청할 수 있다. */
+    fun cancelArrivalRequest(): RouteUiState =
+        if (arrivalRequest.isPending) copy(arrivalRequest = RouteArrivalRequestUiState()) else this
+
+    /** 다른 참여자가 내 요청을 거절했다. [retrySeconds]초 뒤에 다시 요청할 수 있다. */
+    fun arrivalRequestRejected(retrySeconds: Int): RouteUiState =
+        if (arrivalRequest.isPending) {
+            copy(
+                arrivalRequest = RouteArrivalRequestUiState(
+                    status = RouteArrivalRequestStatus.REJECTED,
+                    retryRemainingSeconds = retrySeconds.coerceAtLeast(0)
+                )
+            ).withArrivalRetryRemaining(retrySeconds)
+        } else {
+            this
+        }
+
+    /** 거절된 뒤 다시 요청할 수 있을 때까지 남은 초를 바꾼다. 0이 되면 다시 요청할 수 있다. */
+    fun withArrivalRetryRemaining(seconds: Int): RouteUiState = when {
+        arrivalRequest.status != RouteArrivalRequestStatus.REJECTED -> this
+        seconds <= 0 -> copy(arrivalRequest = RouteArrivalRequestUiState())
+        else -> copy(arrivalRequest = arrivalRequest.copy(retryRemainingSeconds = seconds))
     }
+
+    /** 다른 참여자가 승인해 내 요청이 끝났다. 도착 완료 처리는 [RouteViewModel]이 맡는다. */
+    fun arrivalRequestApproved(): RouteUiState =
+        if (arrivalRequest.isPending) copy(arrivalRequest = RouteArrivalRequestUiState()) else this
 }
