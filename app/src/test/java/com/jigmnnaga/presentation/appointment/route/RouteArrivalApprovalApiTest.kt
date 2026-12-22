@@ -158,8 +158,14 @@ class RouteArrivalApprovalApiTest {
         requesterDepartureStatus = departure
     )
 
-    private fun event(id: Long, status: ArrivalApprovalStatus, type: ArrivalApprovalType = ArrivalApprovalType.ARRIVAL) {
-        realtime.approvals.tryEmit(ArrivalApprovalEvent(id, 7L, type, status))
+    private fun event(
+        id: Long,
+        status: ArrivalApprovalStatus,
+        type: ArrivalApprovalType = ArrivalApprovalType.ARRIVAL,
+        approverId: Long? = null,
+        approverNickname: String? = null
+    ) {
+        realtime.approvals.tryEmit(ArrivalApprovalEvent(id, 7L, type, status, approverId, approverNickname))
         dispatcher.scheduler.runCurrent()
     }
 
@@ -628,5 +634,37 @@ class RouteArrivalApprovalApiTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(1, repository.calls.count { it == "pending:7" })
+    }
+
+    @Test
+    fun `승인 완료 소식에 승인자 이름이 있으면 누가 승인했는지 안내한다`() {
+        val vm = vm()
+
+        event(102, ArrivalApprovalStatus.APPROVED, approverId = 3L, approverNickname = "하은")
+
+        assertEquals(RouteApprovalNotice("하은", correction = false), vm.uiState.value.approvalNotice)
+        vm.onApprovalNoticeShown()
+        assertNull(vm.uiState.value.approvalNotice)
+    }
+
+    @Test
+    fun `도착 시각 수정 승인은 수정 안내로 보여 준다`() {
+        val vm = vm()
+
+        event(102, ArrivalApprovalStatus.APPROVED, ArrivalApprovalType.CORRECTION, approverId = 3L, approverNickname = "하은")
+
+        assertEquals(RouteApprovalNotice("하은", correction = true), vm.uiState.value.approvalNotice)
+    }
+
+    @Test
+    fun `승인자 정보가 없거나 승인이 아닌 소식은 승인 안내를 띄우지 않는다`() {
+        val vm = vm()
+
+        event(102, ArrivalApprovalStatus.APPROVED)
+        event(103, ArrivalApprovalStatus.REJECTED)
+        event(104, ArrivalApprovalStatus.CANCELLED)
+        event(105, ArrivalApprovalStatus.REJECTED, approverId = 3L, approverNickname = "하은")
+
+        assertNull(vm.uiState.value.approvalNotice)
     }
 }

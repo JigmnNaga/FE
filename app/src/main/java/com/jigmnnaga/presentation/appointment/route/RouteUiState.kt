@@ -59,6 +59,9 @@ data class RouteOptionUiState(
     val summarySegments: List<RouteSummarySegment> = emptyList()
 )
 
+/** 승인 완료 안내. [approverName]이 승인했고, [correction]이면 도착 시각 수정 승인이다. */
+data class RouteApprovalNotice(val approverName: String, val correction: Boolean)
+
 data class RouteSummarySegment(val name: String, val duration: String, val transit: Boolean)
 
 enum class RouteMemberStatus { NOT_STARTED, MOVING, ARRIVED }
@@ -336,6 +339,8 @@ data class RouteUiState(
     val incomingArrivalRequests: List<RouteIncomingArrivalRequest> = emptyList(),
     /** 다른 참여자가 먼저 처리한 요청이라 팝업을 닫았다는 안내를 한 번 보여 줘야 하는지. */
     val arrivalRequestHandledNotice: Boolean = false,
+    /** 누가 승인했는지 한 번 보여 줘야 하는 안내. 없으면 null이다. */
+    val approvalNotice: RouteApprovalNotice? = null,
     /** 도착 시각 수정 요청 바텀시트. */
     val correctionSheet: RouteCorrectionSheetUiState = RouteCorrectionSheetUiState(),
     /** 승인을 기다리는 내 도착 시각 수정 요청. 없으면 null이다. */

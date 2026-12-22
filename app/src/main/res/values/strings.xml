@@ -632,6 +632,8 @@
     <string name="route_arrival_approval_time_select_description">실제 도착 시각 고르기</string>
     <string name="route_arrival_approval_reject">거절</string>
     <string name="route_arrival_approval_approve">승인</string>
+    <string name="route_arrival_approved_by">%1$s님이 도착을 승인했어요</string>
+    <string name="route_correction_approved_by">%1$s님이 도착 시각 수정을 승인했어요</string>
     <string name="route_arrival_approval_handled">다른 참여자가 먼저 처리한 요청이에요</string>
     <string name="route_correction_entry">도착 시각 수정</string>
     <string name="route_correction_me">나</string>

@@ -44,7 +44,10 @@ data class ArrivalApprovalBroadcastDto(
     val approvalId: Long,
     val appointmentId: Long,
     val type: String? = null,
-    val status: String? = null
+    val status: String? = null,
+    /** 승인한 참여자. 승인 완료 소식에만 있고, 요청 생성·거절·취소 소식에서는 null이다. */
+    val approverId: Long? = null,
+    val approverNickname: String? = null
 )
 
 /** 재요청 가능 시각(`GET .../arrival-approvals/cooldown?type=`) 응답의 `data`. */

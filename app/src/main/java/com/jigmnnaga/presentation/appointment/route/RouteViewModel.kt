@@ -711,6 +711,7 @@ class RouteViewModel(
     private fun onArrivalApprovalEvent(event: ArrivalApprovalEvent) {
         val state = _uiState.value
         val id = event.approvalId
+        showApprovalNotice(event)
         when {
             (state.arrivalRequest.isPending && state.arrivalRequest.approvalId == id) ||
                 state.correctionRequest?.approvalId == id ->
@@ -743,6 +744,18 @@ class RouteViewModel(
 
     fun onArrivalRequestHandledNoticeShown() =
         _uiState.update { it.copy(arrivalRequestHandledNotice = false) }
+
+    /** 승인 완료 소식이고 승인자 이름이 있으면, 내가 승인한 게 아닐 때 누가 승인했는지 한 번 알린다. */
+    private fun showApprovalNotice(event: ArrivalApprovalEvent) {
+        val name = event.approverNickname?.takeIf { it.isNotBlank() } ?: return
+        if (event.status != ArrivalApprovalStatus.APPROVED) return
+        if (event.approverId != null && isMe(event.approverId)) return
+        _uiState.update {
+            it.copy(approvalNotice = RouteApprovalNotice(name, event.type == ArrivalApprovalType.CORRECTION))
+        }
+    }
+
+    fun onApprovalNoticeShown() = _uiState.update { it.copy(approvalNotice = null) }
 
     private fun secondsUntil(at: Long): Int = ((at - nowMillis() + 999L) / 1_000L).coerceAtLeast(0L).toInt()
 

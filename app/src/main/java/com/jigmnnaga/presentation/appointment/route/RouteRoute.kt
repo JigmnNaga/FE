@@ -91,6 +91,14 @@ fun RouteRoute(
         }
     }
 
+    // 승인이 완료되면 누가 승인했는지 한 번 알린다.
+    LaunchedEffect(state.approvalNotice) {
+        val notice = state.approvalNotice ?: return@LaunchedEffect
+        viewModel.onApprovalNoticeShown()
+        val resId = if (notice.correction) R.string.route_correction_approved_by else R.string.route_arrival_approved_by
+        snackbarHostState.showSnackbar(context.getString(resId, notice.approverName))
+    }
+
     // 다른 참여자가 먼저 처리한 도착 요청이라 팝업을 닫았을 때 한 번 알린다.
     val arrivalHandledMessage = stringResource(R.string.route_arrival_approval_handled)
     LaunchedEffect(state.arrivalRequestHandledNotice) {
