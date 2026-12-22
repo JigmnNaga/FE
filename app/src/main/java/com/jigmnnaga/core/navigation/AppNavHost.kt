@@ -1,5 +1,13 @@
 package com.jigmnnaga.core.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -41,11 +49,38 @@ fun AppNavHost(
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier
+        modifier = modifier,
+        enterTransition = { forwardEnter },
+        exitTransition = { forwardExit },
+        popEnterTransition = { backEnter },
+        popExitTransition = { backExit }
     ) {
         destinations(navigator)
     }
 }
+
+// 화면 이동 효과. 앱 전체가 같은 효과를 쓴다. 새 화면은 오른쪽에서 조금만 밀려 들어오며 나타나고,
+// 이전 화면은 왼쪽으로 조금 밀리며 사라진다. 뒤로 가면 반대로 움직인다. 저사양 기기에서도 가볍도록
+// 화면 너비의 일부만 움직이고 시간을 짧게 둔다.
+private const val TransitionMillis = 300
+private const val FadeMillis = 220
+private val transitionEasing = FastOutSlowInEasing
+
+private val forwardEnter: EnterTransition =
+    slideInHorizontally(tween(TransitionMillis, easing = transitionEasing)) { it / 4 } +
+        fadeIn(tween(TransitionMillis, easing = transitionEasing))
+
+private val forwardExit: ExitTransition =
+    slideOutHorizontally(tween(TransitionMillis, easing = transitionEasing)) { -it / 8 } +
+        fadeOut(tween(FadeMillis, easing = transitionEasing))
+
+private val backEnter: EnterTransition =
+    slideInHorizontally(tween(TransitionMillis, easing = transitionEasing)) { -it / 8 } +
+        fadeIn(tween(TransitionMillis, easing = transitionEasing))
+
+private val backExit: ExitTransition =
+    slideOutHorizontally(tween(TransitionMillis, easing = transitionEasing)) { it / 4 } +
+        fadeOut(tween(FadeMillis, easing = transitionEasing))
 
 /**
  * A feature-owned destination graph. Feature modules keep their serializable route types and
