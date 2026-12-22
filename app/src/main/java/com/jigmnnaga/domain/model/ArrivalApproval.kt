@@ -30,7 +30,10 @@ data class ArrivalApprovalEvent(
     val approvalId: Long,
     val appointmentId: Long,
     val type: ArrivalApprovalType,
-    val status: ArrivalApprovalStatus
+    val status: ArrivalApprovalStatus,
+    /** 승인한 참여자. 승인 완료 소식에만 있고 그 밖의 소식에서는 null이다. */
+    val approverId: Long? = null,
+    val approverNickname: String? = null
 )
 
 /**

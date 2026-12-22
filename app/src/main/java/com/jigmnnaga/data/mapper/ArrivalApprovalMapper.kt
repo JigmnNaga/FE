@@ -37,7 +37,9 @@ internal fun ArrivalApprovalBroadcastDto.toDomain() = ArrivalApprovalEvent(
     approvalId = approvalId,
     appointmentId = appointmentId,
     type = arrivalApprovalTypeOf(type),
-    status = arrivalApprovalStatusOf(status)
+    status = arrivalApprovalStatusOf(status),
+    approverId = approverId,
+    approverNickname = approverNickname
 )
 
 internal fun arrivalApprovalTypeOf(value: String?): ArrivalApprovalType = when (value) {
