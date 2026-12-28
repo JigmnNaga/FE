@@ -21,14 +21,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -55,6 +59,8 @@ import com.jigmnnaga.core.designsystem.component.AppButton
 import com.jigmnnaga.core.designsystem.component.AppButtonPair
 import com.jigmnnaga.core.designsystem.component.ButtonVariant
 import com.jigmnnaga.core.designsystem.component.MeetingHeader
+import com.jigmnnaga.core.designsystem.component.ThreeDotsRefreshIndicator
+import com.jigmnnaga.core.designsystem.component.pullRefreshContentOffset
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 import com.jigmnnaga.core.designsystem.theme.JigmnnagaTheme
@@ -131,6 +137,7 @@ fun RouteScreen(
 /**
  * 헤더와 탭을 뺀 이동 경로 본문(스크롤 영역 + 하단 버튼). 약속방의 "지도·현황" 탭 안에 그대로 끼워 넣는다.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RouteBody(
     state: RouteUiState,
@@ -147,32 +154,53 @@ fun RouteBody(
     onRetryOptions: () -> Unit = {},
     onCancelArrivalRequest: () -> Unit = {},
     onCorrectionClick: () -> Unit = {},
-    onCancelCorrectionRequest: () -> Unit = {}
+    onCancelCorrectionRequest: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
+    val pullState = rememberPullToRefreshState()
     Column(modifier = modifier.fillMaxWidth()) {
-        Column(
+        // 당겨서 새로고침은 스크롤 영역에서만 동작한다. 지도를 만지면 지도가 이동하므로 지도는 건드리지 않는다.
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            indicator = {
+                ThreeDotsRefreshIndicator(
+                    state = pullState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .clipToBounds()
         ) {
-            when (state.stage) {
-                RouteStage.OVERVIEW -> OverviewBody(state, onMyCardClick)
-                RouteStage.SELECT -> SelectBody(
-                    state = state,
-                    onSelectTransport = onSelectTransport,
-                    onToggleOption = onToggleOption,
-                    onSelectCandidate = onSelectCandidate,
-                    onMyLocationClick = onMyLocationClick,
-                    onOpenStartPicker = onOpenStartPicker,
-                    onRetryOptions = onRetryOptions
-                )
-                RouteStage.MOVING -> MovingBody(
-                    state = state,
-                    onToggleMyRoute = onToggleMyRoute,
-                    onMyLocationClick = onMyLocationClick,
-                    onCorrectionClick = onCorrectionClick
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullRefreshContentOffset(pullState)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                when (state.stage) {
+                    RouteStage.OVERVIEW -> OverviewBody(state, onMyCardClick)
+                    RouteStage.SELECT -> SelectBody(
+                        state = state,
+                        onSelectTransport = onSelectTransport,
+                        onToggleOption = onToggleOption,
+                        onSelectCandidate = onSelectCandidate,
+                        onMyLocationClick = onMyLocationClick,
+                        onOpenStartPicker = onOpenStartPicker,
+                        onRetryOptions = onRetryOptions
+                    )
+                    RouteStage.MOVING -> MovingBody(
+                        state = state,
+                        onToggleMyRoute = onToggleMyRoute,
+                        onMyLocationClick = onMyLocationClick,
+                        onCorrectionClick = onCorrectionClick
+                    )
+                }
             }
         }
 

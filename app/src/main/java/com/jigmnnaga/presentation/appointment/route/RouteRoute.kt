@@ -66,6 +66,9 @@ fun RouteRoute(
         }
     }
 
+    // 홈 화면처럼 지도·현황 탭에 들어오면 한 번 자동으로 새로고침하고, 새로고침 중 표시를 보여 준다.
+    LaunchedEffect(viewModel) { viewModel.onRefresh() }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
@@ -130,7 +133,9 @@ fun RouteRoute(
             onCancelCorrectionRequest = viewModel::onCancelCorrectionRequest,
             modifier = Modifier.fillMaxSize(),
             onOpenStartPicker = viewModel::onOpenStartPicker,
-            onRetryOptions = viewModel::onRetryTravelOptions
+            onRetryOptions = viewModel::onRetryTravelOptions,
+            isRefreshing = state.isRefreshing,
+            onRefresh = viewModel::onRefresh
         )
         SnackbarHost(
             hostState = snackbarHostState,

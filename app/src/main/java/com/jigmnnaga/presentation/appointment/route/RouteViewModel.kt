@@ -975,10 +975,31 @@ class RouteViewModel(
         val returning = hasBeenActive
         hasBeenActive = true
         periodicRefreshJob = viewModelScope.launch {
-            if (returning) refreshPeriodically()
+            if (returning) onRefresh()
             while (!_uiState.value.locationSharingEnded) {
                 delay(periodicRefreshMillis)
                 refreshPeriodically()
+            }
+        }
+    }
+
+    /**
+     * 화면에 들어오거나 당겨서 새로고침할 때 부른다. 위치·도착 예정·승인 상태와 약속 상세를 서버에서 다시 받아 오는 동안
+     * [RouteUiState.isRefreshing]을 켠다. 이미 새로고침 중이면 다시 요청하지 않는다.
+     * 받는 일이 너무 빨리 끝나도 표시가 깜빡이지 않게 [MIN_REFRESH_INDICATOR_MILLIS] 동안은 유지한다.
+     */
+    fun onRefresh() {
+        if (_uiState.value.isRefreshing) return
+        _uiState.update { it.copy(isRefreshing = true) }
+        viewModelScope.launch {
+            try {
+                val minimumShown = launch { delay(MIN_REFRESH_INDICATOR_MILLIS) }
+                refreshAfterReconnect()
+                snapshotJob?.join()
+                approvalsJob?.join()
+                minimumShown.join()
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
             }
         }
     }
@@ -1450,6 +1471,7 @@ class RouteViewModel(
 
         /** 화면이 앞에 있는 동안 위치·도착·승인 상태를 다시 받아 오는 간격 */
         const val DEFAULT_PERIODIC_REFRESH_MILLIS = 30_000L
+        const val MIN_REFRESH_INDICATOR_MILLIS = 600L
 
         /** 도착 요청이 거절된 뒤 다시 요청할 수 있을 때까지 기다리는 시간(서버 규칙 1분). */
         const val ARRIVAL_RETRY_MILLIS = 60_000L
