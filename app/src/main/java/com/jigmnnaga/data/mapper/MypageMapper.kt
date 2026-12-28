@@ -18,5 +18,6 @@ internal fun AppointmentStatsResponseDto.toDomain(): MyStats = MyStats(
     totalCount = totalCount,
     onTimeCount = onTimeCount,
     lateCount = lateCount,
+    noShowCount = noShowCount,
     onTimeRate = onTimeRate
 )
