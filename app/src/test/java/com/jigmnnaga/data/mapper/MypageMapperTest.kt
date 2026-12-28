@@ -99,6 +99,36 @@ class MypageMapperTest {
     }
 
     @Test
+    fun `통계 DTO를 도메인 모델로 변환할 때 noShowCount가 그대로 전달된다`() {
+        val dto = AppointmentStatsResponseDto(
+            totalCount = 5,
+            onTimeCount = 3,
+            lateCount = 1,
+            noShowCount = 1,
+            onTimeRate = 60.0
+        )
+
+        val stats = dto.toDomain()
+
+        assertEquals(1, stats.noShowCount)
+    }
+
+    @Test
+    fun `noShowCount가 없는 DTO는 도메인 모델에서 0이다`() {
+        val dto = AppointmentStatsResponseDto(
+            totalCount = 3,
+            onTimeCount = 2,
+            lateCount = 1,
+            onTimeRate = 66.67
+            // noShowCount 미전달 → 기본값 0
+        )
+
+        val stats = dto.toDomain()
+
+        assertEquals(0, stats.noShowCount)
+    }
+
+    @Test
     fun `통계 DTO를 도메인 모델로 변환할 때 onTimeRate 0_0이 그대로 전달된다`() {
         val dto = AppointmentStatsResponseDto(
             totalCount = 3,

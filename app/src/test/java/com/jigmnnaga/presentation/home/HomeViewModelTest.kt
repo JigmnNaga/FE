@@ -577,6 +577,90 @@ class HomeViewModelTest {
         assertFalse(vm.uiState.value.isRefreshing)
     }
 
+    // ── 오늘 진행 중인 약속 (HOM 조건 변경) ─────────────────────────────────────────
+
+    @Test
+    fun `지난 약속 목록에 오늘 날짜 약속이 있으면 다가오는 목록 앞에 추가된다`() = runTest {
+        val today = todayString()
+        val repo = FakeHomeRepository().apply {
+            upcomingResult = HomeAppointmentListResult.Success(
+                listOf(appointment(1L, "미래 약속", confirmedDate = tomorrowString()))
+            )
+            pastResult = HomeAppointmentListResult.Success(
+                listOf(appointment(2L, "오늘 완료 약속", confirmedDate = today))
+            )
+        }
+        val vm = viewModel(repo)
+
+        val upcoming = vm.uiState.value.upcomingAppointments
+        assertEquals(2, upcoming.size)
+        assertEquals("2", upcoming.first().id) // 오늘 약속이 앞에 위치
+        assertTrue(upcoming.first().isToday)
+    }
+
+    @Test
+    fun `지난 약속 목록에 오늘 날짜 약속이 없으면 다가오는 목록이 그대로 유지된다`() = runTest {
+        val repo = FakeHomeRepository().apply {
+            upcomingResult = HomeAppointmentListResult.Success(
+                listOf(appointment(1L, "미래 약속", confirmedDate = tomorrowString()))
+            )
+            pastResult = HomeAppointmentListResult.Success(
+                listOf(appointment(2L, "어제 약속", confirmedDate = "2020-01-01"))
+            )
+        }
+        val vm = viewModel(repo)
+
+        assertEquals(1, vm.uiState.value.upcomingAppointments.size)
+        assertEquals("1", vm.uiState.value.upcomingAppointments.first().id)
+    }
+
+    @Test
+    fun `다가오는 목록에 이미 있는 오늘 약속은 지난 목록에서 중복 추가되지 않는다`() = runTest {
+        val today = todayString()
+        val repo = FakeHomeRepository().apply {
+            upcomingResult = HomeAppointmentListResult.Success(
+                listOf(appointment(1L, "오늘 약속", confirmedDate = today))
+            )
+            pastResult = HomeAppointmentListResult.Success(
+                listOf(appointment(1L, "오늘 약속", confirmedDate = today)) // 동일 id
+            )
+        }
+        val vm = viewModel(repo)
+
+        assertEquals(1, vm.uiState.value.upcomingAppointments.size)
+    }
+
+    @Test
+    fun `getNextAppointment가 null 반환해도 다가오는 목록에 오늘 약속이 있으면 todayAppointment가 표시된다`() = runTest {
+        val today = todayString()
+        val repo = FakeHomeRepository().apply {
+            nextResult = NextAppointmentResult.Success(null) // next 없음
+            upcomingResult = HomeAppointmentListResult.Success(
+                listOf(appointment(1L, "오늘 약속", confirmedDate = today))
+            )
+        }
+        val vm = viewModel(repo)
+
+        assertNotNull(vm.uiState.value.todayAppointment)
+        assertEquals("오늘 약속", vm.uiState.value.todayAppointment?.title)
+    }
+
+    @Test
+    fun `getNextAppointment가 null이고 지난 목록에만 오늘 약속이 있어도 todayAppointment가 표시된다`() = runTest {
+        val today = todayString()
+        val repo = FakeHomeRepository().apply {
+            nextResult = NextAppointmentResult.Success(null)
+            upcomingResult = HomeAppointmentListResult.Success(emptyList())
+            pastResult = HomeAppointmentListResult.Success(
+                listOf(appointment(2L, "오늘 완료 약속", confirmedDate = today))
+            )
+        }
+        val vm = viewModel(repo)
+
+        assertNotNull(vm.uiState.value.todayAppointment)
+        assertEquals("오늘 완료 약속", vm.uiState.value.todayAppointment?.title)
+    }
+
     // ── 초대 갱신 ────────────────────────────────────────────────────────────────
 
     @Test

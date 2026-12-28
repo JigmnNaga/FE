@@ -146,6 +146,7 @@ fun MypageScreen(
                     totalAppointments = state.totalAppointments,
                     onTimeCount = state.onTimeCount,
                     lateCount = state.lateCount,
+                    noShowCount = state.noShowCount,
                     onTimeRateText = state.onTimeRateText,
                     onTimeRatePercent = state.onTimeRatePercent
                 )
@@ -384,6 +385,7 @@ private fun StatsRow(
     totalAppointments: Int,
     onTimeCount: Int,
     lateCount: Int,
+    noShowCount: Int,
     onTimeRateText: String,
     onTimeRatePercent: Float,
     modifier: Modifier = Modifier
@@ -411,10 +413,10 @@ private fun StatsRow(
         )
         Spacer(modifier = Modifier.width(16.dp))
 
-        // 오른쪽 통계 목록
+        // 오른쪽 통계 목록 — Figma 순서: 총 약속 · 노쇼 · 제때 도착 · 지각
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // 총 약속: calendar_gray (라이트 배경용, 18dp)
             StatItem(
@@ -429,7 +431,20 @@ private fun StatsRow(
                 label = "총 약속",
                 count = totalAppointments
             )
-            // 제때 도착: on_time_arrival (22dp, Figma on_time_arrival)
+            // 노쇼: appointment_cancel (달력+X, 18dp)
+            StatItem(
+                icon = {
+                    Image(
+                        painter = painterResource(R.drawable.appointment_cancel),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        colorFilter = ColorFilter.tint(AppColors.Monotone.SoftBlack)
+                    )
+                },
+                label = "노쇼",
+                count = noShowCount
+            )
+            // 제때 도착: on_time_arrival (22dp)
             StatItem(
                 icon = {
                     Image(
@@ -442,7 +457,7 @@ private fun StatsRow(
                 label = "제때 도착",
                 count = onTimeCount
             )
-            // 지각: late_arrival (22dp, DE late_arrival)
+            // 지각: late_arrival (22dp)
             StatItem(
                 icon = {
                     Image(

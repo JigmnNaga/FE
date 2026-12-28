@@ -56,5 +56,6 @@ data class AppointmentStatsResponseDto(
     val totalCount: Int,
     val onTimeCount: Int,
     val lateCount: Int,
+    val noShowCount: Int = 0,
     val onTimeRate: Double? = null
 )
