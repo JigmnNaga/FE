@@ -20,6 +20,7 @@ data class MypageUiState(
     val totalAppointments: Int = 0,
     val onTimeCount: Int = 0,
     val lateCount: Int = 0,
+    val noShowCount: Int = 0,
     /**
      * BE에서 내려준 제때 도착률 (0.0~100.0).
      * 집계 대상 약속이 없으면 null, 모두 지각이면 0.0.
