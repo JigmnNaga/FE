@@ -664,7 +664,10 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         )
     }
 
-    /** 방장 약속방(APT-004). 약속 관리에서 약속 정보를 바꿔 상세를 다시 불러오면 새 값으로 화면 상태를 다시 만든다. */
+    /**
+     * 방장 약속방(APT-004). 약속 상세를 다시 불러오면 화면 상태를 새로 만들지 않고 새 값만 반영해,
+     * 보고 있던 탭과 입력 중인 메시지가 유지되게 한다.
+     */
     @Composable
     private fun HostRoomContent(
         navigator: AppNavigator,
@@ -674,8 +677,8 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         initialTab: AppointmentRoomInitialTab
     ) {
         val viewModel: HostAppointmentRoomViewModel = viewModel(
-            key = "host-room-$appointmentId-${detail.hashCode()}",
-            factory = remember(detail) {
+            key = "host-room-$appointmentId",
+            factory = remember(appointmentId) {
                 viewModelFactory {
                     initializer {
                         HostAppointmentRoomViewModel(
@@ -685,6 +688,9 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                 }
             }
         )
+        LaunchedEffect(detail) {
+            viewModel.onRoomInfoChanged(detail.toHostRoomUiState(labels))
+        }
         HostAppointmentRoomRoute(
             viewModel = viewModel,
             onBackClick = { navigator.navigateBack() },
@@ -698,7 +704,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         )
     }
 
-    /** 참여자 약속방(APT-005). */
+    /** 참여자 약속방(APT-005). 약속 상세를 다시 불러와도 보고 있던 탭과 입력값을 유지한다. */
     @Composable
     private fun ParticipantRoomContent(
         navigator: AppNavigator,
@@ -708,8 +714,8 @@ object AppointmentNavigationGraph : AppNavigationGraph {
         initialTab: AppointmentRoomInitialTab
     ) {
         val viewModel: ParticipantAppointmentRoomViewModel = viewModel(
-            key = "participant-room-$appointmentId-${detail.hashCode()}",
-            factory = remember(detail) {
+            key = "participant-room-$appointmentId",
+            factory = remember(appointmentId) {
                 viewModelFactory {
                     initializer {
                         ParticipantAppointmentRoomViewModel(
@@ -720,6 +726,9 @@ object AppointmentNavigationGraph : AppNavigationGraph {
                 }
             }
         )
+        LaunchedEffect(detail) {
+            viewModel.onRoomInfoChanged(detail.toParticipantRoomUiState(labels))
+        }
         ParticipantAppointmentRoomRoute(
             viewModel = viewModel,
             onBackClick = { navigator.navigateBack() },
@@ -814,7 +823,7 @@ object AppointmentNavigationGraph : AppNavigationGraph {
     }
 
     /**
-     * 약속방 채팅 ViewModel. 약속 정보가 다시 불러와져 방 화면이 새로 만들어져도 채팅은 유지되도록
+     * 약속방 채팅 ViewModel. 약속 정보가 다시 불러와져도 채팅은 유지되도록
      * 약속 ID로만 키를 둔다. 약속방을 떠나 백스택에서 빠지면 연결도 함께 정리된다.
      */
     @Composable
