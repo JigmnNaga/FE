@@ -1237,4 +1237,73 @@ class RouteRealtimeViewModelTest {
 
         assertEquals(0, refreshes)
     }
+
+    @Test
+    fun `새로고침을 시작하면 표시가 켜지고 위치와 약속 상세를 다시 받은 뒤 꺼진다`() {
+        var refreshes = 0
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L, 36.0, 126.0))))
+        val vm = vm(RouteSampleData.overview, travel) { refreshes++ }
+        dispatcher.scheduler.runCurrent()
+        val callsBefore = travel.locationCalls
+        travel.locations = TravelResult.Success(listOf(snapshot(2L, 36.5, 126.5)))
+
+        vm.onRefresh()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.isRefreshing)
+        assertEquals(callsBefore + 1, travel.locationCalls)
+        assertEquals(1, refreshes)
+        assertEquals(36.5, vm.friend("2").latitude!!, 0.0)
+
+        elapse(600L)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `새로고침 중에 다시 당겨도 요청을 겹쳐 보내지 않는다`() {
+        var refreshes = 0
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(RouteSampleData.overview, travel) { refreshes++ }
+        dispatcher.scheduler.runCurrent()
+        val callsBefore = travel.locationCalls
+
+        vm.onRefresh()
+        vm.onRefresh()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(callsBefore + 1, travel.locationCalls)
+        assertEquals(1, refreshes)
+        elapse(600L)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `새로고침이 끝나면 다시 새로고침할 수 있다`() {
+        var refreshes = 0
+        val vm = vm(RouteSampleData.overview) { refreshes++ }
+        dispatcher.scheduler.runCurrent()
+
+        vm.onRefresh()
+        elapse(600L)
+        vm.onRefresh()
+        elapse(600L)
+
+        assertEquals(2, refreshes)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `이미 위치 공유가 종료된 약속은 새로고침해도 위치를 받지 않고 표시는 꺼진다`() {
+        var refreshes = 0
+        val ended = RouteSampleData.overview.copy(locationSharingEnded = true)
+        val travel = FakeTravel(TravelResult.Success(listOf(snapshot(2L))))
+        val vm = vm(ended, travel) { refreshes++ }
+
+        vm.onRefresh()
+        elapse(600L)
+
+        assertEquals(0, travel.locationCalls)
+        assertEquals(1, refreshes)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
 }
