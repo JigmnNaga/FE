@@ -1,40 +1,31 @@
 package com.jigmnnaga.presentation.appointment.hostconfirmation
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.jigmnnaga.R
+import com.jigmnnaga.core.designsystem.component.WheelPicker
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
 
@@ -120,18 +111,18 @@ internal fun ConfirmedTimePickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    WheelColumn(
+                    WheelPicker(
                         values = (0..23).toList(),
                         selected = hour,
-                        tagPrefix = "confirmed-time-hour",
+                        itemTagPrefix = "confirmed-time-hour",
                         onSelect = { hour = it },
                         modifier = Modifier.weight(1f)
                     )
                     Text(":", style = MaterialTheme.typography.titleMedium, color = AppColors.Monotone.SoftBlack)
-                    WheelColumn(
+                    WheelPicker(
                         values = (0..55 step MinuteStep).toList(),
                         selected = minute,
-                        tagPrefix = "confirmed-time-minute",
+                        itemTagPrefix = "confirmed-time-minute",
                         onSelect = { minute = it },
                         modifier = Modifier.weight(1f)
                     )
@@ -152,53 +143,6 @@ internal fun ConfirmedTimePickerDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WheelColumn(
-    values: List<Int>,
-    selected: Int,
-    tagPrefix: String,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (values.indexOf(selected) - 2).coerceAtLeast(0)
-    )
-    LaunchedEffect(selected) {
-        val index = values.indexOf(selected)
-        if (index >= 0) listState.animateScrollToItem((index - 2).coerceAtLeast(0))
-    }
-    LazyColumn(
-        state = listState,
-        modifier = modifier.height(160.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        items(values) { value ->
-            val isSelected = value == selected
-            val label = "%02d".format(value)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(AppDimens.Spacing8))
-                    .background(if (isSelected) AppColors.MainGreen.Green200 else AppColors.Monotone.White)
-                    .clickable { onSelect(value) }
-                    .testTag("$tagPrefix-$label")
-                    .semantics {
-                        this.selected = isSelected
-                        contentDescription = label
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isSelected) AppColors.MainGreen.Green900 else AppColors.Monotone.Gray400
-                )
             }
         }
     }

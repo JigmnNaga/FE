@@ -2,6 +2,7 @@ package com.jigmnnaga.presentation.appointment.schedule
 
 import androidx.compose.ui.graphics.ColorFilter
 import com.jigmnnaga.core.designsystem.component.ProfileAvatar
+import com.jigmnnaga.core.designsystem.component.WheelPicker
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -24,9 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +36,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -68,7 +65,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 import com.jigmnnaga.R
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import com.jigmnnaga.core.designsystem.theme.AppDimens
@@ -1003,10 +999,9 @@ private fun TimePickerSheet(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TimeWheelColumn(
+                WheelPicker(
                     values = (0..23).toList(),
                     selected = hour,
-                    format = { String.format(Locale.KOREA, "%02d", it) },
                     onSelect = {
                         hour = it
                         onValueChange(AppointmentTimeValue(hour, minute))
@@ -1014,10 +1009,9 @@ private fun TimePickerSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Text(":", style = MaterialTheme.typography.titleMedium, color = AppColors.Monotone.SoftBlack)
-                TimeWheelColumn(
+                WheelPicker(
                     values = (0..55 step 5).toList(),
                     selected = minute,
-                    format = { String.format(Locale.KOREA, "%02d", it) },
                     onSelect = {
                         minute = it
                         onValueChange(AppointmentTimeValue(hour, minute))
@@ -1037,50 +1031,6 @@ private fun TimePickerSheet(
                     selected = true,
                     onClick = { onConfirm(AppointmentTimeValue(hour, minute)) },
                     modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TimeWheelColumn(
-    values: List<Int>,
-    selected: Int,
-    format: (Int) -> String,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val initialIndex = values.indexOf(selected).coerceAtLeast(0)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (initialIndex - 2).coerceAtLeast(0))
-    LaunchedEffect(selected) {
-        val index = values.indexOf(selected)
-        if (index >= 0) listState.animateScrollToItem((index - 2).coerceAtLeast(0))
-    }
-    LazyColumn(
-        state = listState,
-        modifier = modifier.height(160.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        items(values) { value ->
-            val isSelected = value == selected
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(AppDimens.Spacing8))
-                    .background(if (isSelected) AppColors.MainGreen.Green200 else AppColors.Monotone.White)
-                    .clickable { onSelect(value) }
-                    .semantics {
-                        this.selected = isSelected
-                        contentDescription = format(value)
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = format(value),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isSelected) AppColors.MainGreen.Green900 else AppColors.Monotone.Gray400
                 )
             }
         }

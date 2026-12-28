@@ -348,6 +348,8 @@ class HostAppointmentConfirmationScreenTest {
         composeRule.onNodeWithText("14:00").assertIsDisplayed()
         composeRule.onNodeWithTag("confirmed-time-value").performClick()
         composeRule.onNodeWithTag("confirmed-time-picker").assertIsDisplayed()
+        // 휠은 가운데 값 둘레의 다섯 줄만 보이므로, 먼저 10을 눌러 가운데로 옮긴 뒤 15를 누른다.
+        composeRule.onNodeWithTag("confirmed-time-minute-10").performClick()
         composeRule.onNodeWithTag("confirmed-time-minute-15").performClick()
         composeRule.onNodeWithTag("confirmed-time-apply").performClick()
         composeRule.onNodeWithTag("confirmed-time-picker").assertDoesNotExist()
