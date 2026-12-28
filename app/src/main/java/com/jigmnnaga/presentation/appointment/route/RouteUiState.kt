@@ -331,6 +331,8 @@ data class RouteUiState(
     val locationSharingDisabledNotice: Boolean = false,
     /** 약속이 끝나거나 취소되어 위치 공유가 종료됐는지. 종료되면 위치를 보내지도 받지도 않는다. */
     val locationSharingEnded: Boolean = false,
+    /** 위치·도착 예정·승인 상태를 서버에서 다시 받아 오는 중인지. 켜져 있는 동안 새로고침 표시(3점)를 보여 준다. */
+    val isRefreshing: Boolean = false,
     /** 위치 공유가 종료됐다는 안내를 한 번 보여 줘야 하는지. */
     val locationSharingEndedNotice: Boolean = false,
     /** 내 수동 도착 승인 요청 상태. */
