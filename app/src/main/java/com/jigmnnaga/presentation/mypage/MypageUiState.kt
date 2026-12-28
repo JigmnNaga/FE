@@ -59,6 +59,7 @@ data class MypageUiState(
             totalAppointments = 23,
             onTimeCount = 22,
             lateCount = 1,
+            noShowCount = 0,
             onTimeRate = 95.65
         )
 

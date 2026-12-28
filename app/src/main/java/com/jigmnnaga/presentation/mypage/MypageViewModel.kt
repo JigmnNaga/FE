@@ -90,6 +90,7 @@ class MypageViewModel(
                             totalAppointments = stats.totalCount,
                             onTimeCount = stats.onTimeCount,
                             lateCount = stats.lateCount,
+                            noShowCount = stats.noShowCount,
                             onTimeRate = stats.onTimeRate,
                             statsError = null
                         )

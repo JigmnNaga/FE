@@ -13,6 +13,7 @@ data class MyStats(
     val totalCount: Int,
     val onTimeCount: Int,
     val lateCount: Int,
+    /** 노쇼 횟수. 서버가 내려주지 않으면 0으로 처리한다. */
     val noShowCount: Int = 0,
     /** 서버에서 내려준 제때 도착률 (0.0~100.0). 약속이 0개면 null. */
     val onTimeRate: Double?

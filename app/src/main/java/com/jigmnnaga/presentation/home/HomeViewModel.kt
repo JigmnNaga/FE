@@ -135,12 +135,25 @@ class HomeViewModel(
                 }
             }
 
-            // ── 오늘의 약속 (다음 확정 약속 중 오늘인 것만) ──────────────
+            // ── HOM: 약속 시간이 지나도 오늘 날짜인 약속은 다가오는 약속 목록에 유지 ──
+            // 지난 약속 목록 중 오늘 날짜인 것을 다가오는 목록 앞에 추가 (중복 제외)
+            val upcomingTodayIds = upcomingAppointments.filter { it.isToday }.map { it.id }.toSet()
+            val ongoingTodayFromPast = pastAppointments.filter { it.isToday && it.id !in upcomingTodayIds }
+            val adjustedUpcomingAppointments = if (ongoingTodayFromPast.isEmpty()) {
+                upcomingAppointments
+            } else {
+                ongoingTodayFromPast + upcomingAppointments
+            }
+
+            // ── HOM: 오늘의 약속 — 자정까지 배너 유지 ───────────────────────────
+            // getNextAppointment가 null을 반환해도 다가오는 목록(오늘 진행 중 포함)에서 오늘
+            // 약속을 찾아 배너를 유지한다.
             val todayAppointment: MockAppointment? = when (nextResult) {
                 is NextAppointmentResult.Success ->
                     nextResult.appointment
                         ?.takeIf { it.confirmedDate == today }
                         ?.toMockAppointment(today)
+                        ?: adjustedUpcomingAppointments.firstOrNull { it.isToday }
                 NextAppointmentResult.LoginRequired -> {
                     loginRequired = true
                     null
@@ -166,7 +179,7 @@ class HomeViewModel(
                     isLoading = false,
                     isRefreshing = false,
                     loginRequired = state.loginRequired || loginRequired,
-                    upcomingAppointments = upcomingAppointments,
+                    upcomingAppointments = adjustedUpcomingAppointments,
                     pastAppointments = pastAppointments,
                     todayAppointment = todayAppointment,
                     pendingInviteCount = pendingInviteCount,

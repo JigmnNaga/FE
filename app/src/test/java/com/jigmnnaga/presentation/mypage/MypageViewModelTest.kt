@@ -226,6 +226,33 @@ class MypageViewModelTest {
     }
 
     @Test
+    fun `노쇼 횟수가 있으면 noShowCount에 반영된다`() = runTest(dispatcher) {
+        val repository = FakeRepository(
+            statsResult = StatsResult.Success(
+                MyStats(totalCount = 10, onTimeCount = 7, lateCount = 2, noShowCount = 1, onTimeRate = 70.0)
+            )
+        )
+        val viewModel = MypageViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.noShowCount)
+    }
+
+    @Test
+    fun `noShowCount 기본값은 0이다`() = runTest(dispatcher) {
+        val repository = FakeRepository(
+            statsResult = StatsResult.Success(
+                MyStats(totalCount = 5, onTimeCount = 4, lateCount = 1, onTimeRate = 80.0)
+                // noShowCount 미전달 → 기본값 0
+            )
+        )
+        val viewModel = MypageViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.noShowCount)
+    }
+
+    @Test
     fun `통계 조회 서비스 오류 시 statsError가 Service다`() = runTest(dispatcher) {
         val repository = FakeRepository(
             statsResult = StatsResult.Failure(retryable = true, isNetworkError = false)
