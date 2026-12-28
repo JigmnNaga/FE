@@ -431,13 +431,13 @@ private fun StatsRow(
                 label = "총 약속",
                 count = totalAppointments
             )
-            // 노쇼: appointment_cancel (달력+X, 18dp)
+            // 노쇼: appointment_cancel (달력+X, 22dp)
             StatItem(
                 icon = {
                     Image(
                         painter = painterResource(R.drawable.appointment_cancel),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(22.dp),
                         colorFilter = ColorFilter.tint(AppColors.Monotone.SoftBlack)
                     )
                 },
