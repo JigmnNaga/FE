@@ -323,6 +323,8 @@ data class RouteUiState(
     val myDepartureStatus: MemberDepartureStatus = MemberDepartureStatus.UNKNOWN,
     /** 약속 상세가 알려 준 내가 고른 이동수단. 출발 상태를 되돌릴 때 이 수단의 경로를 쓴다. */
     val myPlannedTransport: RouteTransport? = null,
+    /** 내가 출발한 시각(서버 문자열). 이동 상태를 되돌릴 때 남은 시간의 기준으로 쓴다. 모르면 null이다. */
+    val myDepartedAt: String? = null,
     /** 내가 도착한 시각(서버 문자열). 도착 상태를 되돌릴 때 쓴다. */
     val myArrivedAt: String? = null,
     /** 출발 후 다시 들어왔을 때 내 이동 경로를 되돌리는 요청 상태. */

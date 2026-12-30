@@ -137,7 +137,8 @@ class RouteViewModel(
      * 이미 출발했거나 도착한 뒤 약속방에 다시 들어왔을 때 내 이동 상태를 되돌린다.
      * 서버가 내 출발 위치로 계산한 이동수단별 경로를 받아, 내가 고른 이동수단의 경로로 이동 중(또는 도착 완료) 화면을 만든다.
      * 출발 위치를 다시 등록하지 않으므로 서버가 출발 위치 변경을 거절(409)하지 않는다.
-     * 서버가 출발 시각을 알려 주지 않아 이동 중 남은 시간은 지금을 기준으로 한 근사값이며, 실시간 도착 예정을 받으면 정확해진다.
+     * 서버가 알려 준 내 출발 시각을 기준으로 남은 시간을 이어서 계산한다. 출발 시각을 모르면 지금을 기준으로 한 근사값이며,
+     * 실시간 도착 예정을 받으면 정확해진다.
      * 실패하면 내 카드에 안내를 보여 주고, 카드를 누르면 다시 시도한다.
      */
     private fun restoreMyMovement() {
@@ -156,13 +157,15 @@ class RouteViewModel(
                 return@launch
             }
             val now = nowMillis()
+            // 서버가 준 출발 시각이 미래이거나 없으면 지금으로 본다.
+            val departedAt = RouteTime.parseServer(start.myDepartedAt)?.takeIf { it <= now } ?: now
             appointmentMillis = RouteTime.parseServer(found.appointmentDateTime)
-            departedAtMillis = now
+            departedAtMillis = departedAt
             movingOption = option
             serverArrivalMillis = null
             _uiState.update {
                 it.copy(options = options, selectedTransport = option.transport)
-                    .restored(option.toMoving(now, now, travelLabels))
+                    .restored(option.toMoving(departedAt, now, travelLabels))
             }
             if (start.myDepartureStatus == MemberDepartureStatus.ARRIVED) {
                 applyMyArrival(RouteTime.parseServer(start.myArrivedAt) ?: now)

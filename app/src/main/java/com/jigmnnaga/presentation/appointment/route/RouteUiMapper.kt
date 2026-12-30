@@ -72,6 +72,7 @@ internal fun AppointmentDetail.toRouteUiState(
         members = routeMembers,
         myDepartureStatus = myDepartureStatus,
         myPlannedTransport = myTravelMode?.toRouteTransport(),
+        myDepartedAt = members.firstOrNull(isMeOf)?.departedAt,
         myArrivedAt = members.firstOrNull(isMeOf)?.arrivedAt,
         locationSharingEnded = locationSharingEnded
     )

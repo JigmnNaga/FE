@@ -231,6 +231,21 @@ class RouteUiMapperTest {
     }
 
     @Test
+    fun `약속 상세가 알려 준 내 출발 시각을 이동 화면 상태에 담는다`() {
+        val base = detail()
+        val withMe = base.copy(
+            myDepartureStatus = MemberDepartureStatus.DEPARTED,
+            members = base.members.map {
+                if (it.memberId == 1L) it.copy(departedAt = "2026-11-20T15:40:00") else it
+            }
+        )
+
+        val state = withMe.toRouteUiState("3명", labels, myMemberId = 1L)
+
+        assertEquals("2026-11-20T15:40:00", state.myDepartedAt)
+    }
+
+    @Test
     fun `출발 전이거나 상태를 모르면 복원이 필요 없다`() {
         val state = detail().toRouteUiState("3명", labels, myMemberId = 1L)
 

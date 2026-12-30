@@ -542,14 +542,16 @@ class RouteTravelViewModelTest {
         status: MemberDepartureStatus,
         planned: RouteTransport? = RouteTransport.BUS,
         arrivedAt: String? = null,
-        settle: Boolean = true
+        settle: Boolean = true,
+        departedAt: String? = null
     ) = RouteViewModel(
         initialState = RouteSampleData.overview.copy(
             options = emptyList(),
             moving = null,
             myDepartureStatus = status,
             myPlannedTransport = planned,
-            myArrivedAt = arrivedAt
+            myArrivedAt = arrivedAt,
+            myDepartedAt = departedAt
         ),
         appointmentId = 7L,
         travelRepository = travel,
@@ -589,6 +591,28 @@ class RouteTravelViewModelTest {
         assertEquals(true, state.moving?.hasArrived)
         assertEquals(RouteMemberStatus.ARRIVED, state.members.single { it.isMe }.status)
         assertTrue(state.destinationEstimateTitle.startsWith("도착 완료"))
+    }
+
+    @Test
+    fun `서버가 알려 준 출발 시각이 있으면 그 시각부터 남은 시간을 이어서 계산한다`() {
+        // 지금 16:15, 버스 35분, 16:00에 출발했으면 15분이 지나 20분이 남는다.
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED, RouteTransport.BUS, departedAt = "2026-11-20T16:00:00")
+
+        assertEquals(20, vm.uiState.value.moving?.remainingMinutes)
+    }
+
+    @Test
+    fun `서버가 출발 시각을 알려 주지 않으면 지금을 기준으로 남은 시간을 계산한다`() {
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED, RouteTransport.BUS)
+
+        assertEquals(35, vm.uiState.value.moving?.remainingMinutes)
+    }
+
+    @Test
+    fun `서버가 알려 준 출발 시각이 지금보다 뒤이면 지금을 기준으로 남은 시간을 계산한다`() {
+        val vm = restoreVm(MemberDepartureStatus.DEPARTED, RouteTransport.BUS, departedAt = "2026-11-20T16:30:00")
+
+        assertEquals(35, vm.uiState.value.moving?.remainingMinutes)
     }
 
     @Test

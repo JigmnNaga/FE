@@ -43,6 +43,8 @@ data class AppointmentMember(
     val travelMode: AppointmentTravelMode?,
     /** 서버가 알려 준 출발 상태. 알려 주지 않으면 [MemberDepartureStatus.UNKNOWN]이다. */
     val departureStatus: MemberDepartureStatus = MemberDepartureStatus.UNKNOWN,
+    /** 출발한 시각(`yyyy-MM-dd'T'HH:mm:ss`). 출발하지 않았거나 서버가 알려 주지 않으면 null이다. */
+    val departedAt: String? = null,
     /** 도착한 시각(`yyyy-MM-dd'T'HH:mm:ss`). 도착하지 않았으면 null이다. */
     val arrivedAt: String? = null,
     /** 서버가 정해 준 프로필 색상 이름(OLIVE 등). 알려 주지 않으면 null이다. */
