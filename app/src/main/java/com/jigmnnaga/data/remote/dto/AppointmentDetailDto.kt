@@ -61,5 +61,6 @@ data class AppointmentMemberDto(
     val attendanceStatus: String? = null,
     val travelMode: String? = null,
     val departureStatus: String? = null,
+    val departedAt: String? = null,
     val arrivedAt: String? = null
 )

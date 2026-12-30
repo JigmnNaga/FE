@@ -66,6 +66,7 @@ private fun AppointmentMemberDto.toDomain(): AppointmentMember = AppointmentMemb
     attendanceStatus = attendanceStatus.toEnum(AppointmentAttendanceStatus.PENDING),
     travelMode = travelMode?.toEnum(AppointmentTravelMode.OTHER),
     departureStatus = departureStatus.toEnum(MemberDepartureStatus.UNKNOWN),
+    departedAt = departedAt,
     arrivedAt = arrivedAt
 )
 
