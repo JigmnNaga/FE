@@ -88,7 +88,7 @@ data class RouteTravelLabels(
     val friendMoving: String = "이동 중",
     val friendArrived: String = "도착 완료",
     val friendRemainingSuffix: String = " · %1\$d분 남음",
-    val mapRemaining: String = "%1\$d분",
+    val mapRemaining: String = "%1\$d분 후 도착",
     val mapArrived: String = "도착",
     val staleMinutesAgo: String = "%1\$d분 전",
     val staleHoursAgo: String = "%1\$d시간 전",

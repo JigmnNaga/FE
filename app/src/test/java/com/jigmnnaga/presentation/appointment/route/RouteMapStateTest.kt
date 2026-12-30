@@ -153,7 +153,7 @@ class RouteMapStateTest {
         val badge = friendBadge(movingFriend(RouteMemberStatus.MOVING, RouteTransport.SUBWAY, 12))
 
         assertEquals(RouteTransport.SUBWAY.iconRes(), badge?.iconRes)
-        assertEquals("12분", badge?.text)
+        assertEquals("12분 후 도착", badge?.text)
         assertEquals(false, badge?.emphasized)
     }
 
@@ -209,7 +209,7 @@ class RouteMapStateTest {
             .toMapMarkers().single { it.kind == AppMapMarkerKind.ME }
 
         assertEquals(RouteTransport.BUS.iconRes(), me.badge?.iconRes)
-        assertEquals("25분", me.badge?.text)
+        assertEquals("25분 후 도착", me.badge?.text)
         assertEquals(true, me.badge?.emphasized)
     }
 
@@ -274,7 +274,7 @@ class RouteMapStateTest {
     fun `오래되지 않은 친구는 원래 배지로 그리고 흐리게 하지 않는다`() {
         val marker = friendMarker(staleFriend(null))!!
 
-        assertEquals("12분", marker.badge?.text)
+        assertEquals("12분 후 도착", marker.badge?.text)
         assertEquals(false, marker.badge?.stale)
         assertEquals(false, marker.dimmed)
     }
@@ -301,6 +301,12 @@ class RouteMapStateTest {
         assertEquals(3, staleMinutesOf(updated, updated + RouteTime.minutesToMillis(3)))
         assertNull(staleMinutesOf(null, updated))
         assertNull(staleMinutesOf(updated, updated - RouteTime.minutesToMillis(10)))
+    }
+
+    @Test
+    fun `지도 말풍선의 남은 시간 문구는 몇 분 뒤에 도착하는지 보여 준다`() {
+        assertEquals("66분 후 도착", RouteTravelLabels().mapRemaining.format(66))
+        assertEquals("0분 후 도착", RouteTravelLabels().mapRemaining.format(0))
     }
 
     @Test
