@@ -76,6 +76,12 @@ fun profileBackgroundOf(profileColorIndex: Int, isMe: Boolean = false, inactive:
         ?: if (isMe) AppColors.MainGreen.Green700 else AppColors.MainGreen.Green400
 }
 
+/**
+ * 프로필 사진을 그릴지 정한다. 사진 주소가 있으면 아직 응답하지 않은 멤버처럼 [ProfileAvatar]의 inactive 상태여도
+ * 사진을 그대로 보여 주고, 주소가 없거나 비어 있으면 기본 아이콘을 쓴다.
+ */
+fun shouldShowProfileImage(profileImageUrl: String?): Boolean = !profileImageUrl.isNullOrBlank()
+
 /** 밝은 배경에서는 어두운 아이콘, 어두운 배경에서는 밝은 아이콘을 쓴다. */
 fun profileInitialColorOf(background: Color): Color =
     if (background.luminance() > 0.6f) AppColors.MainGreen.Green900 else AppColors.MainGreen.Green200
@@ -123,7 +129,7 @@ fun ProfileAvatar(
                 modifier = Modifier.size(size)
             )
         }
-        if (!inactive && !profileImageUrl.isNullOrBlank()) {
+        if (shouldShowProfileImage(profileImageUrl)) {
             val context = LocalPlatformContext.current
             SubcomposeAsyncImage(
                 model = ImageRequest.Builder(context).data(profileImageUrl).crossfade(true).build(),

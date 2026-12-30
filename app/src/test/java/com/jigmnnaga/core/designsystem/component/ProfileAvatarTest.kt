@@ -3,7 +3,9 @@ package com.jigmnnaga.core.designsystem.component
 import androidx.compose.ui.graphics.Color
 import com.jigmnnaga.core.designsystem.theme.AppColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProfileAvatarTest {
@@ -47,5 +49,17 @@ class ProfileAvatarTest {
     fun `밝은 배경에는 어두운 글자 어두운 배경에는 밝은 글자를 쓴다`() {
         assertEquals(AppColors.MainGreen.Green900, profileInitialColorOf(Color(0xFFDCE8B7)))
         assertEquals(AppColors.MainGreen.Green200, profileInitialColorOf(Color(0xFF566149)))
+    }
+
+    @Test
+    fun `사진 주소가 있으면 사진을 그린다`() {
+        assertTrue(shouldShowProfileImage("https://example.com/profile.jpg"))
+    }
+
+    @Test
+    fun `사진 주소가 없거나 비어 있으면 사진을 그리지 않는다`() {
+        assertFalse(shouldShowProfileImage(null))
+        assertFalse(shouldShowProfileImage(""))
+        assertFalse(shouldShowProfileImage("   "))
     }
 }
