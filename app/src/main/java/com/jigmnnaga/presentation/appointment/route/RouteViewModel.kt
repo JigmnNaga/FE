@@ -766,7 +766,7 @@ class RouteViewModel(
     private fun applyMyArrival(at: Long) {
         if (_uiState.value.moving?.hasArrived != false) return
         movingTickerJob?.cancel()
-        stopLocationSharing()
+        stopLocationSharing("도착")
         _uiState.update { state ->
             state.copy(actionStatus = RouteRequestStatus.IDLE).forceArrive().withMyArrivedAt(at)
         }
@@ -881,6 +881,7 @@ class RouteViewModel(
         if (_uiState.value.locationSharingEnded) return
         shareJob?.cancel()
         lastSentMillis = null
+        Log.i(LOCATION_LOG_TAG, "위치 전송 시작: appointmentId=$appointmentId")
         shareJob = viewModelScope.launch {
             updates.updates().collect { coordinates ->
                 val now = nowMillis()
@@ -919,7 +920,8 @@ class RouteViewModel(
         }
     }
 
-    private fun stopLocationSharing() {
+    private fun stopLocationSharing(reason: String) {
+        if (shareJob?.isActive == true) Log.i(LOCATION_LOG_TAG, "위치 전송 중단: appointmentId=$appointmentId, 이유=$reason")
         shareJob?.cancel()
         shareJob = null
     }
@@ -1148,7 +1150,7 @@ class RouteViewModel(
     /** 내 위치 공유가 끝났으면(직접 껐거나 도착) 더 보내지 않는다. 친구의 공유 종료는 마지막 상태를 그대로 둔다. */
     private fun onSharingEnd(end: LocationShareEnd) {
         val mine = isMe(end.memberId)
-        if (mine) stopLocationSharing()
+        if (mine) stopLocationSharing("내 위치 공유 종료 소식")
         when (end.reason) {
             // 위치 공유를 직접 끄거나 설정에서 꺼서 끝났다. 그 멤버의 마커를 지도에서 지운다.
             LocationShareEndReason.USER_REQUEST -> removeMarker(end.memberId)
@@ -1189,7 +1191,7 @@ class RouteViewModel(
      * 이 화면이 보는 약속에만 해당하고 다른 약속에는 영향이 없다.
      */
     private fun markSharingEnded() {
-        stopLocationSharing()
+        stopLocationSharing("약속의 위치 공유 종료")
         _uiState.update { if (it.locationSharingEnded) it else it.copy(locationSharingEnded = true) }
         showSharingEndedNotice()
     }
@@ -1237,7 +1239,7 @@ class RouteViewModel(
         Log.w(LOCATION_LOG_TAG, "서버가 내 위치를 거절: error=$error, 위치 전송 ${if (stops) "중단" else "계속"}")
         when (error) {
             LocationShareError.SETTING_DISABLED -> {
-                stopLocationSharing()
+                stopLocationSharing("설정에서 위치 공유가 꺼짐")
                 _uiState.value.members.firstOrNull { it.isMe }?.id?.toLongOrNull()?.let(::removeMarker)
                 showSharingDisabledNotice()
             }
@@ -1245,7 +1247,7 @@ class RouteViewModel(
                 _uiState.value.members.firstOrNull { it.isMe }?.id?.toLongOrNull()?.let(::removeMarker)
                 markSharingEnded()
             }
-            LocationShareError.SHARING_STOPPED, LocationShareError.OTHER -> stopLocationSharing()
+            LocationShareError.SHARING_STOPPED, LocationShareError.OTHER -> stopLocationSharing("서버 거절($error)")
             LocationShareError.NOT_DEPARTED, LocationShareError.TOO_FREQUENT -> Unit
         }
     }
@@ -1254,7 +1256,7 @@ class RouteViewModel(
         periodicRefreshJob?.cancel()
         realtimeJobs.forEach { it.cancel() }
         realtimeJobs.clear()
-        stopLocationSharing()
+        stopLocationSharing("화면 종료")
         locationRealtime?.disconnect()
     }
 
