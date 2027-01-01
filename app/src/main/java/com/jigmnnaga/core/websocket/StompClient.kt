@@ -1,5 +1,6 @@
 package com.jigmnnaga.core.websocket
 
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
@@ -81,6 +82,14 @@ class StompClient(
     private val _connectionState = MutableStateFlow(StompConnectionState.DISCONNECTED)
     val connectionState: StateFlow<StompConnectionState> = _connectionState.asStateFlow()
 
+    /** 연결 상태가 실제로 바뀔 때만 로그를 남긴다. 위치 전송이 안 될 때 연결이 끊겼는지 확인하는 용도다. */
+    private fun setConnectionState(next: StompConnectionState) {
+        val previous = _connectionState.value
+        if (previous == next) return
+        _connectionState.value = next
+        Log.i(TAG, "실시간 연결 상태 변경: $previous -> $next")
+    }
+
     private var wanted = false
     private var generation = 0
     private var attempt = 0
@@ -91,6 +100,10 @@ class StompClient(
     private var pendingConnect: Job? = null
     private var nextSubscriptionId = 0
     private val subscriptions = LinkedHashMap<String, Subscription>()
+
+    private companion object {
+        const val TAG = "StompClient"
+    }
 
     init {
         accessTokens?.let { tokens ->
@@ -115,7 +128,7 @@ class StompClient(
             refreshRequired = false
             // 지난번 LOGIN_REQUIRED가 남아 있으면 화면이 새 연결 시도를 보기 전에 로그인 화면으로 보내 버린다.
             if (_connectionState.value == StompConnectionState.LOGIN_REQUIRED) {
-                _connectionState.value = StompConnectionState.DISCONNECTED
+                setConnectionState(StompConnectionState.DISCONNECTED)
             }
         }
         scheduleConnect(delayMillis = 0)
@@ -132,7 +145,7 @@ class StompClient(
                 it.close()
             }
             transport = null
-            _connectionState.value = StompConnectionState.DISCONNECTED
+            setConnectionState(StompConnectionState.DISCONNECTED)
         }
     }
 
@@ -206,12 +219,12 @@ class StompClient(
             if (!wanted) return
             if (token.isNullOrBlank()) {
                 wanted = false
-                _connectionState.value = StompConnectionState.LOGIN_REQUIRED
+                setConnectionState(StompConnectionState.LOGIN_REQUIRED)
                 return
             }
             openedGeneration = ++generation
             refreshRequired = false
-            _connectionState.value = StompConnectionState.CONNECTING
+            setConnectionState(StompConnectionState.CONNECTING)
         }
 
         val validToken = token ?: return
@@ -251,7 +264,7 @@ class StompClient(
             pendingConnect = null
             transport?.close()
             transport = null
-            _connectionState.value = StompConnectionState.LOGIN_REQUIRED
+            setConnectionState(StompConnectionState.LOGIN_REQUIRED)
         }
     }
 
@@ -260,7 +273,7 @@ class StompClient(
         val retryAfter: Long
         synchronized(lock) {
             if (!wanted) return
-            _connectionState.value = StompConnectionState.DISCONNECTED
+            setConnectionState(StompConnectionState.DISCONNECTED)
             retryAfter = retryDelayMillis(attempt)
             attempt++
         }
@@ -307,7 +320,7 @@ class StompClient(
             generation++
             if (closeTransport) transport?.close()
             transport = null
-            _connectionState.value = StompConnectionState.DISCONNECTED
+            setConnectionState(StompConnectionState.DISCONNECTED)
             if (!wanted) return
             if (immediately) {
                 retryAfter = 0
@@ -361,7 +374,7 @@ class StompClient(
                 if (connectionGeneration != generation) return
                 attempt = 0
                 authFailures = 0
-                _connectionState.value = StompConnectionState.CONNECTED
+                setConnectionState(StompConnectionState.CONNECTED)
                 subscriptions.forEach { (id, subscription) -> sendSubscribe(id, subscription.destination) }
             }
         }
