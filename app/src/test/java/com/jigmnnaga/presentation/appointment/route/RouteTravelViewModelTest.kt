@@ -1,5 +1,6 @@
 package com.jigmnnaga.presentation.appointment.route
 
+import com.jigmnnaga.domain.model.DepartureEstimate
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOption
@@ -58,6 +59,9 @@ class RouteTravelViewModelTest {
         var register: TravelResult<Unit> = TravelResult.Success(Unit)
         var select: TravelResult<Unit> = TravelResult.Success(Unit)
         var depart: TravelResult<Unit> = TravelResult.Success(Unit)
+        var departEstimate = DepartureEstimate(null, null)
+        /** 출발 요청에 실어 보낸 현재 위치. 위치를 보내지 않았으면 (null, null). */
+        val departLocations = mutableListOf<Pair<Double?, Double?>>()
         var estimated: TravelResult<TravelOptions> = options
 
         override suspend fun registerDepartureLocation(
@@ -97,9 +101,19 @@ class RouteTravelViewModelTest {
             return select
         }
 
-        override suspend fun depart(appointmentId: Long): TravelResult<Unit> {
+        override suspend fun depart(
+            appointmentId: Long,
+            latitude: Double?,
+            longitude: Double?
+        ): TravelResult<DepartureEstimate> {
             calls += "depart:$appointmentId"
-            return depart
+            departLocations += latitude to longitude
+            return when (val result = depart) {
+                is TravelResult.Success -> TravelResult.Success(departEstimate)
+                TravelResult.LoginRequired -> TravelResult.LoginRequired
+                is TravelResult.Rejected -> result
+                is TravelResult.Failure -> result
+            }
         }
     }
 
@@ -360,16 +374,67 @@ class RouteTravelViewModelTest {
     }
 
     @Test
-    fun `멀다는 팝업에서 그래도 출발을 누르면 출발한다`() {
+    fun `멀다는 팝업에서 현재 위치로 출발을 누르면 현재 위치를 보내고 출발한다`() {
         val vm = vm(farFromHome)
         vm.pressStart()
-        vm.onConfirmFarStart()
+        vm.onDepartFromCurrent()
         dispatcher.scheduler.runCurrent()
 
         val state = vm.uiState.value
         assertFalse(state.farFromStartConfirm)
         assertEquals(RouteStage.MOVING, state.stage)
-        assertTrue(travel.calls.contains("depart:7"))
+        assertEquals(listOf<Pair<Double?, Double?>>(37.5 to 127.01), travel.departLocations)
+    }
+
+    @Test
+    fun `멀다는 팝업에서 설정한 출발지로 출발을 누르면 현재 위치 없이 출발한다`() {
+        val vm = vm(farFromHome)
+        vm.pressStart()
+        vm.onDepartFromStart()
+        dispatcher.scheduler.runCurrent()
+
+        val state = vm.uiState.value
+        assertFalse(state.farFromStartConfirm)
+        assertEquals(RouteStage.MOVING, state.stage)
+        assertEquals(listOf<Pair<Double?, Double?>>(null to null), travel.departLocations)
+    }
+
+    @Test
+    fun `출발지에서 가까우면 팝업 없이 현재 위치를 보내고 출발한다`() {
+        val vm = vm(nearHome)
+        vm.pressStart()
+
+        assertEquals(listOf<Pair<Double?, Double?>>(37.5 to 127.001), travel.departLocations)
+    }
+
+    @Test
+    fun `현재 위치를 가져오지 못하면 위치 없이 출발한다`() {
+        val vm = vm(CurrentLocationProvider { null })
+        vm.pressStart()
+
+        assertEquals(listOf<Pair<Double?, Double?>>(null to null), travel.departLocations)
+    }
+
+    @Test
+    fun `서버가 예상 시간을 주면 전체 시간과 도착 시각을 서버 값으로 보여 준다`() {
+        travel.departEstimate = DepartureEstimate(20, "2026-11-20T16:35:00")
+        val vm = vm(nearHome)
+        vm.pressStart()
+
+        val moving = vm.uiState.value.moving
+        assertNotNull(moving)
+        assertEquals(20, moving!!.remainingMinutes)
+        assertEquals(RouteTime.formatClock(RouteTime.parseServer("2026-11-20T16:35:00")!!), moving.timeSummary.endTime)
+        assertTrue(moving.footnote.contains("20"))
+    }
+
+    @Test
+    fun `서버가 예상 시간을 주지 않으면 선택한 이동수단의 소요 시간으로 보여 준다`() {
+        travel.departEstimate = DepartureEstimate(null, null)
+        val vm = vm(nearHome)
+        vm.pressStart()
+
+        assertEquals(35, vm.uiState.value.moving?.remainingMinutes)
     }
 
     @Test

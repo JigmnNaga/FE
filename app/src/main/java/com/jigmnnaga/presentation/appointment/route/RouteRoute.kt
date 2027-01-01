@@ -161,7 +161,8 @@ fun RouteRoute(
     if (state.farFromStartConfirm) {
         RouteFarStartDialog(
             onDismiss = viewModel::onDismissFarStart,
-            onConfirm = viewModel::onConfirmFarStart
+            onDepartFromCurrent = viewModel::onDepartFromCurrent,
+            onDepartFromStart = viewModel::onDepartFromStart
         )
     }
 

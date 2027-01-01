@@ -1,5 +1,6 @@
 package com.jigmnnaga.domain.repository
 
+import com.jigmnnaga.domain.model.DepartureEstimate
 import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOptions
@@ -34,6 +35,13 @@ interface TravelRepository {
         durationMinutes: Int
     ): TravelResult<Unit>
 
-    /** 출발 상태로 바꾼다. */
-    suspend fun depart(appointmentId: Long): TravelResult<Unit>
+    /**
+     * 출발 상태로 바꾼다. 현재 위치([latitude], [longitude])를 함께 보내면 서버가 그 위치 기준으로 계산한
+     * 예상 소요 시간과 도착 예정 시각을 돌려준다. 위치를 보내지 않으면 기존처럼 출발만 알린다.
+     */
+    suspend fun depart(
+        appointmentId: Long,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ): TravelResult<DepartureEstimate>
 }

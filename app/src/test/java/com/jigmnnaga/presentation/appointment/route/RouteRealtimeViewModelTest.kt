@@ -7,6 +7,7 @@ import com.jigmnnaga.domain.model.MemberArrival
 import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
+import com.jigmnnaga.domain.model.DepartureEstimate
 import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.MemberLocationUpdate
 import com.jigmnnaga.domain.model.TravelMode
@@ -93,7 +94,9 @@ class RouteRealtimeViewModelTest {
             appointmentId: Long, mode: TravelMode, durationMinutes: Int
         ): TravelResult<Unit> = TravelResult.Success(Unit)
 
-        override suspend fun depart(appointmentId: Long): TravelResult<Unit> = TravelResult.Success(Unit)
+        override suspend fun depart(
+            appointmentId: Long, latitude: Double?, longitude: Double?
+        ): TravelResult<DepartureEstimate> = TravelResult.Success(DepartureEstimate(null, null))
     }
 
     private val dispatcher = StandardTestDispatcher()

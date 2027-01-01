@@ -2,9 +2,11 @@ package com.jigmnnaga.data.remote.api
 
 import com.jigmnnaga.data.remote.dto.ApiResponse
 import com.jigmnnaga.data.remote.dto.DepartureLocationRequestDto
+import com.jigmnnaga.data.remote.dto.DepartureRequestDto
 import com.jigmnnaga.data.remote.dto.LocationSnapshotDto
 import com.jigmnnaga.data.remote.dto.TravelModeRequestDto
 import com.jigmnnaga.data.remote.dto.TravelOptionsDto
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -54,9 +56,18 @@ interface TravelApi {
         @Body request: TravelModeRequestDto
     ): Response<Unit>
 
+    /** 현재 위치 없이 출발을 알린다. 응답의 `data`는 null이라 본문은 읽지 않는다. */
     @POST("api/v1/appointments/{appointmentId}/travel/departure")
     suspend fun depart(
         @Header("Authorization") authorization: String?,
         @Path("appointmentId") appointmentId: Long
-    ): Response<Unit>
+    ): Response<ResponseBody>
+
+    /** 현재 위치와 함께 출발을 알린다. 서버가 그 위치 기준으로 계산한 예상 소요 시간과 도착 예정 시각을 돌려준다. */
+    @POST("api/v1/appointments/{appointmentId}/travel/departure")
+    suspend fun departFromLocation(
+        @Header("Authorization") authorization: String?,
+        @Path("appointmentId") appointmentId: Long,
+        @Body request: DepartureRequestDto
+    ): Response<ResponseBody>
 }
