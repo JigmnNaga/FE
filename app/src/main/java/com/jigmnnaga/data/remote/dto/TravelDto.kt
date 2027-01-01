@@ -10,6 +10,21 @@ data class DepartureLocationRequestDto(
     val longitude: Double
 )
 
+/** 출발(`POST api/v1/appointments/{id}/travel/departure`) 요청. 현재 위치를 보낼 때만 쓴다. */
+@Serializable
+data class DepartureRequestDto(
+    val latitude: Double,
+    val longitude: Double
+)
+
+/** 출발 응답의 `data`. 경로를 계산하지 못했거나 위치를 보내지 않았으면 값이 없다. */
+@Serializable
+data class DepartureResponseDto(
+    val durationMinutes: Int? = null,
+    val estimatedArrivalTime: String? = null,
+    val calculatedAt: String? = null
+)
+
 /** 이동수단 선택(`PUT api/v1/appointments/{id}/travel/mode`) 요청. */
 @Serializable
 data class TravelModeRequestDto(

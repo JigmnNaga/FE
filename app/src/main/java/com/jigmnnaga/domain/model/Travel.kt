@@ -68,3 +68,12 @@ sealed interface TravelResult<out T> {
     data class Rejected(val reason: TravelRejectReason) : TravelResult<Nothing>
     data class Failure(val retryable: Boolean) : TravelResult<Nothing>
 }
+
+/**
+ * 출발 요청에 현재 위치를 보냈을 때 서버가 계산해 준 예상 소요 시간(분)과 도착 예정 시각.
+ * 위치를 보내지 않았거나 서버가 경로를 계산하지 못했으면 각 값이 null이다. 출발 자체는 그래도 성공이다.
+ */
+data class DepartureEstimate(
+    val durationMinutes: Int?,
+    val estimatedArrivalTime: String?
+)

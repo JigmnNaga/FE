@@ -4,8 +4,12 @@ import com.jigmnnaga.core.datastore.TokenManager
 import com.jigmnnaga.data.mapper.toDomain
 import com.jigmnnaga.data.remote.api.TravelApi
 import com.jigmnnaga.data.remote.dto.ApiErrorBody
+import com.jigmnnaga.data.remote.dto.ApiResponse
 import com.jigmnnaga.data.remote.dto.DepartureLocationRequestDto
+import com.jigmnnaga.data.remote.dto.DepartureRequestDto
+import com.jigmnnaga.data.remote.dto.DepartureResponseDto
 import com.jigmnnaga.data.remote.dto.TravelModeRequestDto
+import com.jigmnnaga.domain.model.DepartureEstimate
 import com.jigmnnaga.domain.model.MemberLocationSnapshot
 import com.jigmnnaga.domain.model.TravelMode
 import com.jigmnnaga.domain.model.TravelOptions
@@ -83,9 +87,20 @@ class TravelRepositoryImpl @Inject constructor(
         onSuccess = { TravelResult.Success(Unit) }
     )
 
-    override suspend fun depart(appointmentId: Long) = request(
-        call = { auth -> api.depart(auth, appointmentId) },
-        onSuccess = { TravelResult.Success(Unit) }
+    override suspend fun depart(
+        appointmentId: Long,
+        latitude: Double?,
+        longitude: Double?
+    ) = request(
+        call = { auth ->
+            if (latitude != null && longitude != null) {
+                api.departFromLocation(auth, appointmentId, DepartureRequestDto(latitude, longitude))
+            } else {
+                api.depart(auth, appointmentId)
+            }
+        },
+        // 출발은 이미 서버에서 처리된 뒤라, 응답 본문을 읽지 못해도 실패로 보지 않고 서버 시간만 비운다.
+        onSuccess = { response -> TravelResult.Success(parseDepartureEstimate(json, response.body()?.string())) }
     )
 
     private suspend fun <R, T> request(
@@ -139,3 +154,15 @@ internal fun mapTravelError(httpStatus: Int, errorCode: String?): TravelResult<N
 }
 
 private val TRAVEL_LOGIN_REQUIRED_CODES = setOf("UNAUTHORIZED", "EXPIRED_ACCESS_TOKEN", "INVALID_ACCESS_TOKEN")
+
+/** 출발 응답 본문에서 서버가 계산한 예상 시간을 꺼낸다. 본문이 없거나 읽지 못하면 값이 없는 결과를 돌려준다. */
+internal fun parseDepartureEstimate(json: Json, body: String?): DepartureEstimate {
+    val data = try {
+        body?.takeIf { it.isNotBlank() }
+            ?.let { json.decodeFromString(ApiResponse.serializer(DepartureResponseDto.serializer()), it) }
+            ?.data
+    } catch (e: Exception) {
+        null
+    }
+    return DepartureEstimate(data?.durationMinutes, data?.estimatedArrivalTime)
+}

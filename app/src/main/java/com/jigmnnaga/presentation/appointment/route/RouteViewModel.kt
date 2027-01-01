@@ -12,6 +12,7 @@ import com.jigmnnaga.domain.model.LocationShareEnd
 import com.jigmnnaga.domain.model.LocationShareEndReason
 import com.jigmnnaga.domain.model.LocationShareError
 import com.jigmnnaga.domain.model.MemberArrival
+import com.jigmnnaga.domain.model.DepartureEstimate
 import com.jigmnnaga.domain.model.MemberDeparture
 import com.jigmnnaga.domain.model.MemberDepartureStatus
 import com.jigmnnaga.domain.model.MemberEtaUpdate
@@ -96,6 +97,8 @@ class RouteViewModel(
     private var movingOption: RouteOptionUiState? = null
     private var serverArrivalMillis: Long? = null
     private var shareJob: Job? = null
+    /** 출발지에서 멀다는 팝업을 띄운 때의 현재 위치. "현재 위치로 출발"을 누르면 이 위치를 서버에 보낸다. */
+    private var pendingCurrentLocation: RouteCoordinates? = null
     private val realtimeJobs = mutableListOf<Job>()
     private var locationSnapshot: List<MemberLocationSnapshot> = emptyList()
     private var snapshotJob: Job? = null
@@ -274,52 +277,71 @@ class RouteViewModel(
         val option = _uiState.value.takeIf { it.canStart() }?.selectedOption ?: return
         setActionStatus(RouteRequestStatus.LOADING)
         viewModelScope.launch {
-            if (isFarFromStart()) {
+            val current = currentLocationProvider?.current()
+            if (current != null && isFarFromStart(current)) {
+                pendingCurrentLocation = current
                 _uiState.update { it.copy(actionStatus = RouteRequestStatus.IDLE, farFromStartConfirm = true) }
                 return@launch
             }
-            depart(repository, option)
+            depart(repository, option, current)
         }
     }
 
-    /** 멀리 떨어져 있다는 안내를 보고도 "그래도 출발"을 눌렀다. 거리는 다시 확인하지 않고 바로 출발한다. */
-    fun onConfirmFarStart() {
+    /** 팝업에서 "현재 위치로 출발"을 눌렀다. 현재 위치를 서버에 보내고 서버가 계산한 시간을 쓴다. */
+    fun onDepartFromCurrent() = confirmFarStart(useCurrentLocation = true)
+
+    /** 팝업에서 "설정한 출발지로 출발"을 눌렀다. 현재 위치는 보내지 않고 기존 방식으로 출발한다. */
+    fun onDepartFromStart() = confirmFarStart(useCurrentLocation = false)
+
+    private fun confirmFarStart(useCurrentLocation: Boolean) {
         val repository = travelRepository ?: return
         val state = _uiState.value
         if (!state.farFromStartConfirm) return
         val option = state.selectedOption ?: return
+        val location = if (useCurrentLocation) pendingCurrentLocation else null
+        pendingCurrentLocation = null
         _uiState.update { it.copy(farFromStartConfirm = false, actionStatus = RouteRequestStatus.LOADING) }
-        viewModelScope.launch { depart(repository, option) }
+        viewModelScope.launch { depart(repository, option, location) }
     }
 
-    fun onDismissFarStart() = _uiState.update { it.copy(farFromStartConfirm = false) }
+    /** 팝업 바깥을 누르거나 뒤로 가기를 눌렀다. 출발하지 않고 팝업만 닫는다. */
+    fun onDismissFarStart() {
+        pendingCurrentLocation = null
+        _uiState.update { it.copy(farFromStartConfirm = false) }
+    }
 
-    /**
-     * 현재 위치가 출발지에서 [FAR_FROM_START_METERS]를 넘게 떨어져 있는지. 현재 위치를 가져오지 못하거나
-     * 출발지를 모르면 막지 않도록 false로 본다.
-     */
-    private suspend fun isFarFromStart(): Boolean {
-        val provider = currentLocationProvider ?: return false
+    /** 현재 위치([current])가 출발지에서 [FAR_FROM_START_METERS]를 넘게 떨어져 있는지. 출발지 좌표를 모르면 막지 않도록 false. */
+    private fun isFarFromStart(current: RouteCoordinates): Boolean {
         val start = _uiState.value.startLocation ?: return false
         val startLatitude = start.latitude ?: return false
         val startLongitude = start.longitude ?: return false
-        val current = provider.current() ?: return false
         return distanceMeters(current, startLatitude, startLongitude) > FAR_FROM_START_METERS
     }
 
-    private suspend fun depart(repository: TravelRepository, option: RouteOptionUiState) {
+    /**
+     * 이동수단을 저장하고 출발을 알린다. [location]을 보냈고 서버가 예상 소요 시간을 계산해 줬으면 그 값으로
+     * 전체 시간과 도착 예정 시각을 보여 주고, 없으면(null) 선택한 이동수단의 소요 시간을 쓴다.
+     */
+    private suspend fun depart(repository: TravelRepository, option: RouteOptionUiState, location: RouteCoordinates?) {
         val selected = repository.selectTravelMode(
             appointmentId,
             option.transport.toTravelMode(),
             option.durationMinutes
         )
-        val departed = if (selected is TravelResult.Success) repository.depart(appointmentId) else selected
+        val departed: TravelResult<*> =
+            if (selected is TravelResult.Success) repository.depart(appointmentId, location?.latitude, location?.longitude)
+            else selected
         if (departed.isSuccessOr(TravelRejectReason.ALREADY_DEPARTED)) {
+            val estimate = (departed as? TravelResult.Success<*>)?.value as? DepartureEstimate
+            val serverMinutes = estimate?.durationMinutes?.takeIf { it > 0 }
+            val shown = if (serverMinutes != null) option.copy(durationMinutes = serverMinutes) else option
             val now = nowMillis()
             departedAtMillis = now
-            movingOption = option
-            serverArrivalMillis = null
-            _uiState.update { it.departed(option.toMoving(now, now, travelLabels)) }
+            movingOption = shown
+            serverArrivalMillis = estimate?.estimatedArrivalTime?.let(RouteTime::parseServer)
+            _uiState.update {
+                it.departed(shown.toMoving(now, now, travelLabels, serverArrivalMillis = serverArrivalMillis))
+            }
             startMovingTicker()
             startLocationSharing()
         } else {
@@ -1596,5 +1618,5 @@ private fun RouteMemberUiState.asArrived(labels: RouteTravelLabels, arrivedAt: L
 }
 
 /** 성공했거나, 서버가 [alreadyDone]이라고 답한 경우(이미 같은 상태라는 뜻)면 true. */
-private fun TravelResult<Unit>.isSuccessOr(alreadyDone: TravelRejectReason): Boolean =
+private fun TravelResult<*>.isSuccessOr(alreadyDone: TravelRejectReason): Boolean =
     this is TravelResult.Success || (this is TravelResult.Rejected && reason == alreadyDone)
