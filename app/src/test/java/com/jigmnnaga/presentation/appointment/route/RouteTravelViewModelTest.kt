@@ -119,10 +119,11 @@ class RouteTravelViewModelTest {
     }
 
     /** 실제 앱처럼 경로 선택지와 이동 정보가 비어 있는 경로 선택 단계. */
-    private fun vm() = RouteViewModel(
+    private fun vm(currentLocation: CurrentLocationProvider? = null) = RouteViewModel(
         initialState = RouteSampleData.overview.copy(options = emptyList(), moving = null).openRouteSelection(),
         appointmentId = 7L,
         travelRepository = travel,
+        currentLocationProvider = currentLocation,
         nowMillis = { now },
         movingTickMillis = 30_000L
     )
@@ -310,6 +311,78 @@ class RouteTravelViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(listOf("mode:7:BUS:35", "depart:7"), travel.calls)
+    }
+
+    /** 출발지(home: 37.5, 127.0)에서 동쪽으로 약 880m 떨어진 곳. */
+    private val farFromHome = CurrentLocationProvider { RouteCoordinates(37.5, 127.01) }
+
+    /** 출발지에서 동쪽으로 약 88m 떨어진 곳. */
+    private val nearHome = CurrentLocationProvider { RouteCoordinates(37.5, 127.001) }
+
+    private fun RouteViewModel.pressStart() {
+        pickStart()
+        onSelectTransport(RouteTransport.BUS)
+        onStartMoving()
+        dispatcher.scheduler.runCurrent()
+    }
+
+    @Test
+    fun `현재 위치가 출발지에서 300m 넘게 멀면 출발하지 않고 확인 팝업을 띄운다`() {
+        val vm = vm(farFromHome)
+        vm.pressStart()
+
+        val state = vm.uiState.value
+        assertTrue(state.farFromStartConfirm)
+        assertEquals(RouteStage.SELECT, state.stage)
+        assertEquals(RouteRequestStatus.IDLE, state.actionStatus)
+        assertFalse(travel.calls.any { it.startsWith("depart") || it.startsWith("mode") })
+    }
+
+    @Test
+    fun `현재 위치가 출발지에서 300m 안이면 팝업 없이 바로 출발한다`() {
+        val vm = vm(nearHome)
+        vm.pressStart()
+
+        val state = vm.uiState.value
+        assertFalse(state.farFromStartConfirm)
+        assertEquals(RouteStage.MOVING, state.stage)
+        assertTrue(travel.calls.contains("depart:7"))
+    }
+
+    @Test
+    fun `현재 위치를 가져오지 못하면 팝업 없이 기존처럼 출발한다`() {
+        val vm = vm(CurrentLocationProvider { null })
+        vm.pressStart()
+
+        assertFalse(vm.uiState.value.farFromStartConfirm)
+        assertEquals(RouteStage.MOVING, vm.uiState.value.stage)
+        assertTrue(travel.calls.contains("depart:7"))
+    }
+
+    @Test
+    fun `멀다는 팝업에서 그래도 출발을 누르면 출발한다`() {
+        val vm = vm(farFromHome)
+        vm.pressStart()
+        vm.onConfirmFarStart()
+        dispatcher.scheduler.runCurrent()
+
+        val state = vm.uiState.value
+        assertFalse(state.farFromStartConfirm)
+        assertEquals(RouteStage.MOVING, state.stage)
+        assertTrue(travel.calls.contains("depart:7"))
+    }
+
+    @Test
+    fun `멀다는 팝업에서 취소하면 출발하지 않고 경로 선택에 머문다`() {
+        val vm = vm(farFromHome)
+        vm.pressStart()
+        vm.onDismissFarStart()
+        dispatcher.scheduler.runCurrent()
+
+        val state = vm.uiState.value
+        assertFalse(state.farFromStartConfirm)
+        assertEquals(RouteStage.SELECT, state.stage)
+        assertFalse(travel.calls.any { it.startsWith("depart") })
     }
 
     @Test

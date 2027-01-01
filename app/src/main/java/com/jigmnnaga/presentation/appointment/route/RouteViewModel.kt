@@ -274,23 +274,56 @@ class RouteViewModel(
         val option = _uiState.value.takeIf { it.canStart() }?.selectedOption ?: return
         setActionStatus(RouteRequestStatus.LOADING)
         viewModelScope.launch {
-            val selected = repository.selectTravelMode(
-                appointmentId,
-                option.transport.toTravelMode(),
-                option.durationMinutes
-            )
-            val departed = if (selected is TravelResult.Success) repository.depart(appointmentId) else selected
-            if (departed.isSuccessOr(TravelRejectReason.ALREADY_DEPARTED)) {
-                val now = nowMillis()
-                departedAtMillis = now
-                movingOption = option
-                serverArrivalMillis = null
-                _uiState.update { it.departed(option.toMoving(now, now, travelLabels)) }
-                startMovingTicker()
-                startLocationSharing()
-            } else {
-                setActionStatus(RouteRequestStatus.FAILED)
+            if (isFarFromStart()) {
+                _uiState.update { it.copy(actionStatus = RouteRequestStatus.IDLE, farFromStartConfirm = true) }
+                return@launch
             }
+            depart(repository, option)
+        }
+    }
+
+    /** 멀리 떨어져 있다는 안내를 보고도 "그래도 출발"을 눌렀다. 거리는 다시 확인하지 않고 바로 출발한다. */
+    fun onConfirmFarStart() {
+        val repository = travelRepository ?: return
+        val state = _uiState.value
+        if (!state.farFromStartConfirm) return
+        val option = state.selectedOption ?: return
+        _uiState.update { it.copy(farFromStartConfirm = false, actionStatus = RouteRequestStatus.LOADING) }
+        viewModelScope.launch { depart(repository, option) }
+    }
+
+    fun onDismissFarStart() = _uiState.update { it.copy(farFromStartConfirm = false) }
+
+    /**
+     * 현재 위치가 출발지에서 [FAR_FROM_START_METERS]를 넘게 떨어져 있는지. 현재 위치를 가져오지 못하거나
+     * 출발지를 모르면 막지 않도록 false로 본다.
+     */
+    private suspend fun isFarFromStart(): Boolean {
+        val provider = currentLocationProvider ?: return false
+        val start = _uiState.value.startLocation ?: return false
+        val startLatitude = start.latitude ?: return false
+        val startLongitude = start.longitude ?: return false
+        val current = provider.current() ?: return false
+        return distanceMeters(current, startLatitude, startLongitude) > FAR_FROM_START_METERS
+    }
+
+    private suspend fun depart(repository: TravelRepository, option: RouteOptionUiState) {
+        val selected = repository.selectTravelMode(
+            appointmentId,
+            option.transport.toTravelMode(),
+            option.durationMinutes
+        )
+        val departed = if (selected is TravelResult.Success) repository.depart(appointmentId) else selected
+        if (departed.isSuccessOr(TravelRejectReason.ALREADY_DEPARTED)) {
+            val now = nowMillis()
+            departedAtMillis = now
+            movingOption = option
+            serverArrivalMillis = null
+            _uiState.update { it.departed(option.toMoving(now, now, travelLabels)) }
+            startMovingTicker()
+            startLocationSharing()
+        } else {
+            setActionStatus(RouteRequestStatus.FAILED)
         }
     }
 

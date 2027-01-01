@@ -158,6 +158,13 @@ fun RouteRoute(
         )
     }
 
+    if (state.farFromStartConfirm) {
+        RouteFarStartDialog(
+            onDismiss = viewModel::onDismissFarStart,
+            onConfirm = viewModel::onConfirmFarStart
+        )
+    }
+
     if (state.correctionSheet.isOpen) {
         RouteCorrectionSheet(
             state = state,
